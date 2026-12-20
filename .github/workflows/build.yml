@@ -7,15 +7,18 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
-      - name: Free disk space
+      - name: Free disk space and install editor runtime deps
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost 2>/dev/null || true
+          sudo apt-get update -qq
+          sudo apt-get install -y libxml2 libgl1 libgconf-2-4 libnss3 2>/dev/null || true
           df -h /
+          ls -la /usr/lib/x86_64-linux-gnu/libxml2.so* || true
 
       - name: Install Unity CLI
         run: |
