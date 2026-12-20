@@ -1,5 +1,9 @@
 name: Android test (existing APK)
 
+permissions:
+  contents: read
+  actions: read
+
 on:
   workflow_dispatch:
     inputs:
@@ -28,7 +32,8 @@ jobs:
           mkdir -p apk
           curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "${{ github.api_url }}/repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip" -o /tmp/apk.zip
-          unzip -o /tmp/apk.zip -d apk
+          echo "downloaded $(stat -c %s /tmp/apk.zip) bytes"
+          unzip -o /tmp/apk.zip -d apk || { head -c 400 /tmp/apk.zip; echo; exit 1; }
           ls -la apk
           df -h /
 
