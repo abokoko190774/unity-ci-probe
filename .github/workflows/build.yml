@@ -14,7 +14,7 @@ jobs:
 
       - name: Free disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk /usr/local/share/boost 2>/dev/null || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost 2>/dev/null || true
           df -h /
 
       - name: Install Unity CLI
@@ -29,32 +29,45 @@ jobs:
           df -h /
           find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' || true
 
-      - name: Activate Unity Personal licence (headless, no .ulf)
+      - name: Licence A - try the licence file produced on another machine
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
+          set +e
+          echo "=== cli status before ==="
+          unity license status || true
+          if [ -f licenses/UnityEntitlementLicense.xml ]; then
+            echo "=== activate from file ==="
+            unity license activate --file licenses/UnityEntitlementLicense.xml --json || true
+          fi
+          echo "=== status after file ==="
           unity license status || true
           LC=$(find "$HOME/.config/unityhub/external-modules/licensingClient" -maxdepth 1 -type f -name 'Unity.Licensing.Client' | head -1)
           echo "licensing client: $LC"
-          if [ -z "$LC" ]; then echo "NO LICENSING CLIENT"; exit 1; fi
-          chmod +x "$LC"
-          "$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" --debug > /tmp/lic.log 2>&1 || true
-          tail -60 /tmp/lic.log
-          echo "--- entitlements ---"
-          "$LC" --showEntitlements 2>&1 | head -40 || true
-          echo "--- cli status ---"
-          unity license status || true
+          if [ -n "$LC" ]; then chmod +x "$LC"; "$LC" --showEntitlements 2>&1 | head -40 || true; fi
+          echo "=== activate with username/password ==="
+          if [ -n "$UNITY_PASSWORD" ] && [ -n "$LC" ]; then
+            "$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" --debug > /tmp/lic.log 2>&1 || true
+            tail -40 /tmp/lic.log
+            echo "=== entitlements after username/password ==="
+            "$LC" --showEntitlements 2>&1 | head -40 || true
+            unity license status || true
+          else
+            echo "no UNITY_PASSWORD secret set - skipping"
+          fi
 
       - name: Build APK
         run: |
+          set +e
           EDITOR=$(find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' | head -1)
           echo "editor: $EDITOR"
           if [ -z "$EDITOR" ]; then echo "NO EDITOR FOUND"; exit 1; fi
           chmod +x "$EDITOR"
-          "$EDITOR" -batchmode -nographics -quit -projectPath "$PWD" -executeMethod BuildScript.Build -logFile /tmp/unity.log || true
+          "$EDITOR" -batchmode -nographics -quit -projectPath "$PWD" -executeMethod BuildScript.Build -logFile /tmp/unity.log
+          echo "editor exit: $?"
           echo "--- tail of editor log ---"
-          tail -120 /tmp/unity.log
+          tail -150 /tmp/unity.log
           echo "--- build dir ---"
           ls -la build/ || true
           test -s build/probe.apk
