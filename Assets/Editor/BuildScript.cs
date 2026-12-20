@@ -9,6 +9,11 @@ public static class BuildScript
 {
     public static void Build()
     {
+        if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+        {
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+        }
+
         Directory.CreateDirectory("Assets/Scenes");
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -41,6 +46,10 @@ public static class BuildScript
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
         PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+
+        EditorUserBuildSettings.buildAppBundle = false;
+        AssetDatabase.SaveAssets();
+        Debug.Log("ARCH=" + PlayerSettings.Android.targetArchitectures + " BACKEND=" + PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) + " TARGET=" + EditorUserBuildSettings.activeBuildTarget);
 
         Directory.CreateDirectory("build");
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
