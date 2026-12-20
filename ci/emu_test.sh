@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Installs the APK that the build job produced and drives it on the emulator:
 # real touches on the on-screen buttons, then screenshots plus logcat evidence.
+# The script reads the game's own DIAG lines to steer towards the ball, so the
+# run is a genuine "play with the buttons" test rather than a fixed tap pattern.
 set -uo pipefail
 
 PKG=com.abokoko.footballtrial
@@ -51,33 +53,12 @@ done
 adb shell dumpsys window 2>/dev/null | grep -m2 -E "mCurrentFocus|mFocusedApp" || true
 sleep 6
 
-BOOT=$(adb logcat -d | grep "DIAG t=" | tail -1)
-[ -z "$BOOT" ] && BOOT=$(adb logcat -d | grep -m1 "GAME_BOOT")
-SW=$(printf '%s' "$BOOT" | sed -n 's/.*screen=\([0-9]*\)x\([0-9]*\).*/\1/p')
-SH=$(printf '%s' "$BOOT" | sed -n 's/.*screen=\([0-9]*\)x\([0-9]*\).*/\2/p')
+LAST=$(adb logcat -d | grep "DIAG t=" | tail -1)
+[ -z "$LAST" ] && LAST=$(adb logcat -d | grep -m1 "GAME_BOOT")
+SW=$(printf '%s' "$LAST" | sed -n 's/.*screen=\([0-9]*\)x\([0-9]*\).*/\1/p')
+SH=$(printf '%s' "$LAST" | sed -n 's/.*screen=\([0-9]*\)x\([0-9]*\).*/\2/p')
 SW=${SW:-1280}
 SH=${SH:-720}
-
-# If the game came up portrait the rotation setting did not stick: force it and relaunch.
-if [ "$SW" -lt "$SH" ]; then
-  echo "== portrait detected (${SW}x${SH}); forcing landscape and relaunching"
-  adb shell settings put system accelerometer_rotation 0 || true
-  adb shell settings put system user_rotation 1 || true
-  adb shell am force-stop "$PKG" || true
-  sleep 2
-  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-  for i in $(seq 1 30); do
-    if adb logcat -d | grep -q "GAME_BOOT"; then break; fi
-    sleep 2
-  done
-  sleep 4
-  BOOT=$(adb logcat -d | grep "DIAG t=" | tail -1)
-  [ -z "$BOOT" ] && BOOT=$(adb logcat -d | grep -m1 "GAME_BOOT")
-  SW=$(printf '%s' "$BOOT" | sed -n 's/.*screen=\([0-9]*\)x\([0-9]*\).*/\1/p')
-  SH=$(printf '%s' "$BOOT" | sed -n 's/.*screen=\([0-9]*\)x\([0-9]*\).*/\2/p')
-  SW=${SW:-1280}
-  SH=${SH:-720}
-fi
 echo "== screen ${SW}x${SH}"
 L_X=$((SW * 85 / 1000));  L_Y=$((SH * 800 / 1000))
 R_X=$((SW * 225 / 1000)); R_Y=$((SH * 800 / 1000))
@@ -88,41 +69,52 @@ echo "== left $L_X,$L_Y right $R_X,$R_Y jump $J_X,$J_Y kick $K_X,$K_Y"
 adb exec-out screencap -p > frames/01_kickoff.png
 
 echo "== jump button"
-adb shell input tap "$J_X" "$J_Y"
+adb shell input swipe "$J_X" "$J_Y" "$J_X" "$J_Y" 300
 sleep 1
 adb exec-out screencap -p > frames/02_jump.png
 
-echo "== shot attempts"
+# Hold a direction button for a while, the way a finger would.
+hold() { adb shell input swipe "$1" "$2" "$1" "$2" "$3"; }
+press() { adb shell input swipe "$1" "$2" "$1" "$2" 250; }
+
+echo "== play towards the ball and shoot"
 SCORED=0
-for i in 1 2 3 4 5 6 7 8; do
-  adb shell input swipe "$R_X" "$R_Y" "$R_X" "$R_Y" 1000
-  sleep 0.4
-  adb shell input tap "$K_X" "$K_Y"
-  sleep 1.6
-  adb exec-out screencap -p > "frames/03_shot_${i}.png"
+for i in $(seq 1 12); do
+  LAST=$(adb logcat -d | grep "DIAG t=" | tail -1)
+  BX=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),.*/\1/p')
+  PX=$(printf '%s' "$LAST" | sed -n 's/.*player=(\([-0-9.]*\),.*/\1/p')
+  BX=${BX:-0}; PX=${PX:--2.6}
+  MOVE=$(awk -v b="$BX" -v p="$PX" 'BEGIN{d=b-p; ad=(d<0?-d:d); if(ad<0.55){print "S 0"} else {ms=int(ad/5.4*1000); if(ms>1500) ms=1500; if(ms<150) ms=150; print (d>0?"R":"L"), ms}}')
+  DIR=$(echo "$MOVE" | cut -d' ' -f1)
+  MS=$(echo "$MOVE" | cut -d' ' -f2)
+  echo "-- attempt $i ball_x=$BX player_x=$PX move=$DIR ${MS}ms"
+  if [ "$DIR" = "R" ]; then hold "$R_X" "$R_Y" "$MS"; fi
+  if [ "$DIR" = "L" ]; then hold "$L_X" "$L_Y" "$MS"; fi
+  sleep 0.2
+  press "$K_X" "$K_Y"
+  for k in 1 2 3 4 5 6; do
+    adb exec-out screencap -p > "frames/03_shot_${i}_${k}.png"
+    if adb logcat -d | grep -q "BALL_RESTED_IN_NET"; then echo "BALL_RESTED_SEEN attempt $i frame $k"; break; fi
+  done
   if adb logcat -d | grep -q "GOAL scorer=player"; then
     SCORED=1
     echo "SCORED_ON_ATTEMPT=$i"
     adb exec-out screencap -p > frames/04_goal.png
-    sleep 1.0
     adb exec-out screencap -p > frames/05_ball_in_net.png
     break
   fi
-  adb shell input swipe "$L_X" "$L_Y" "$L_X" "$L_Y" 400
-  sleep 1.2
 done
 
-if [ "$SCORED" -eq 0 ]; then
-  adb exec-out screencap -p > frames/04_goal.png
-  sleep 1.0
-  adb exec-out screencap -p > frames/05_ball_in_net.png
-fi
+echo "== final frames"
+adb exec-out screencap -p > frames/06_final.png
 
 echo "== rotation state"
 adb shell dumpsys input | grep -i "SurfaceOrientation" | head -3 || true
 adb logcat -d > logcat.txt
 echo "== log evidence"
 grep -E "GAME_BOOT|KICK|TOUCH_BUTTON|GOAL|BALL_RESTED_IN_NET|DIAG_NET" logcat.txt | tail -40 || true
+echo "== counts"
+echo "player_kicks=$(grep -c 'KICK by=player' logcat.txt) opponent_kicks=$(grep -c 'KICK by=opponent' logcat.txt) goals=$(grep -c 'GOAL ' logcat.txt) rested=$(grep -c 'BALL_RESTED_IN_NET' logcat.txt) touch_jump=$(grep -c 'id=jump' logcat.txt) touch_kick=$(grep -c 'id=kick' logcat.txt)"
 echo "== files"
-ls -la frames/ || true
+ls -la frames/ | head -20 || true
 echo "SCORED=$SCORED"
