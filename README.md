@@ -1,40 +1,46 @@
-# Unity CI probe
+# Abokoko Football - Unity trial
 
-Minimal Unity 6 project proving that an Android APK can be built in the cloud from an
-account that has never had the Unity Editor installed on a machine with a screen.
+A head-to-head football trial built in Unity 6 and packaged as a signed Android APK
+entirely in the cloud (GitHub Actions). No Unity Editor is needed on any machine with a
+screen: `Assets/Editor/BuildScript.cs` creates the scene, and every object in the game is
+built in code at runtime by `GameBootstrap`.
 
-Result on 2026-12-20: a real, signed 13.8 MB APK, built end to end on GitHub Actions.
+## What the trial contains
 
-## How it works
+- **Ball**: a `Rigidbody` with a `SphereCollider` and a `PhysicMaterial` (rolling friction
+  0.42, bounciness 0.55), gravity from `Physics.gravity`, continuous collision detection,
+  and no hand-written collision code.
+- **Goal**: two posts and a crossbar as colliders, plus back / both side / roof net panels.
+  Each net panel is a `BoxCollider` with a dead `PhysicMaterial` (bounciness 0.02, friction
+  0.95) and a visible strand grid built from thin boxes.
+- **Goal detection**: a trigger volume whose front face sits one ball radius behind the
+  goal line, so a goal only counts once the whole ball has crossed between the posts and
+  under the bar.
+- **Controls**: on-screen left / right / kick / jump, drawn with IMGUI and hit-tested by
+  hand against `Input.touches`, so the same code path works on a phone and in an emulator.
+  Landscape only.
+- **Opponent**: chases the ball and kicks it towards the far goal.
+- **Score and clock**: 2 minute match, then full time and an automatic restart.
 
-- `Assets/Editor/BuildScript.cs` creates the scene (camera, light, rotating cube), saves it
-  and runs `BuildPipeline.BuildPlayer` for Android/ARM64/IL2CPP. No Editor needed locally.
-- `.github/workflows/build.yml`:
-  1. `ubuntu-22.04` (not `ubuntu-latest`: the 26.04 image lacks `libxml2.so.2`, which the
-     Editor needs).
-  2. Install the official Unity CLI and `unity install 6000.0.64f1 --module android --child-modules`.
-  3. Activate the Unity Personal licence with the licensing client:
-     `Unity.Licensing.Client --activate-all --include-personal --username <email> --password <pw>`.
-     This is the whole trick: it needs no `.ulf`, no Unity Hub, and no screen.
-  4. Run the Editor headless with `-executeMethod BuildScript.Build`.
-  5. Upload `build/` as an artifact.
+## Pipeline
 
-## Secrets
+- `runs-on: ubuntu-22.04` (the 26.04 image lacks `libxml2.so.2`, which the Editor needs).
+- Unity CLI installs `6000.0.64f1` with the Android module.
+- The Unity Personal licence is activated headlessly by the licensing client:
+  `Unity.Licensing.Client --activate-all --include-personal --username <email> --password <pw>`
+  from the `UNITY_EMAIL` / `UNITY_PASSWORD` secrets. No `.ulf`, no Unity Hub, no screen.
+- `BuildScript.Build` builds IL2CPP for **ARM64 + x86_64** into `build/football.apk`. The
+  ARM64 slice is what a phone installs; the x86_64 slice is what lets the same APK run on
+  an Android emulator so the build can be tested without a physical device.
+- A second job (`android-test`) boots an Android 13 x86_64 emulator, installs that APK,
+  drives the on-screen buttons with real `adb` touches, and uploads the screenshots and
+  the logcat trace.
 
-`UNITY_EMAIL`, `UNITY_PASSWORD` (the Unity account). Nothing else.
+Measured timings (probe project, same runner): editor + Android module install 7-12 min,
+licence 7 s, player build ~6.5 min, whole build job ~15 min.
 
-`UNITY_LICENSE` is not used: manual activation of Personal licences was retired in 2023 and
-the 2026 licensing system never produces a `.ulf`. Licences are bound to the machine that
-activated them, so a licence file copied from elsewhere is rejected
-("code 400: The license file is not valid in the current context").
+## Test evidence
 
-## Timings measured on ubuntu-22.04 (4 vCPU / 16 GB)
-
-- Editor + Android module install: 7 min 37 s warm CDN, 12 min 20 s on the first run
-  (~6.4 GB download, ~11 GB installed, fits the 14 GB runner disk).
-- Licence activation: 7 s.
-- Player build (IL2CPP, ARM64): 6 min 28 s.
-- Whole job: 14 min 44 s.
-
-The APK is signed with Unity's Android debug keystore. A Play Store upload needs a release
-keystore instead.
+The `android-test` job uploads `frames/` and `logcat.txt`. The log carries `GAME_BOOT`,
+`KICK`, `TOUCH_BUTTON`, `GOAL`, `DIAG_NET` and `BALL_RESTED_IN_NET` lines emitted by the
+packaged build itself.

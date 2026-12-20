@@ -73,11 +73,50 @@ jobs:
           tail -150 /tmp/unity.log
           echo "--- build dir ---"
           ls -la build/ || true
-          test -s build/probe.apk
+          test -s build/football.apk
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: apk
           path: build/
+          if-no-files-found: warn
+
+  android-test:
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: apk
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || true
+
+      - name: Install and drive the packaged APK on an Android emulator
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim
+          script: bash ci/emu_test.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-test-frames
+          path: |
+            frames/
+            logcat.txt
           if-no-files-found: warn
