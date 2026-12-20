@@ -1,0 +1,67 @@
+name: Unity Android build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk /usr/local/share/boost 2>/dev/null || true
+          df -h /
+
+      - name: Install Unity CLI
+        run: |
+          curl -fsSL https://public-cdn.cloud.unity3d.com/hub/prod/cli/install.sh | UNITY_CLI_HOME="$HOME/.unity" bash
+          echo "$HOME/.unity/bin" >> "$GITHUB_PATH"
+          "$HOME/.unity/bin/unity" --version
+
+      - name: Install Unity 6000.0.64f1 with Android support
+        run: |
+          unity install 6000.0.64f1 --yes --accept-eula --module android --child-modules
+          df -h /
+          find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' || true
+
+      - name: Activate Unity Personal licence (headless, no .ulf)
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          unity license status || true
+          LC=$(find "$HOME/.config/unityhub/external-modules/licensingClient" -maxdepth 1 -type f -name 'Unity.Licensing.Client' | head -1)
+          echo "licensing client: $LC"
+          if [ -z "$LC" ]; then echo "NO LICENSING CLIENT"; exit 1; fi
+          chmod +x "$LC"
+          "$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" --debug > /tmp/lic.log 2>&1 || true
+          tail -60 /tmp/lic.log
+          echo "--- entitlements ---"
+          "$LC" --showEntitlements 2>&1 | head -40 || true
+          echo "--- cli status ---"
+          unity license status || true
+
+      - name: Build APK
+        run: |
+          EDITOR=$(find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' | head -1)
+          echo "editor: $EDITOR"
+          if [ -z "$EDITOR" ]; then echo "NO EDITOR FOUND"; exit 1; fi
+          chmod +x "$EDITOR"
+          "$EDITOR" -batchmode -nographics -quit -projectPath "$PWD" -executeMethod BuildScript.Build -logFile /tmp/unity.log || true
+          echo "--- tail of editor log ---"
+          tail -120 /tmp/unity.log
+          echo "--- build dir ---"
+          ls -la build/ || true
+          test -s build/probe.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apk
+          path: build/
+          if-no-files-found: warn
