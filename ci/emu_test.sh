@@ -88,10 +88,21 @@ for i in $(seq 1 12); do
   DIR=$(echo "$MOVE" | cut -d' ' -f1)
   MS=$(echo "$MOVE" | cut -d' ' -f2)
   echo "-- attempt $i ball_x=$BX player_x=$PX move=$DIR ${MS}ms"
-  if [ "$DIR" = "R" ]; then hold "$R_X" "$R_Y" "$MS"; fi
-  if [ "$DIR" = "L" ]; then hold "$L_X" "$L_Y" "$MS"; fi
-  sleep 0.2
-  press "$K_X" "$K_Y"
+  # Hold the direction with one finger and press KICK with another, the way a
+  # player actually does it, so the kick lands while the ball is in reach.
+  if [ "$DIR" = "R" ] || [ "$DIR" = "L" ]; then
+    BX_X=$R_X; BY_Y=$R_Y
+    if [ "$DIR" = "L" ]; then BX_X=$L_X; BY_Y=$L_Y; fi
+    ( adb shell input swipe "$BX_X" "$BY_Y" "$BX_X" "$BY_Y" "$((MS + 900))" ) &
+    HOLD_PID=$!
+    sleep 0.45
+    press "$K_X" "$K_Y"
+    sleep 0.25
+    press "$K_X" "$K_Y"
+    wait $HOLD_PID
+  else
+    press "$K_X" "$K_Y"
+  fi
   for k in 1 2 3 4 5 6; do
     adb exec-out screencap -p > "frames/03_shot_${i}_${k}.png"
     if adb logcat -d | grep -q "BALL_RESTED_IN_NET"; then echo "BALL_RESTED_SEEN attempt $i frame $k"; break; fi
