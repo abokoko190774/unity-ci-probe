@@ -28,7 +28,7 @@ public class GameBootstrap : MonoBehaviour
     public float phaseTimer;
 
     Material grassMat, lineMat, postMat, ballMat, netMat, homeMat, awayMat, skinMat;
-    PhysicMaterial ballPhys, groundPhys, netPhys;
+    PhysicsMaterial ballPhys, groundPhys, netPhys;
 
     float diagTimer;
     bool restLogged;
@@ -88,26 +88,40 @@ public class GameBootstrap : MonoBehaviour
         awayMat = NewMat(new Color(0.13f, 0.32f, 0.88f), 0.15f);
         skinMat = NewMat(new Color(0.85f, 0.68f, 0.52f), 0.10f);
 
-        ballPhys = new PhysicMaterial("ball");
+        ballPhys = new PhysicsMaterial("ball");
         ballPhys.dynamicFriction = 0.42f;
         ballPhys.staticFriction = 0.50f;
         ballPhys.bounciness = 0.55f;
-        ballPhys.frictionCombine = PhysicMaterialCombine.Average;
-        ballPhys.bounceCombine = PhysicMaterialCombine.Maximum;
+        SetCombine(ballPhys, "frictionCombine", "Average");
+        SetCombine(ballPhys, "bounceCombine", "Maximum");
 
-        groundPhys = new PhysicMaterial("grass");
+        groundPhys = new PhysicsMaterial("grass");
         groundPhys.dynamicFriction = 0.50f;
         groundPhys.staticFriction = 0.55f;
         groundPhys.bounciness = 0.35f;
-        groundPhys.frictionCombine = PhysicMaterialCombine.Average;
-        groundPhys.bounceCombine = PhysicMaterialCombine.Average;
+        SetCombine(groundPhys, "frictionCombine", "Average");
+        SetCombine(groundPhys, "bounceCombine", "Average");
 
-        netPhys = new PhysicMaterial("net");
+        netPhys = new PhysicsMaterial("net");
         netPhys.dynamicFriction = 0.95f;
         netPhys.staticFriction = 0.95f;
         netPhys.bounciness = 0.02f;
-        netPhys.frictionCombine = PhysicMaterialCombine.Maximum;
-        netPhys.bounceCombine = PhysicMaterialCombine.Minimum;
+        SetCombine(netPhys, "frictionCombine", "Maximum");
+        SetCombine(netPhys, "bounceCombine", "Minimum");
+    }
+
+
+    static void SetCombine(PhysicsMaterial m, string propName, string enumValue)
+    {
+        System.Reflection.PropertyInfo p = m.GetType().GetProperty(propName);
+        if (p == null || !p.CanWrite) return;
+        try
+        {
+            p.SetValue(m, System.Enum.Parse(p.PropertyType, enumValue));
+        }
+        catch (System.Exception)
+        {
+        }
     }
 
     // ---------- primitives ----------
