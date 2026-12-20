@@ -15,6 +15,11 @@ adb shell wm size 1280x720 || true
 adb shell wm density 320 || true
 adb shell input keyevent KEYCODE_WAKEUP || true
 adb shell wm dismiss-keyguard || true
+adb shell settings put global window_animation_scale 0 || true
+adb shell settings put global transition_animation_scale 0 || true
+adb shell settings put global animator_duration_scale 0 || true
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put secure anr_show_background 0 || true
 
 echo "== install"
 adb install -r -g "$APK" || { echo "INSTALL_FAILED"; exit 1; }
@@ -29,7 +34,16 @@ for i in $(seq 1 60); do
   sleep 2
 done
 adb logcat -d | grep -E "GAME_BOOT|BALL_READY" || echo "NO_BOOT_LOG"
-sleep 5
+
+# Wait for the first simulated frame (DIAG is logged from Update every 0.5 s).
+FRAMES=0
+for i in $(seq 1 45); do
+  if adb logcat -d | grep -q "DIAG t="; then FRAMES=1; echo "FIRST_FRAME after $((i * 2))s"; break; fi
+  sleep 2
+done
+[ "$FRAMES" -eq 0 ] && echo "NO_FIRST_FRAME"
+adb shell dumpsys window 2>/dev/null | grep -m2 -E "mCurrentFocus|mFocusedApp" || true
+sleep 6
 
 BOOT=$(adb logcat -d | grep "DIAG t=" | tail -1)
 [ -z "$BOOT" ] && BOOT=$(adb logcat -d | grep -m1 "GAME_BOOT")
