@@ -1,0 +1,5 @@
+has_AndroidManifest True
+package_strings ['cct.com.silkroad.arab', 'com.silkroad.arab', 'com.silkroad.arab.', 'com.silkroad.arab.androidx', 'com.silkroad.arab.fileprovider', 'com.silkroad.arab.firebaseinitprovider']
+dex ['classes.dex', 'classes2.dex', 'classes3.dex']
+il2cpp ['lib/arm64-v8a/libil2cpp.so', 'lib/armeabi-v7a/libil2cpp.so']
+entries 30590
