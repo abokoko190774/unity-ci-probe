@@ -3,14 +3,19 @@
 # (which can translate arm64 code), launches it, screenshots the load, dumps the
 # UI tree, and fires real adb taps/swipes/back to see whether input lands.
 set -uo pipefail
-F=probe/srom/latest/frames
+F=${PROBE_FRAMES:-probe/srom/latest/frames}
 mkdir -p "$F"
-LOG=probe/srom/playstore_run.log
+LOG=${PROBE_LOG:-probe/srom/playstore_run.log}
 : > "$LOG"
 say() { echo "$@"; echo "$@" >> "$LOG"; }
 PKG=com.silkroad.arab
 
-say "== abilist: $(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
+ABIS=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
+say "== abilist: $ABIS"
+case "$ABIS" in
+  *arm64*) say "== image reports arm64 support" ;;
+  *) say "NO_ARM_ABI_SUPPORT: this image exposes only $ABIS, so an arm64-only APK cannot install"; exit 0 ;;
+esac
 say "== sdk: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 say "== model: $(adb shell getprop ro.product.model | tr -d '\r')"
 adb shell df -h /data | tail -2 >> "$LOG"
