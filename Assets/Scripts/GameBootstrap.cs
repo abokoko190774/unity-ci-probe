@@ -348,12 +348,12 @@ public class GameBootstrap : MonoBehaviour
             go.tag = "MainCamera";
             cam = go.AddComponent<Camera>();
         }
-        cam.fieldOfView = 46f;
+        cam.fieldOfView = 50f;
         cam.nearClipPlane = 0.3f;
         cam.farClipPlane = 80f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.05f, 0.09f, 0.15f);
-        cam.transform.position = new Vector3(0f, 3.4f, -8.4f);
+        cam.transform.position = new Vector3(0f, 4.2f, -11.0f);
         cam.transform.LookAt(new Vector3(0f, 1.0f, 0f));
 
         GameObject fill = new GameObject("Fill Light");
@@ -367,8 +367,8 @@ public class GameBootstrap : MonoBehaviour
     void FollowBall(float dt)
     {
         if (cam == null || ball == null) return;
-        float bx = Mathf.Clamp(ball.position.x * 0.72f, -2.6f, 2.6f);
-        Vector3 want = new Vector3(bx, 3.4f, -8.4f);
+        float bx = Mathf.Clamp(ball.position.x * 0.85f, -3.2f, 3.2f);
+        Vector3 want = new Vector3(bx, 4.2f, -11.0f);
         cam.transform.position = Vector3.Lerp(cam.transform.position, want, Mathf.Clamp01(dt * 3.2f));
         cam.transform.LookAt(new Vector3(bx, 1.0f, 0f));
     }

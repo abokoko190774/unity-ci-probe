@@ -60,10 +60,10 @@ SH=$(printf '%s' "$LAST" | sed -n 's/.*screen=\([0-9]*\)x\([0-9]*\).*/\2/p')
 SW=${SW:-1280}
 SH=${SH:-720}
 echo "== screen ${SW}x${SH}"
-L_X=$((SW * 85 / 1000));  L_Y=$((SH * 800 / 1000))
-R_X=$((SW * 225 / 1000)); R_Y=$((SH * 800 / 1000))
-J_X=$((SW * 745 / 1000)); J_Y=$((SH * 845 / 1000))
-K_X=$((SW * 905 / 1000)); K_Y=$((SH * 735 / 1000))
+L_X=$((SW * 80 / 1000));  L_Y=$((SH * 840 / 1000))
+R_X=$((SW * 210 / 1000)); R_Y=$((SH * 840 / 1000))
+J_X=$((SW * 700 / 1000)); J_Y=$((SH * 860 / 1000))
+K_X=$((SW * 870 / 1000)); K_Y=$((SH * 840 / 1000))
 echo "== left $L_X,$L_Y right $R_X,$R_Y jump $J_X,$J_Y kick $K_X,$K_Y"
 
 adb exec-out screencap -p > frames/01_kickoff.png

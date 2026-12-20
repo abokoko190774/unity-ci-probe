@@ -20,10 +20,10 @@ public class Hud : MonoBehaviour
     public static Rect ButtonRect(int id, float w, float h)
     {
         float cx, cy, r;
-        if (id == LeftBtn) { cx = 0.085f; cy = 0.80f; r = 0.105f; }
-        else if (id == RightBtn) { cx = 0.225f; cy = 0.80f; r = 0.105f; }
-        else if (id == JumpBtn) { cx = 0.745f; cy = 0.845f; r = 0.095f; }
-        else { cx = 0.905f; cy = 0.735f; r = 0.135f; }
+        if (id == LeftBtn) { cx = 0.080f; cy = 0.840f; r = 0.105f; }
+        else if (id == RightBtn) { cx = 0.210f; cy = 0.840f; r = 0.105f; }
+        else if (id == JumpBtn) { cx = 0.700f; cy = 0.860f; r = 0.095f; }
+        else { cx = 0.870f; cy = 0.840f; r = 0.125f; }
         float px = cx * w;
         float py = cy * h;
         float rad = r * h;
