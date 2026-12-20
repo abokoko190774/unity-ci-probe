@@ -20,6 +20,8 @@ adb shell settings put global transition_animation_scale 0 || true
 adb shell settings put global animator_duration_scale 0 || true
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell settings put secure anr_show_background 0 || true
+# stop the "Viewing full screen / GOT IT" overlay from grabbing focus over the game
+adb shell settings put secure immersive_mode_confirmations confirmed || true
 
 echo "== install"
 adb install -r -g "$APK" || { echo "INSTALL_FAILED"; exit 1; }
@@ -29,8 +31,12 @@ mkdir -p frames
 echo "== launch"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 
-for i in $(seq 1 60); do
+for i in $(seq 1 90); do
   if adb logcat -d | grep -q "GAME_BOOT"; then echo "BOOTED after $((i * 2))s"; break; fi
+  if [ $((i % 3)) -eq 0 ] && adb shell dumpsys window 2>/dev/null | grep -q "ImmersiveModeConfirmation"; then
+    echo "== dismissing immersive mode confirmation"
+    adb shell input tap 854 402 || true
+  fi
   sleep 2
 done
 adb logcat -d | grep -E "GAME_BOOT|BALL_READY" || echo "NO_BOOT_LOG"
