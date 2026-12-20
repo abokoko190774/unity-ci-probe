@@ -147,12 +147,10 @@ public class GameBootstrap : MonoBehaviour
 
     void BuildPitch()
     {
-        GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        ground.name = "Pitch";
-        ground.transform.position = Vector3.zero;
-        ground.transform.localScale = new Vector3(FieldHalfLength * 2f / 10f, 1f, FieldHalfWidth * 2f / 10f);
-        ground.GetComponent<Renderer>().sharedMaterial = grassMat;
-        ground.GetComponent<Collider>().sharedMaterial = groundPhys;
+        GameObject ground = Prim(PrimitiveType.Cube, "Pitch", new Vector3(0f, -0.1f, 0f),
+            new Vector3(FieldHalfLength * 2f, 0.2f, FieldHalfWidth * 2f), Quaternion.identity, grassMat, true);
+        Collider groundCol = ground.GetComponent<Collider>();
+        if (groundCol != null) groundCol.sharedMaterial = groundPhys;
 
         MakeLine("LineSideA", new Vector3(0f, 0.012f, FieldHalfWidth), new Vector3(FieldHalfLength * 2f, 0.02f, 0.12f));
         MakeLine("LineSideB", new Vector3(0f, 0.012f, -FieldHalfWidth), new Vector3(FieldHalfLength * 2f, 0.02f, 0.12f));
