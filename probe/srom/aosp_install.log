@@ -1,0 +1,11 @@
+ABILIST=x86_64
+SDK=33
+Filesystem       Size Used Avail Use% Mounted on
+/dev/block/dm-32 5.8G 190M  5.4G   4% /storage/emulated/0/Android/obb
+== install start 23:45:24
+INSTALL_EXIT=1
+Performing Streamed Install
+adb: failed to install apk/srom.apk: Failure [INSTALL_FAILED_NO_MATCHING_ABIS: INSTALL_FAILED_NO_MATCHING_ABIS: Failed to extract native libraries, res=-113]
+
+PKG_NOT_LISTED
+== aosp done 23:46:26

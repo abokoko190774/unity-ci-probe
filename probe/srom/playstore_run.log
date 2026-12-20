@@ -1,0 +1,12 @@
+== abilist: x86_64
+== sdk: 33
+== model: sdk_gphone64_x86_64
+Filesystem       Size Used Avail Use% Mounted on
+/dev/block/dm-34 7.7G 553M  7.0G   8% /storage/emulated/0/Android/obb
+== install start 23:49:07
+INSTALL_EXIT=1
+Performing Streamed Install
+adb: failed to install apk/srom.apk: Failure [INSTALL_FAILED_NO_MATCHING_ABIS: INSTALL_FAILED_NO_MATCHING_ABIS: Failed to extract native libraries, res=-113]
+
+PKG_NOT_LISTED
+== install failed, stopping
