@@ -112,7 +112,10 @@ public class PlayerController : MonoBehaviour
         float dy = bp.y - me.y;
         if (Mathf.Abs(dx) > KickReach || Mathf.Abs(dy) > 1.3f) return;
 
-        float dir = ai ? -1f : 1f;
+        // Kick the ball away from the player: if he has run past it, the ball still
+        // goes forwards instead of being pushed into his own body.
+        float dir = Mathf.Sign(bp.x - me.x);
+        if (Mathf.Abs(bp.x - me.x) < 0.01f) dir = ai ? -1f : 1f;
         // A flat, hard shot: the ball stays low enough to go in under a 2.44 m bar.
         Vector3 impulse = new Vector3(dir * 7.5f, 1.0f, 0f);
         game.ball.AddForce(impulse, ForceMode.Impulse);

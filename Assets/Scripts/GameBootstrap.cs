@@ -20,6 +20,7 @@ public class GameBootstrap : MonoBehaviour
 
     public Rigidbody ball;
     public Camera cam;
+    Transform ballShadow;
     public PlayerController[] home = new PlayerController[3];
     public PlayerController[] away = new PlayerController[3];
     public PlayerController active;
@@ -31,7 +32,7 @@ public class GameBootstrap : MonoBehaviour
     public string phase = "play";
     public float phaseTimer;
 
-    Material grassMat, lineMat, postMat, ballMat, netMat, homeMat, awayMat, skinMat, wallMat, courtMat;
+    Material grassMat, lineMat, postMat, ballMat, netMat, homeMat, awayMat, skinMat, wallMat, courtMat, shadowMat;
     PhysicsMaterial ballPhys, groundPhys, netPhys, wallPhys;
 
     float diagTimer;
@@ -124,6 +125,7 @@ public class GameBootstrap : MonoBehaviour
         SetCombine(groundPhys, "frictionCombine", "Average");
         SetCombine(groundPhys, "bounceCombine", "Average");
 
+        shadowMat = NewMat(new Color(0.05f, 0.06f, 0.07f), 0.0f);
         wallMat = NewMat(new Color(0.20f, 0.22f, 0.25f), 0.35f);
         courtMat = NewMat(new Color(0.26f, 0.27f, 0.29f), 0.05f);
 
@@ -360,6 +362,9 @@ public class GameBootstrap : MonoBehaviour
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.maxAngularVelocity = 60f;
         Rb.SetDamping(rb, 0.08f, 0.25f);
+        GameObject shadow = Prim(PrimitiveType.Cylinder, "BallShadow", new Vector3(0f, 0.015f, 0f),
+            new Vector3(BallRadius * 2.6f, 0.004f, BallRadius * 2.6f), Quaternion.identity, shadowMat, false);
+        ballShadow = shadow.transform;
         ball = rb;
         Debug.Log("BALL_READY mass=" + rb.mass + " radius=" + BallRadius + " gravity=" + Physics.gravity.y + " ccd=" + rb.collisionDetectionMode);
     }
@@ -429,7 +434,7 @@ public class GameBootstrap : MonoBehaviour
             go.tag = "MainCamera";
             cam = go.AddComponent<Camera>();
         }
-        cam.fieldOfView = 55f;
+        cam.fieldOfView = 50f;
         cam.nearClipPlane = 0.3f;
         cam.farClipPlane = 120f;
         cam.clearFlags = CameraClearFlags.SolidColor;
@@ -447,7 +452,7 @@ public class GameBootstrap : MonoBehaviour
 
     // The court fits the frame, so the camera never moves: no chasing, nothing
     // can leave the view.
-    static readonly Vector3 CameraPos = new Vector3(0f, 8.6f, -19.5f);
+    static readonly Vector3 CameraPos = new Vector3(0f, 7.2f, -17.5f);
 
     void FollowBall(float dt)
     {
@@ -492,6 +497,7 @@ public class GameBootstrap : MonoBehaviour
             }
         }
 
+        if (ballShadow != null) ballShadow.position = new Vector3(ball.position.x, 0.015f, ball.position.z);
         FollowBall(dt);
         UpdateActivePlayer();
         Diag(dt);

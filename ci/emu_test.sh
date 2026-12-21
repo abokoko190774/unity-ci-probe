@@ -79,12 +79,12 @@ press() { adb shell input swipe "$1" "$2" "$1" "$2" 250; }
 
 echo "== play towards the ball and shoot"
 SCORED=0
-for i in $(seq 1 12); do
+for i in $(seq 1 20); do
   LAST=$(adb logcat -d | grep "DIAG t=" | tail -1)
   BX=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),.*/\1/p')
   PX=$(printf '%s' "$LAST" | sed -n 's/.*player=(\([-0-9.]*\),.*/\1/p')
   BX=${BX:-0}; PX=${PX:--2.6}
-  MOVE=$(awk -v b="$BX" -v p="$PX" 'BEGIN{d=b-p; ad=(d<0?-d:d); if(ad<0.55){print "S 0"} else {ms=int(ad/5.4*1000); if(ms>1500) ms=1500; if(ms<150) ms=150; print (d>0?"R":"L"), ms}}')
+  MOVE=$(awk -v b="$BX" -v p="$PX" 'BEGIN{d=b-p; ad=(d<0?-d:d); if(ad<0.55){print "S 0"} else {ms=int(ad/5.4*1000); if(ms>500) ms=500; if(ms<150) ms=150; print (d>0?"R":"L"), ms}}')
   DIR=$(echo "$MOVE" | cut -d' ' -f1)
   MS=$(echo "$MOVE" | cut -d' ' -f2)
   echo "-- attempt $i ball_x=$BX player_x=$PX move=$DIR ${MS}ms"
