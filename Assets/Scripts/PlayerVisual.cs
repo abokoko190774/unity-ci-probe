@@ -1,0 +1,255 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using GLTFast;
+using UnityEngine;
+
+// Loads the rigged Quaternius character (body plus clothing meshes bound to the
+// same skeleton) once, clones it for the six players, and drives its locomotion
+// clips: Running_A while he moves, Idle_A when he stands, and a leg swing for
+// the kick, since the animation library has no kick clip.
+public class PlayerVisual : MonoBehaviour
+{
+    static GameObject template;
+    static AnimationClip[] clips;
+    static bool loading;
+    static bool failed;
+
+    static readonly string[] Clothing = { "tee.glb", "shorts.glb", "boots.glb", "hair.glb" };
+
+    PlayerController controller;
+    GameObject fallback;
+    GameObject model;
+    Animation anim;
+    Transform upperLegR, lowerLegR, upperLegL, lowerLegL;
+    string playing;
+    float kickTimer;
+    Quaternion kickFrom;
+
+    public void Init(PlayerController pc, GameObject fallbackBody, Color kit, bool faceRight)
+    {
+        controller = pc;
+        fallback = fallbackBody;
+        Load(kit, faceRight);
+    }
+
+    async void Load(Color kit, bool faceRight)
+    {
+        bool ok = await EnsureTemplate();
+        if (!ok || this == null || gameObject == null) return;
+
+        model = Instantiate(template, transform);
+        model.name = "Model";
+        model.SetActive(true);
+
+        // The model's own forward is +Z; turn him to face the goal he attacks.
+        model.transform.localRotation = Quaternion.Euler(0f, faceRight ? 90f : -90f, 0f);
+
+        Renderer[] renderers = model.GetComponentsInChildren<Renderer>();
+        if (renderers.Length > 0)
+        {
+            Bounds b = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+            float height = Mathf.Max(0.1f, b.size.y);
+            float scale = GameBootstrap.HumanHeight / height;
+            model.transform.localScale = Vector3.one * scale;
+            // Where the feet end up once the model is scaled about the player root,
+            // then drop the model so the feet stand on the pitch.
+            float pivotY = transform.position.y;
+            float feetWorldY = pivotY + (b.min.y - pivotY) * scale;
+            model.transform.localPosition = new Vector3(0f, -feetWorldY, 0f);
+            Debug.Log("MODEL_FIT height=" + height.ToString("F2") + " scale=" + scale.ToString("F2") +
+                      " feet=" + feetWorldY.ToString("F2"));
+        }
+
+        // Kit colour on the shirt and shorts only; skin, hair and boots stay.
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            GameObject go = renderers[i].gameObject;
+            bool isKit = go.name.StartsWith("tee") || go.name.StartsWith("shorts");
+            if (!isKit) continue;
+            Material m = renderers[i].material;
+            if (m != null && m.HasProperty("_Color")) m.color = kit;
+            else if (m != null && m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", kit);
+        }
+
+        upperLegR = FindBone("upperleg.r");
+        lowerLegR = FindBone("lowerleg.r");
+        upperLegL = FindBone("upperleg.l");
+        lowerLegL = FindBone("lowerleg.l");
+
+        if (clips != null && clips.Length > 0)
+        {
+            // Clip paths start at the "Rig_Medium" node, so the Animation component
+            // must sit on its parent for the paths to resolve.
+            Transform rig = null;
+            Transform[] all = model.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i].name == "Rig_Medium") { rig = all[i]; break; }
+            }
+            Transform host = (rig != null && rig.parent != null) ? rig.parent : model.transform;
+            anim = host.gameObject.AddComponent<Animation>();
+            for (int i = 0; i < clips.Length; i++)
+            {
+                if (clips[i] == null) continue;
+                anim.AddClip(clips[i], clips[i].name);
+            }
+            anim.playAutomatically = false;
+            Play("Idle_A");
+        }
+
+        if (fallback != null) fallback.SetActive(false);
+        Debug.Log("MODEL_BONES upperleg=" + (upperLegR != null) + " clips=" + (clips == null ? 0 : clips.Length));
+    }
+
+    static async Task<bool> EnsureTemplate()
+    {
+        if (template != null) return true;
+        if (failed) return false;
+        if (loading)
+        {
+            while (loading) await Task.Yield();
+            return template != null;
+        }
+        loading = true;
+        string dir = Application.streamingAssetsPath;
+        GameObject root = new GameObject("CharacterTemplate");
+
+        GltfImport body = new GltfImport();
+        bool ok = await body.Load(Combine(dir, "body.glb"));
+        if (ok) ok = await body.InstantiateMainSceneAsync(root.transform);
+        if (!ok)
+        {
+            Debug.Log("MODEL_LOAD_FAILED body");
+            failed = true;
+            loading = false;
+            Object.Destroy(root);
+            return false;
+        }
+
+        for (int i = 0; i < Clothing.Length; i++)
+        {
+            GltfImport cloth = new GltfImport();
+            if (!await cloth.Load(Combine(dir, Clothing[i])))
+            {
+                Debug.Log("MODEL_CLOTHING_FAILED " + Clothing[i]);
+                continue;
+            }
+            GameObject temp = new GameObject(Clothing[i]);
+            if (await cloth.InstantiateMainSceneAsync(temp.transform)) AttachClothing(root, temp, Clothing[i]);
+            else Object.Destroy(temp);
+        }
+
+        List<AnimationClip> all = new List<AnimationClip>();
+        string[] animFiles = { "move.glb", "general.glb" };
+        for (int i = 0; i < animFiles.Length; i++)
+        {
+            GltfImport a = new GltfImport();
+            ImportSettings settings = new ImportSettings { AnimationMethod = AnimationMethod.Legacy };
+            if (!await a.Load(Combine(dir, animFiles[i]), importSettings: settings))
+            {
+                Debug.Log("MODEL_ANIM_FAILED " + animFiles[i]);
+                continue;
+            }
+            AnimationClip[] c = a.GetAnimationClips();
+            if (c != null) all.AddRange(c);
+        }
+        clips = all.ToArray();
+        Debug.Log("MODEL_CLIPS " + clips.Length);
+
+        root.SetActive(false);
+        Object.DontDestroyOnLoad(root);
+        template = root;
+        loading = false;
+        return true;
+    }
+
+    static string Combine(string dir, string file)
+    {
+        return dir + "/" + file;
+    }
+
+    // The clothing files each carry their own copy of the same skeleton. Rebind
+    // their meshes onto the body's bones so they move with the body.
+    static void AttachClothing(GameObject bodyRoot, GameObject temp, string tag)
+    {
+        Dictionary<string, Transform> map = new Dictionary<string, Transform>();
+        Transform[] bodyBones = bodyRoot.GetComponentsInChildren<Transform>(true);
+        for (int i = 0; i < bodyBones.Length; i++) map[bodyBones[i].name] = bodyBones[i];
+
+        SkinnedMeshRenderer[] smrs = temp.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        List<GameObject> keep = new List<GameObject>();
+        for (int i = 0; i < smrs.Length; i++)
+        {
+            SkinnedMeshRenderer smr = smrs[i];
+            Transform[] bones = smr.bones;
+            Transform[] rebind = new Transform[bones.Length];
+            for (int b = 0; b < bones.Length; b++)
+            {
+                Transform t = bones[b];
+                rebind[b] = (t != null && map.ContainsKey(t.name)) ? map[t.name] : t;
+            }
+            smr.bones = rebind;
+            if (smr.rootBone != null && map.ContainsKey(smr.rootBone.name)) smr.rootBone = map[smr.rootBone.name];
+            GameObject go = smr.gameObject;
+            go.name = tag + "_" + i;
+            keep.Add(go);
+        }
+        for (int i = 0; i < keep.Count; i++)
+        {
+            keep[i].transform.SetParent(bodyRoot.transform, false);
+            keep[i].transform.localPosition = Vector3.zero;
+            keep[i].transform.localRotation = Quaternion.identity;
+            keep[i].transform.localScale = Vector3.one;
+        }
+        Object.Destroy(temp);
+    }
+
+    Transform FindBone(string name)
+    {
+        if (model == null) return null;
+        Transform[] all = model.GetComponentsInChildren<Transform>(true);
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i].name == name) return all[i];
+        }
+        return null;
+    }
+
+    void Play(string name)
+    {
+        if (anim == null || playing == name) return;
+        if (anim.GetClip(name) == null) return;
+        anim.Play(name);
+        playing = name;
+    }
+
+    void LateUpdate()
+    {
+        if (model == null || controller == null) return;
+        float speed = controller.PlanarSpeed();
+
+        if (kickTimer > 0f)
+        {
+            kickTimer -= Time.deltaTime;
+            float k = Mathf.Clamp01(1f - kickTimer / 0.34f);
+            float swing = Mathf.Sin(k * Mathf.PI);
+            if (upperLegR != null) upperLegR.localRotation = kickFrom * Quaternion.Euler(-70f * swing, 0f, 0f);
+            if (lowerLegR != null) lowerLegR.localRotation = Quaternion.Euler(35f * swing, 0f, 0f);
+            if (kickTimer <= 0f) playing = null;
+            return;
+        }
+
+        if (controller.JustKicked)
+        {
+            controller.JustKicked = false;
+            kickTimer = 0.34f;
+            if (upperLegR != null) kickFrom = upperLegR.localRotation;
+            return;
+        }
+
+        if (controller.IsAirborne()) Play("Jump_Full_Short");
+        else if (speed > 0.7f) Play("Running_A");
+        else Play("Idle_A");
+    }
+}

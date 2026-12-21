@@ -34,6 +34,7 @@ public class GameBootstrap : MonoBehaviour
     public float phaseTimer;
 
     Material grassMat, lineMat, postMat, ballMat, netMat, homeMat, awayMat, skinMat, wallMat, courtMat, shadowMat;
+    Material courtMat2, fenceMat, fenceTopMat, baseMat;
     PhysicsMaterial ballPhys, groundPhys, netPhys, wallPhys;
 
     float diagTimer;
@@ -131,7 +132,11 @@ public class GameBootstrap : MonoBehaviour
 
         shadowMat = NewMat(new Color(0.05f, 0.06f, 0.07f), 0.0f);
         wallMat = NewMat(new Color(0.20f, 0.22f, 0.25f), 0.35f);
-        courtMat = NewMat(new Color(0.26f, 0.27f, 0.29f), 0.05f);
+        courtMat = NewMat(new Color(0.20f, 0.24f, 0.30f), 0.06f);
+        courtMat2 = NewMat(new Color(0.24f, 0.29f, 0.36f), 0.08f);
+        fenceMat = NewMat(new Color(0.30f, 0.34f, 0.40f), 0.55f);
+        fenceTopMat = NewMat(new Color(0.62f, 0.66f, 0.72f), 0.60f);
+        baseMat = NewMat(new Color(0.11f, 0.13f, 0.17f), 0.10f);
 
         wallPhys = new PhysicsMaterial("wall");
         wallPhys.dynamicFriction = 0.15f;
@@ -184,6 +189,25 @@ public class GameBootstrap : MonoBehaviour
         MakeLine("LineBoxA", new Vector3(GoalLineX - 2.2f, 0.012f, 0f), new Vector3(0.1f, 0.02f, 7.0f));
         MakeLine("LineBoxB", new Vector3(-GoalLineX + 2.2f, 0.012f, 0f), new Vector3(0.1f, 0.02f, 7.0f));
 
+        // Surface: alternating panels so the floor reads as a real surface, plus
+        // a painted centre circle.
+        int panels = 8;
+        float pw = FieldHalfLength * 2f / panels;
+        for (int i = 0; i < panels; i++)
+        {
+            float px = -FieldHalfLength + pw * (i + 0.5f);
+            Prim(PrimitiveType.Cube, "CourtPanel" + i, new Vector3(px, 0.004f, 0f),
+                new Vector3(pw - 0.05f, 0.008f, FieldHalfWidth * 2f - 0.08f),
+                Quaternion.identity, (i % 2 == 0) ? courtMat : courtMat2, false);
+        }
+        int ring = 28;
+        for (int i = 0; i < ring; i++)
+        {
+            float a = i * Mathf.PI * 2f / ring;
+            Prim(PrimitiveType.Cube, "Circle" + i, new Vector3(Mathf.Cos(a) * 2.2f, 0.013f, Mathf.Sin(a) * 2.2f),
+                new Vector3(0.16f, 0.02f, 0.16f), Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f), lineMat, false);
+        }
+
         // The ground under each goal: without it the ball drops through the net
         // and the goal mouth becomes a hole in the world.
         for (int i = 0; i < 2; i++)
@@ -208,57 +232,66 @@ public class GameBootstrap : MonoBehaviour
     {
         float w = FieldHalfWidth;
         float l = FieldHalfLength;
-        float h = WallHeight;
 
-        AddWall("WallNorth", new Vector3(0f, h * 0.5f, w + 0.1f), new Vector3(l * 2f + 0.4f, h, 0.2f), true);
-        AddWall("WallSouth", new Vector3(0f, h * 0.5f, -w - 0.1f), new Vector3(l * 2f + 0.4f, h, 0.2f), true);
+        AddFence("WallNorth", new Vector3(0f, 0f, w + 0.12f), l * 2f + 0.5f, true, WallHeight);
+        // The near wall is deliberately low so it does not hide the court from the
+        // camera; its collider still runs to the roof.
+        AddFence("WallSouth", new Vector3(0f, 0f, -w - 0.12f), l * 2f + 0.5f, true, 1.25f);
 
         float seg = w - GoalHalfWidth;
         float segCenter = GoalHalfWidth + seg * 0.5f;
-        AddWall("WallEastA", new Vector3(GoalLineX + 0.1f, h * 0.5f, segCenter), new Vector3(0.2f, h, seg), false);
-        AddWall("WallEastB", new Vector3(GoalLineX + 0.1f, h * 0.5f, -segCenter), new Vector3(0.2f, h, seg), false);
-        AddWall("WallWestA", new Vector3(-GoalLineX - 0.1f, h * 0.5f, segCenter), new Vector3(0.2f, h, seg), false);
-        AddWall("WallWestB", new Vector3(-GoalLineX - 0.1f, h * 0.5f, -segCenter), new Vector3(0.2f, h, seg), false);
+        AddFence("WallEastA", new Vector3(GoalLineX + 0.12f, 0f, segCenter), seg, false, WallHeight);
+        AddFence("WallEastB", new Vector3(GoalLineX + 0.12f, 0f, -segCenter), seg, false, WallHeight);
+        AddFence("WallWestA", new Vector3(-GoalLineX - 0.12f, 0f, segCenter), seg, false, WallHeight);
+        AddFence("WallWestB", new Vector3(-GoalLineX - 0.12f, 0f, -segCenter), seg, false, WallHeight);
 
         // Roof collider: a lofted ball cannot leave the cage either.
         GameObject roof = new GameObject("CageRoof");
-        roof.transform.position = new Vector3(0f, h + 0.1f, 0f);
+        roof.transform.position = new Vector3(0f, WallHeight + 0.1f, 0f);
         BoxCollider rc = roof.AddComponent<BoxCollider>();
         rc.size = new Vector3(l * 2f + 0.4f, 0.2f, w * 2f + 0.4f);
         rc.sharedMaterial = wallPhys;
     }
 
-    void AddWall(string name, Vector3 center, Vector3 size, bool alongX)
+    // A cage wall with visible mass: a solid board at the bottom, a steel frame
+    // above it and a dense run of uprights, so a rebound clearly hits something.
+    void AddFence(string name, Vector3 baseCenter, float length, bool alongX, float visibleHeight)
     {
         GameObject go = new GameObject(name);
-        go.transform.position = center;
+        go.transform.position = new Vector3(baseCenter.x, WallHeight * 0.5f, baseCenter.z);
         BoxCollider bc = go.AddComponent<BoxCollider>();
-        bc.size = size;
+        bc.size = alongX ? new Vector3(length, WallHeight, 0.22f) : new Vector3(0.22f, WallHeight, length);
         bc.sharedMaterial = wallPhys;
 
-        int bars = 5;
-        for (int i = 0; i < bars; i++)
+        float baseH = 0.85f;
+        AddPanel(go.transform, "Base", baseCenter, alongX, length, baseH, 0.26f, baseMat, baseH * 0.5f);
+
+        float top = Mathf.Max(baseH + 0.3f, visibleHeight);
+        // Uprights.
+        int posts = Mathf.Max(2, Mathf.RoundToInt(length / 0.85f));
+        for (int i = 0; i <= posts; i++)
         {
-            float y = center.y - size.y * 0.5f + size.y * (i + 1) / (bars + 1);
-            Vector3 pos = new Vector3(center.x, y, center.z);
-            Vector3 barSize = alongX ? new Vector3(size.x, 0.05f, 0.05f) : new Vector3(0.05f, 0.05f, size.z);
-            Bar(go.transform, pos, barSize);
+            float t = -length * 0.5f + length * i / posts;
+            Vector3 p = alongX ? new Vector3(baseCenter.x + t, (baseH + top) * 0.5f, baseCenter.z)
+                               : new Vector3(baseCenter.x, (baseH + top) * 0.5f, baseCenter.z + t);
+            AddPanel(go.transform, "Post", p, alongX, 0.07f, top - baseH, 0.07f, fenceMat, (baseH + top) * 0.5f);
         }
-        if (alongX)
+        // Rails.
+        float[] rails = { baseH + (top - baseH) * 0.35f, baseH + (top - baseH) * 0.7f, top };
+        for (int i = 0; i < rails.Length; i++)
         {
-            Bar(go.transform, new Vector3(center.x - size.x * 0.5f, center.y, center.z), new Vector3(0.09f, size.y, 0.09f));
-            Bar(go.transform, new Vector3(center.x + size.x * 0.5f, center.y, center.z), new Vector3(0.09f, size.y, 0.09f));
-        }
-        else
-        {
-            Bar(go.transform, new Vector3(center.x, center.y, center.z - size.z * 0.5f), new Vector3(0.09f, size.y, 0.09f));
-            Bar(go.transform, new Vector3(center.x, center.y, center.z + size.z * 0.5f), new Vector3(0.09f, size.y, 0.09f));
+            Vector3 p = new Vector3(baseCenter.x, rails[i], baseCenter.z);
+            AddPanel(go.transform, "Rail", p, alongX, length, 0.06f, 0.06f,
+                i == rails.Length - 1 ? fenceTopMat : fenceMat, rails[i]);
         }
     }
 
-    void Bar(Transform parent, Vector3 pos, Vector3 size)
+    void AddPanel(Transform parent, string name, Vector3 pos, bool alongX, float length, float height, float thick,
+                  Material mat, float y)
     {
-        Prim(PrimitiveType.Cube, "bar", pos, size, Quaternion.identity, wallMat, false).transform.SetParent(parent, true);
+        Vector3 size = alongX ? new Vector3(length, height, thick) : new Vector3(thick, height, length);
+        Vector3 p = new Vector3(pos.x, y, pos.z);
+        Prim(PrimitiveType.Cube, name, p, size, Quaternion.identity, mat, false).transform.SetParent(parent, true);
     }
 
     // ---------- goals ----------
@@ -434,8 +467,17 @@ public class GameBootstrap : MonoBehaviour
         boot.transform.SetParent(root.transform, true);
         boot.transform.localPosition = new Vector3(HumanHeight * 0.14f, -HumanHeight * 0.40f, 0f);
 
+        GameObject fallbackGroup = new GameObject("Fallback");
+        fallbackGroup.transform.SetParent(root.transform, false);
+        body.transform.SetParent(fallbackGroup.transform, true);
+        head.transform.SetParent(fallbackGroup.transform, true);
+        boot.transform.SetParent(fallbackGroup.transform, true);
+
         PlayerController pc = root.AddComponent<PlayerController>();
         pc.Init(this, rb, ai, slot);
+
+        PlayerVisual pv = root.AddComponent<PlayerVisual>();
+        pv.Init(pc, fallbackGroup, ai ? new Color(0.13f, 0.32f, 0.88f) : new Color(0.86f, 0.14f, 0.14f), !ai);
         return pc;
     }
 
@@ -456,7 +498,7 @@ public class GameBootstrap : MonoBehaviour
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.05f, 0.09f, 0.15f);
         cam.transform.position = CameraPos;
-        cam.transform.LookAt(new Vector3(0f, 1.0f, 0f));
+        cam.transform.LookAt(new Vector3(0f, 0.5f, 0f));
 
         GameObject fill = new GameObject("Fill Light");
         Light l = fill.AddComponent<Light>();
@@ -468,13 +510,13 @@ public class GameBootstrap : MonoBehaviour
 
     // The court fits the frame, so the camera never moves: no chasing, nothing
     // can leave the view.
-    static readonly Vector3 CameraPos = new Vector3(0f, 7.2f, -17.5f);
+    static readonly Vector3 CameraPos = new Vector3(0f, 9.6f, -16.2f);
 
     void FollowBall(float dt)
     {
         if (cam == null) return;
         cam.transform.position = CameraPos;
-        cam.transform.LookAt(new Vector3(0f, 1.0f, 0f));
+        cam.transform.LookAt(new Vector3(0f, 0.5f, 0f));
     }
 
     // ---------- match flow ----------

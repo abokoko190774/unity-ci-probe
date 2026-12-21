@@ -8,6 +8,8 @@ public class PlayerController : MonoBehaviour
     public const float KickReach = 1.4f;
     public const float LaneSpeed = 5.0f;
 
+    public bool JustKicked;
+
     GameBootstrap game;
     Rigidbody rb;
     bool ai;
@@ -33,6 +35,18 @@ public class PlayerController : MonoBehaviour
         }
         transform.position = p;
         kickCooldown = 0f;
+    }
+
+    public float PlanarSpeed()
+    {
+        if (rb == null) return 0f;
+        Vector3 v = Rb.GetVelocity(rb);
+        return Mathf.Sqrt(v.x * v.x + v.z * v.z);
+    }
+
+    public bool IsAirborne()
+    {
+        return rb != null && transform.position.y > 1.05f;
     }
 
     bool Grounded()
@@ -202,6 +216,7 @@ public class PlayerController : MonoBehaviour
         Vector3 impulse = new Vector3(dir.x * power, 0.55f, dir.z * power);
         game.ball.AddForce(impulse, ForceMode.Impulse);
         game.lastTouchPlayer = !ai;
+        JustKicked = true;
         kickCooldown = ai ? 2.2f : 0.5f;
         Debug.Log("KICK by=" + (ai ? "opponent" : "player") + " impulse=" + GameBootstrap.Fmt(impulse) +
                   " ballPos=" + GameBootstrap.Fmt(bp) + " ballSpeedBefore=" + game.Speed().ToString("F2"));
