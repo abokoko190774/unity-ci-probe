@@ -33,7 +33,7 @@ mkdir -p frames
 echo "== launch"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 
-for i in $(seq 1 90); do
+for i in $(seq 1 45); do
   if adb logcat -d | grep -q "GAME_BOOT"; then echo "BOOTED after $((i * 2))s"; break; fi
   if [ $((i % 3)) -eq 0 ] && adb shell dumpsys window 2>/dev/null | grep -q "ImmersiveModeConfirmation"; then
     echo "== dismissing immersive mode confirmation"
@@ -81,7 +81,7 @@ echo "== play towards the ball and shoot"
 SCORED=0
 PLAYER_GOAL=0
 REST_BEFORE=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
-for i in $(seq 1 90); do
+for i in $(seq 1 45); do
   LAST=$(adb logcat -d | grep "DIAG t=" | tail -1)
   BX=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\1/p')
   BZ=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\3/p')
@@ -94,14 +94,11 @@ for i in $(seq 1 90); do
   if awk -v g="$GAP" -v b="$BX" -v p="$PX" 'BEGIN{exit !(g < 1.6 && p < b + 0.3 && b > -4)}'; then
     echo "-- in reach and behind the ball: shooting"
     press "$K_X" "$K_Y"
-    for k in 1 2 3 4 5; do
-      adb exec-out screencap -p > "frames/03_shot_${i}_${k}.png"
-    done
+    adb exec-out screencap -p > "frames/03_shot_${i}_1.png"
     press "$K_X" "$K_Y"
     sleep 0.3
-    for k in 6 7 8; do
-      adb exec-out screencap -p > "frames/03_shot_${i}_${k}.png"
-    done
+    adb exec-out screencap -p > "frames/03_shot_${i}_2.png"
+    adb exec-out screencap -p > "frames/03_shot_${i}_3.png"
     if adb logcat -d | grep -q "GOAL scorer=player lastTouch=player"; then
       PLAYER_GOAL=1
       echo "PLAYER_GOAL_ON_STEP=$i"
