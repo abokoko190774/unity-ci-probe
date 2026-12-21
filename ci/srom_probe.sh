@@ -32,6 +32,14 @@ adb install -r -g apk/srom.apk > /tmp/ps_install.out 2>&1
 INST=$?
 say "INSTALL_EXIT=$INST"
 cat /tmp/ps_install.out >> "$LOG"
+if [ "$INST" -ne 0 ]; then
+  say "== retry forcing the 32-bit ARM slice (armeabi-v7a)"
+  adb install -r -g --abi armeabi-v7a apk/srom.apk > /tmp/ps_install2.out 2>&1
+  INST=$?
+  say "INSTALL_EXIT_V7A=$INST"
+  cat /tmp/ps_install2.out >> "$LOG"
+fi
+cat /tmp/ps_install.out >> "$LOG"
 adb shell pm list packages | grep -i silkroad >> "$LOG" 2>&1 || echo "PKG_NOT_LISTED" >> "$LOG"
 if [ "$INST" -ne 0 ]; then
   adb exec-out screencap -p > "$F/00_install_error.png" || true
