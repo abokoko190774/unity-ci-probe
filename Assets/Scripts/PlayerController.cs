@@ -3,7 +3,7 @@ using UnityEngine;
 public class PlayerController : MonoBehaviour
 {
     public const float Speed = 6.0f;
-    public const float AiSpeed = 5.2f;
+    public const float AiSpeed = 4.2f;
     public const float JumpSpeed = 5.0f;
     public const float KickReach = 1.0f;
 
@@ -61,7 +61,9 @@ public class PlayerController : MonoBehaviour
                 float target = game.AwaySlotX(slot);
                 float dx = target - transform.position.x;
                 if (Mathf.Abs(dx) > 0.25f) vx = Mathf.Sign(dx) * AiSpeed;
-                if (Mathf.Abs(game.ball.position.x - transform.position.x) < KickReach && kickCooldown <= 0f) wantKick = true;
+                float ballGap = Mathf.Abs(game.ball.position.x - transform.position.x);
+                // The CPU hesitates before shooting, so a 3v3 cage stays winnable.
+                if (ballGap < KickReach && kickCooldown <= 0f && aiTimer < 0.9f) wantKick = true;
             }
         }
         else if (game.active == this)
@@ -114,7 +116,7 @@ public class PlayerController : MonoBehaviour
         // A flat, hard shot: the ball stays low enough to go in under a 2.44 m bar.
         Vector3 impulse = new Vector3(dir * 7.5f, 1.0f, 0f);
         game.ball.AddForce(impulse, ForceMode.Impulse);
-        kickCooldown = 0.5f;
+        kickCooldown = ai ? 1.4f : 0.5f;
         Debug.Log("KICK by=" + (ai ? "opponent" : "player") + " impulse=" + GameBootstrap.Fmt(impulse) +
                   " ballPos=" + GameBootstrap.Fmt(bp) + " ballSpeedBefore=" + game.Speed().ToString("F2"));
     }

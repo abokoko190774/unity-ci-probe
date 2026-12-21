@@ -434,7 +434,7 @@ public class GameBootstrap : MonoBehaviour
         cam.farClipPlane = 120f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.05f, 0.09f, 0.15f);
-        cam.transform.position = new Vector3(0f, 8.0f, -18.5f);
+        cam.transform.position = CameraPos;
         cam.transform.LookAt(new Vector3(0f, 1.0f, 0f));
 
         GameObject fill = new GameObject("Fill Light");
@@ -445,13 +445,15 @@ public class GameBootstrap : MonoBehaviour
         fill.transform.rotation = Quaternion.Euler(28f, 160f, 0f);
     }
 
+    // The court fits the frame, so the camera never moves: no chasing, nothing
+    // can leave the view.
+    static readonly Vector3 CameraPos = new Vector3(0f, 8.6f, -19.5f);
+
     void FollowBall(float dt)
     {
-        if (cam == null || ball == null) return;
-        float bx = Mathf.Clamp(ball.position.x * 0.8f, -3f, 3f);
-        Vector3 want = new Vector3(bx, 8.0f, -18.5f);
-        cam.transform.position = Vector3.Lerp(cam.transform.position, want, Mathf.Clamp01(dt * 3.0f));
-        cam.transform.LookAt(new Vector3(bx, 1.0f, 0f));
+        if (cam == null) return;
+        cam.transform.position = CameraPos;
+        cam.transform.LookAt(new Vector3(0f, 1.0f, 0f));
     }
 
     // ---------- match flow ----------
