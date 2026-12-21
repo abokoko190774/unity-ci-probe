@@ -189,10 +189,12 @@ public class PlayerController : MonoBehaviour
         bool goalSide = Mathf.Sign(bp.x - me.x) != goalSign;
         if (goalSide && Mathf.Abs(dz) < 0.45f && Mathf.Abs(dx) > 0.05f)
         {
+            // He is standing between the ball and the goal, so a shot would go
+            // into his own legs. Poke the ball straight across the court instead:
+            // never backwards, which near his own line is an own goal.
             float side = dz >= 0f ? 1f : -1f;
-            dir = new Vector3(Mathf.Sign(dx), 0f, side * 0.8f).normalized;
-            // A poke is a nudge, not a shot.
-            dir *= 0.75f;
+            dir = new Vector3(0f, 0f, side);
+            dir *= 0.8f;
         }
 
         // A flat, hard shot: the ball stays low enough to go in under the bar.

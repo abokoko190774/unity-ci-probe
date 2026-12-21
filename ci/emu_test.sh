@@ -90,7 +90,7 @@ for i in $(seq 1 60); do
   GAP=$(awk -v bx="$BX" -v bz="$BZ" -v px="$PX" -v pz="$PZ" 'BEGIN{dx=bx-px; dz=bz-pz; printf "%.2f", sqrt(dx*dx+dz*dz)}')
   GAPX=$(awk -v b="$BX" -v p="$PX" 'BEGIN{d=b-p; print (d<0?-d:d)}')
   echo "-- step $i ball=($BX,$BZ) player=($PX,$PZ) gap=$GAP gap_x=$GAPX"
-  if awk -v g="$GAP" -v b="$BX" -v p="$PX" 'BEGIN{exit !(g < 1.6 && p < b + 0.3)}'; then
+  if awk -v g="$GAP" -v b="$BX" -v p="$PX" 'BEGIN{exit !(g < 1.6 && p < b + 0.3 && b > -4)}'; then
     echo "-- in reach and behind the ball: shooting"
     press "$K_X" "$K_Y"
     for k in 1 2 3 4 5; do
@@ -108,7 +108,11 @@ for i in $(seq 1 60); do
       adb exec-out screencap -p > frames/05_ball_in_net.png
       break
     fi
-  elif awk -v g="$GAP" -v b="$BX" -v p="$PX" 'BEGIN{exit !(g < 1.5 && p > b + 0.3)}'; then
+  elif awk -v g="$GAP" -v b="$BX" 'BEGIN{exit !(g < 1.4 && b <= -4)}'; then
+    echo "-- own half: clearing it"
+    press "$K_X" "$K_Y"
+    sleep 0.5
+  elif awk -v g="$GAP" -v b="$BX" -v p="$PX" 'BEGIN{exit !(g < 1.2 && p > b + 0.3)}'; then
     echo "-- on the wrong side of the ball: stepping back"
     hold "$L_X" "$L_Y" 250
   else

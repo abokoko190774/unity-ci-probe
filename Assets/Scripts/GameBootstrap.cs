@@ -578,8 +578,8 @@ public class GameBootstrap : MonoBehaviour
         keeperTimer -= dt;
         if (keeperTimer <= 0f)
         {
-            keeperTimer = 0.3f;
-            keeperTargetZ = Mathf.Clamp(ball.position.z, -0.6f, 0.6f);
+            keeperTimer = 0.45f;
+            keeperTargetZ = Mathf.Clamp(ball.position.z, -0.3f, 0.3f);
         }
     }
 
