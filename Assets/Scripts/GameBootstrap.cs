@@ -513,6 +513,7 @@ public class GameBootstrap : MonoBehaviour
             }
         }
 
+        UpdateKeeper(dt);
         if (ballShadow != null) ballShadow.position = new Vector3(ball.position.x, 0.015f, ball.position.z);
         FollowBall(dt);
         UpdateActivePlayer();
@@ -565,7 +566,22 @@ public class GameBootstrap : MonoBehaviour
 
     public float KeeperX(bool isAi) { return (isAi ? 1f : -1f) * (GoalLineX - 1.3f); }
 
-    public float KeeperZ() { return Mathf.Clamp(ball.position.z, -1.1f, 1.1f); }
+    // The keeper guards the middle of the mouth and reacts late, so a shot into
+    // a corner beats him - that is the whole point of aiming at a corner.
+    float keeperTargetZ;
+    float keeperTimer;
+
+    public float KeeperZ() { return keeperTargetZ; }
+
+    void UpdateKeeper(float dt)
+    {
+        keeperTimer -= dt;
+        if (keeperTimer <= 0f)
+        {
+            keeperTimer = 0.3f;
+            keeperTargetZ = Mathf.Clamp(ball.position.z, -0.6f, 0.6f);
+        }
+    }
 
     // Of the two outfield men, the closer one goes to the ball.
     public bool IsChaser(bool isAi, PlayerController p)
@@ -615,10 +631,11 @@ public class GameBootstrap : MonoBehaviour
         // Go away from the nearest defender; if he is square on, go away from the
         // kicker's own body instead, so the ball never starts into a leg.
         float bias;
-        if (bestDist <= 3.5f && Mathf.Abs(bestZ - from.z) > 0.25f) bias = bestZ - from.z;
-        else bias = kickerZ - from.z;
-        if (Mathf.Abs(bias) < 0.1f) return 0f;
-        return bias > 0f ? -GoalHalfWidth * 0.55f : GoalHalfWidth * 0.55f;
+        if (bestDist < float.MaxValue && Mathf.Abs(bestZ - from.z) > 0.25f) bias = bestZ - from.z;
+        else if (Mathf.Abs(from.z) > 0.15f) bias = from.z;
+        else if (Mathf.Abs(kickerZ - from.z) > 0.15f) bias = kickerZ - from.z;
+        else bias = 1f;
+        return bias > 0f ? -GoalHalfWidth * 0.6f : GoalHalfWidth * 0.6f;
     }
 
     public float HomeSlotX(int slot)
