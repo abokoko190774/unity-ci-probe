@@ -60,7 +60,9 @@ public static class BuildScript
 
         // Materials are created at runtime with Shader.Find, so the shaders they
         // use must be in the build or every one of them comes out pink.
-        EnsureAlwaysIncludedShaders(new[] { "Standard", "Legacy Shaders/Diffuse", "Diffuse", "Sprites/Default" });
+        // Only the cheap legacy shader: putting Standard in the always-included list
+        // makes the editor compile thousands of variants and the build times out.
+        EnsureAlwaysIncludedShaders(new[] { "Legacy Shaders/Diffuse", "Diffuse", "Sprites/Default" });
 
         EditorUserBuildSettings.buildAppBundle = false;
         AssetDatabase.SaveAssets();

@@ -67,9 +67,9 @@ public class PlayerVisual : MonoBehaviour
         for (int i = 0; i < renderers.Length; i++)
         {
             string matName = renderers[i].sharedMaterial != null ? renderers[i].sharedMaterial.name.ToLower() : "";
-            Shader sh = Shader.Find("Standard");
-            if (sh == null) sh = Shader.Find("Legacy Shaders/Diffuse");
+            Shader sh = Shader.Find("Legacy Shaders/Diffuse");
             if (sh == null) sh = Shader.Find("Diffuse");
+            if (sh == null) sh = Shader.Find("Standard");
             if (sh == null)
             {
                 Debug.Log("MODEL_NO_SHADER");
