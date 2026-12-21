@@ -10,12 +10,13 @@ public class GameBootstrap : MonoBehaviour
 
     public const float HumanHeight = 1.8f;
     public const float BallRadius = 0.11f;
-    public const float FieldHalfLength = 15f;
-    public const float FieldHalfWidth = 8f;
+    public const float FieldHalfLength = 12f;
+    public const float FieldHalfWidth = 7f;
     public const float GoalLineX = 12f;
-    public const float GoalHalfWidth = 3.66f;
-    public const float GoalHeight = 2.44f;
-    public const float GoalDepth = 2.0f;
+    public const float GoalHalfWidth = 1.5f;
+    public const float GoalHeight = 1.2f;
+    public const float GoalDepth = 1.0f;
+    public const float WallHeight = 3.0f;
 
     public Rigidbody ball;
     public Camera cam;
@@ -30,16 +31,16 @@ public class GameBootstrap : MonoBehaviour
     public string phase = "play";
     public float phaseTimer;
 
-    Material grassMat, lineMat, postMat, ballMat, netMat, homeMat, awayMat, skinMat;
-    PhysicsMaterial ballPhys, groundPhys, netPhys;
+    Material grassMat, lineMat, postMat, ballMat, netMat, homeMat, awayMat, skinMat, wallMat, courtMat;
+    PhysicsMaterial ballPhys, groundPhys, netPhys, wallPhys;
 
     float diagTimer;
     bool restLogged;
 
-    static readonly float[] KickoffHome = { -3.5f, -6.5f, -9.5f };
-    static readonly float[] KickoffAway = { 3.5f, 6.5f, 9.5f };
-    static readonly float[] HomeSlot = { -1.5f, -4.5f, -7.5f };
-    static readonly float[] AwaySlot = { 1.5f, 4.5f, 7.5f };
+    static readonly float[] KickoffHome = { -2.5f, -5.0f, -8.0f };
+    static readonly float[] KickoffAway = { 2.5f, 5.0f, 8.0f };
+    static readonly float[] HomeSlot = { -1.2f, -3.5f, -6.0f };
+    static readonly float[] AwaySlot = { 1.2f, 3.5f, 6.0f };
 
     void Awake()
     {
@@ -54,6 +55,7 @@ public class GameBootstrap : MonoBehaviour
 
         BuildMaterials();
         BuildPitch();
+        BuildCage();
         BuildGoal(1f);
         BuildGoal(-1f);
         BuildBall();
@@ -122,6 +124,16 @@ public class GameBootstrap : MonoBehaviour
         SetCombine(groundPhys, "frictionCombine", "Average");
         SetCombine(groundPhys, "bounceCombine", "Average");
 
+        wallMat = NewMat(new Color(0.20f, 0.22f, 0.25f), 0.35f);
+        courtMat = NewMat(new Color(0.26f, 0.27f, 0.29f), 0.05f);
+
+        wallPhys = new PhysicsMaterial("wall");
+        wallPhys.dynamicFriction = 0.15f;
+        wallPhys.staticFriction = 0.2f;
+        wallPhys.bounciness = 0.75f;
+        SetCombine(wallPhys, "frictionCombine", "Minimum");
+        SetCombine(wallPhys, "bounceCombine", "Maximum");
+
         netPhys = new PhysicsMaterial("net");
         netPhys.dynamicFriction = 0.95f;
         netPhys.staticFriction = 0.95f;
@@ -153,8 +165,8 @@ public class GameBootstrap : MonoBehaviour
 
     void BuildPitch()
     {
-        GameObject ground = Prim(PrimitiveType.Cube, "Pitch", new Vector3(0f, -0.1f, 0f),
-            new Vector3(FieldHalfLength * 2f, 0.2f, FieldHalfWidth * 2f), Quaternion.identity, grassMat, true);
+        GameObject ground = Prim(PrimitiveType.Cube, "Court", new Vector3(0f, -0.1f, 0f),
+            new Vector3(FieldHalfLength * 2f, 0.2f, FieldHalfWidth * 2f), Quaternion.identity, courtMat, true);
         Collider groundCol = ground.GetComponent<Collider>();
         if (groundCol != null) groundCol.sharedMaterial = groundPhys;
 
@@ -170,6 +182,65 @@ public class GameBootstrap : MonoBehaviour
     void MakeLine(string name, Vector3 pos, Vector3 size)
     {
         Prim(PrimitiveType.Cube, name, pos, size, Quaternion.identity, lineMat, false);
+    }
+
+    // ---------- cage ----------
+
+    void BuildCage()
+    {
+        float w = FieldHalfWidth;
+        float l = FieldHalfLength;
+        float h = WallHeight;
+
+        AddWall("WallNorth", new Vector3(0f, h * 0.5f, w + 0.1f), new Vector3(l * 2f + 0.4f, h, 0.2f), true);
+        AddWall("WallSouth", new Vector3(0f, h * 0.5f, -w - 0.1f), new Vector3(l * 2f + 0.4f, h, 0.2f), true);
+
+        float seg = w - GoalHalfWidth;
+        float segCenter = GoalHalfWidth + seg * 0.5f;
+        AddWall("WallEastA", new Vector3(GoalLineX + 0.1f, h * 0.5f, segCenter), new Vector3(0.2f, h, seg), false);
+        AddWall("WallEastB", new Vector3(GoalLineX + 0.1f, h * 0.5f, -segCenter), new Vector3(0.2f, h, seg), false);
+        AddWall("WallWestA", new Vector3(-GoalLineX - 0.1f, h * 0.5f, segCenter), new Vector3(0.2f, h, seg), false);
+        AddWall("WallWestB", new Vector3(-GoalLineX - 0.1f, h * 0.5f, -segCenter), new Vector3(0.2f, h, seg), false);
+
+        // Roof collider: a lofted ball cannot leave the cage either.
+        GameObject roof = new GameObject("CageRoof");
+        roof.transform.position = new Vector3(0f, h + 0.1f, 0f);
+        BoxCollider rc = roof.AddComponent<BoxCollider>();
+        rc.size = new Vector3(l * 2f + 0.4f, 0.2f, w * 2f + 0.4f);
+        rc.sharedMaterial = wallPhys;
+    }
+
+    void AddWall(string name, Vector3 center, Vector3 size, bool alongX)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.position = center;
+        BoxCollider bc = go.AddComponent<BoxCollider>();
+        bc.size = size;
+        bc.sharedMaterial = wallPhys;
+
+        int bars = 5;
+        for (int i = 0; i < bars; i++)
+        {
+            float y = center.y - size.y * 0.5f + size.y * (i + 1) / (bars + 1);
+            Vector3 pos = new Vector3(center.x, y, center.z);
+            Vector3 barSize = alongX ? new Vector3(size.x, 0.05f, 0.05f) : new Vector3(0.05f, 0.05f, size.z);
+            Bar(go.transform, pos, barSize);
+        }
+        if (alongX)
+        {
+            Bar(go.transform, new Vector3(center.x - size.x * 0.5f, center.y, center.z), new Vector3(0.09f, size.y, 0.09f));
+            Bar(go.transform, new Vector3(center.x + size.x * 0.5f, center.y, center.z), new Vector3(0.09f, size.y, 0.09f));
+        }
+        else
+        {
+            Bar(go.transform, new Vector3(center.x, center.y, center.z - size.z * 0.5f), new Vector3(0.09f, size.y, 0.09f));
+            Bar(go.transform, new Vector3(center.x, center.y, center.z + size.z * 0.5f), new Vector3(0.09f, size.y, 0.09f));
+        }
+    }
+
+    void Bar(Transform parent, Vector3 pos, Vector3 size)
+    {
+        Prim(PrimitiveType.Cube, "bar", pos, size, Quaternion.identity, wallMat, false).transform.SetParent(parent, true);
     }
 
     // ---------- goals ----------
@@ -363,8 +434,8 @@ public class GameBootstrap : MonoBehaviour
         cam.farClipPlane = 120f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.05f, 0.09f, 0.15f);
-        cam.transform.position = new Vector3(0f, 6.5f, -17f);
-        cam.transform.LookAt(new Vector3(0f, 1.2f, 0f));
+        cam.transform.position = new Vector3(0f, 8.0f, -18.5f);
+        cam.transform.LookAt(new Vector3(0f, 1.0f, 0f));
 
         GameObject fill = new GameObject("Fill Light");
         Light l = fill.AddComponent<Light>();
@@ -377,10 +448,10 @@ public class GameBootstrap : MonoBehaviour
     void FollowBall(float dt)
     {
         if (cam == null || ball == null) return;
-        float bx = Mathf.Clamp(ball.position.x * 0.9f, -5f, 5f);
-        Vector3 want = new Vector3(bx, 6.5f, -17f);
+        float bx = Mathf.Clamp(ball.position.x * 0.8f, -3f, 3f);
+        Vector3 want = new Vector3(bx, 8.0f, -18.5f);
         cam.transform.position = Vector3.Lerp(cam.transform.position, want, Mathf.Clamp01(dt * 3.0f));
-        cam.transform.LookAt(new Vector3(bx, 1.2f, 0f));
+        cam.transform.LookAt(new Vector3(bx, 1.0f, 0f));
     }
 
     // ---------- match flow ----------
@@ -423,11 +494,13 @@ public class GameBootstrap : MonoBehaviour
         UpdateActivePlayer();
         Diag(dt);
 
+        // The cage keeps the ball in play; this only recovers a ball that has
+        // somehow escaped the walls, so there is no out of play in normal play.
         Vector3 bp = ball.position;
-        if (phase == "play" && (bp.x > FieldHalfLength + 3f || bp.x < -FieldHalfLength - 3f ||
-                                Mathf.Abs(bp.z) > FieldHalfWidth + 3f || bp.y < -3f))
+        if (bp.x > FieldHalfLength + 1.5f || bp.x < -FieldHalfLength - 1.5f ||
+            Mathf.Abs(bp.z) > FieldHalfWidth + 1.5f || bp.y < -3f)
         {
-            Debug.Log("BALL_OUT pos=" + Fmt(bp));
+            Debug.Log("BALL_ESCAPED_CAGE pos=" + Fmt(bp));
             Kickoff();
         }
     }
