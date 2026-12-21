@@ -61,15 +61,17 @@ public class PlayerVisual : MonoBehaviour
                       " feet=" + feetWorldY.ToString("F2"));
         }
 
-        // Kit colour on the shirt and shorts only; skin, hair and boots stay.
+        // The glTF importer's own shader is not in the build, which leaves the
+        // characters magenta. Build plain Standard materials from the glTF base
+        // colours instead, with the shirt and shorts in the team kit colour.
         for (int i = 0; i < renderers.Length; i++)
         {
-            GameObject go = renderers[i].gameObject;
-            bool isKit = go.name.StartsWith("tee") || go.name.StartsWith("shorts");
-            if (!isKit) continue;
-            Material m = renderers[i].material;
-            if (m != null && m.HasProperty("_Color")) m.color = kit;
-            else if (m != null && m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", kit);
+            string matName = renderers[i].sharedMaterial != null ? renderers[i].sharedMaterial.name.ToLower() : "";
+            Material m = new Material(Shader.Find("Standard"));
+            m.color = ColorFor(matName, kit);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.12f);
+            renderers[i].material = m;
+            if (i < 4) Debug.Log("MODEL_MAT " + matName + " -> " + m.color);
         }
 
         upperLegR = FindBone("upperleg.r");
@@ -205,6 +207,21 @@ public class PlayerVisual : MonoBehaviour
         Object.Destroy(temp);
     }
 
+    static Color ColorFor(string matName, Color kit)
+    {
+        if (matName.Contains("eyeshine")) return Color.white;
+        if (matName.Contains("eye")) return new Color(0.02f, 0.012f, 0.008f);
+        if (matName.Contains("skin")) return new Color(0.87f, 0.58f, 0.35f);
+        if (matName.Contains("hair")) return new Color(0.11f, 0.045f, 0.02f);
+        if (matName.Contains("mouth")) return new Color(0.38f, 0.07f, 0.05f);
+        if (matName.Contains("belt")) return new Color(0.15f, 0.07f, 0.03f);
+        if (matName.Contains("boot")) return new Color(0.05f, 0.03f, 0.02f);
+        if (matName.Contains("linen")) return new Color(0.92f, 0.88f, 0.79f);
+        if (matName.Contains("shirt") || matName.Contains("tee")) return kit;
+        if (matName.Contains("trouser") || matName.Contains("short")) return kit * 0.72f;
+        return new Color(0.8f, 0.8f, 0.8f);
+    }
+
     Transform FindBone(string name)
     {
         if (model == null) return null;
@@ -216,12 +233,19 @@ public class PlayerVisual : MonoBehaviour
         return null;
     }
 
+    static bool loggedPlay;
+
     void Play(string name)
     {
         if (anim == null || playing == name) return;
         if (anim.GetClip(name) == null) return;
         anim.Play(name);
         playing = name;
+        if (!loggedPlay)
+        {
+            loggedPlay = true;
+            Debug.Log("MODEL_PLAY " + name + " isPlaying=" + anim.isPlaying);
+        }
     }
 
     void LateUpdate()
