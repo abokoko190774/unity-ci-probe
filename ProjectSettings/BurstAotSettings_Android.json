@@ -1,0 +1,12 @@
+{
+    "MonoBehaviour": {
+        "m_ObjectHideFlags": 0,
+        "serializedVersion": "1.0",
+        "EnableBurstCompilation": false,
+        "EnableOptimisations": false,
+        "EnableSafetyChecks": false,
+        "EnableDebugInAllBuilds": false,
+        "EnableDebugDataGeneration": false,
+        "Name": ""
+    }
+}

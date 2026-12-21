@@ -60,15 +60,39 @@ jobs:
             echo "no UNITY_PASSWORD secret set - skipping"
           fi
 
+      - name: Resolve packages
+        timeout-minutes: 12
+        run: |
+          set +e
+          EDITOR=$(find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' | head -1)
+          chmod +x "$EDITOR"
+          timeout 600 "$EDITOR" -batchmode -nographics -quit -projectPath "$PWD" -logFile /tmp/upm.log
+          RC=$?
+          echo "resolve exit: $RC"
+          grep -iE "package|gltfast|burst|collections|mathematics|error" /tmp/upm.log | tail -60
+          tail -20 /tmp/upm.log
+          if [ "$RC" -ne 0 ]; then echo "PACKAGE RESOLUTION FAILED"; exit 1; fi
+
       - name: Build APK
+        timeout-minutes: 40
         run: |
           set +e
           EDITOR=$(find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' | head -1)
           echo "editor: $EDITOR"
           if [ -z "$EDITOR" ]; then echo "NO EDITOR FOUND"; exit 1; fi
           chmod +x "$EDITOR"
-          "$EDITOR" -batchmode -nographics -quit -projectPath "$PWD" -executeMethod BuildScript.Build -logFile /tmp/unity.log
+          "$EDITOR" -batchmode -nographics -quit -projectPath "$PWD" -executeMethod BuildScript.Build -logFile /tmp/unity.log &
+          EPID=$!
+          for i in $(seq 1 36); do
+            sleep 30
+            if ! kill -0 $EPID 2>/dev/null; then break; fi
+            echo "--- still running after $((i * 30))s ---"
+            tail -4 /tmp/unity.log 2>/dev/null
+          done
+          wait $EPID
           echo "editor exit: $?"
+          echo "--- errors in the editor log ---"
+          grep -nE "error CS|Exception|Aborting|failed" /tmp/unity.log | tail -40
           echo "--- tail of editor log ---"
           tail -150 /tmp/unity.log
           echo "--- build dir ---"
