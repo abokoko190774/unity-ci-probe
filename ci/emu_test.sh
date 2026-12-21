@@ -105,9 +105,10 @@ for i in $(seq 1 60); do
       adb exec-out screencap -p > frames/04_goal.png
       # Wait for the ball to actually settle in the net before the evidence shot.
       REST=0
-      for w in $(seq 1 8); do
+      REST_BASE=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
+      for w in $(seq 1 10); do
         NOW=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
-        if [ "$NOW" -gt "$REST_BEFORE" ]; then REST=1; break; fi
+        if [ "$NOW" -gt "$REST_BASE" ]; then REST=1; break; fi
         sleep 0.5
       done
       echo "REST_AFTER_PLAYER_GOAL=$REST"
