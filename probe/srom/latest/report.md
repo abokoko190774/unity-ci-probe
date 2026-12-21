@@ -1,3 +1,34 @@
+# Conclusion: SROMARABIA cannot run on a stock x86_64 cloud emulator
+
+SROMARABIA is Silkroad Origin Mobile Arabia, package com.silkroad.arab, publisher GOSU ONLINE CORPORATION. The APK comes from the publisher's own download link, sromarabia.com/download (2,654,261,197 bytes, sha256 a5a75b233594c974a03ec497edee77118ad3e581eea6b8600024694a9db058bc).
+
+What it is built from: Unity, IL2CPP. Native code is arm64-v8a and armeabi-v7a only, 15 libraries each, no x86 or x86_64 slice anywhere in the package. The activity is com.silkroad.arab/com.gihot.unityplugin.GihotGameActivity, and it bundles UniWebView, Firebase, AppsFlyer, Google Play Billing and the Facebook SDK.
+
+What happened, in order:
+1. Android 13 x86_64, plain AOSP image: refused. INSTALL_FAILED_NO_MATCHING_ABIS, "Failed to extract native libraries, res=-113". Device ABI list is x86_64.
+2. Android 13 x86_64, Play Store image: same refusal. Its ABI list is also only x86_64, so it carries no ARM translation.
+3. Android 11 (API 30) x86_64, which does carry ARM translation (ABI list x86_64,x86,arm64-v8a,armeabi-v7a,armeabi): the install succeeded, primaryCpuAbi=arm64-v8a, versionName 1.0.0, and the game launched into its own Unity activity. About 60 seconds later it died:
+
+   F libc: Fatal signal 4 (SIGILL) ... in tid 7074 (Loading.AsyncRe), pid 6781 (m.silkroad.arab)
+   ActivityTaskManager: Force finishing activity com.silkroad.arab/com.gihot.unityplugin.GihotGameActivity
+   ActivityManager: Process com.silkroad.arab (pid 6781) has died
+
+   SIGILL is an illegal instruction: the ARM binary translator reached machine code it cannot execute, in a loading thread. The screen stayed black for those 60 seconds (three identical 12 KB frames), and the frames from ten seconds later show the launcher, with the process gone.
+
+So the game gets in the door on an ARM-translating emulator and is killed during loading. It never reaches a game world, an account screen, or any UI. There is nothing on a stock x86_64 cloud emulator to explore and nothing to drive with adb.
+
+What would be needed instead: a real arm64 Android device (a phone), or an arm64 emulator on an arm64 host, or a paid ARM cloud device farm. An arm64 AVD on our x86 runners would run under full software emulation, and a 2.65 GB MMO at a few frames per second is not a test bed for anything.
+
+On automation, as far as this run can establish: it is a Unity game drawing into one native surface, so there is no accessibility tree to read and no elements to target. Any automation would be image recognition plus taps at coordinates. That is a statement about the rendering model, not a tested result, because nothing ever rendered.
+
+For the record: driving an online game with automation can get the player's account banned.
+
+Nothing was purchased, no account was created, no credentials were entered, and nothing was published outside this private repository.
+
+---
+
+# Generated probe report
+
 # SROMARABIA emulator probe - 2026-12-21T00:50:55Z
 
 Run: https://github.com/abokoko190774/unity-ci-probe/actions/runs/50702438319
@@ -192,3 +223,4 @@ PKG_NOT_LISTED
 - launch_16.png 597168 bytes
 - launch_17.png 597168 bytes
 - launch_18.png 597168 bytes
+
