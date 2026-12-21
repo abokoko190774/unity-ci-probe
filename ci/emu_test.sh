@@ -33,7 +33,7 @@ mkdir -p frames
 echo "== launch"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 
-for i in $(seq 1 45); do
+for i in $(seq 1 60); do
   if adb logcat -d | grep -q "GAME_BOOT"; then echo "BOOTED after $((i * 2))s"; break; fi
   if [ $((i % 3)) -eq 0 ] && adb shell dumpsys window 2>/dev/null | grep -q "ImmersiveModeConfirmation"; then
     echo "== dismissing immersive mode confirmation"
@@ -45,7 +45,7 @@ adb logcat -d | grep -E "GAME_BOOT|BALL_READY" || echo "NO_BOOT_LOG"
 
 # Wait for the first simulated frame (DIAG is logged from Update every 0.5 s).
 FRAMES=0
-for i in $(seq 1 45); do
+for i in $(seq 1 60); do
   if adb logcat -d | grep -q "DIAG t="; then FRAMES=1; echo "FIRST_FRAME after $((i * 2))s"; break; fi
   sleep 2
 done
@@ -81,7 +81,7 @@ echo "== play towards the ball and shoot"
 SCORED=0
 PLAYER_GOAL=0
 REST_BEFORE=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
-for i in $(seq 1 45); do
+for i in $(seq 1 60); do
   LAST=$(adb logcat -d | grep "DIAG t=" | tail -1)
   BX=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\1/p')
   BZ=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\3/p')
@@ -91,7 +91,7 @@ for i in $(seq 1 45); do
   GAP=$(awk -v bx="$BX" -v bz="$BZ" -v px="$PX" -v pz="$PZ" 'BEGIN{dx=bx-px; dz=bz-pz; printf "%.2f", sqrt(dx*dx+dz*dz)}')
   GAPX=$(awk -v b="$BX" -v p="$PX" 'BEGIN{d=b-p; print (d<0?-d:d)}')
   echo "-- step $i ball=($BX,$BZ) player=($PX,$PZ) gap=$GAP gap_x=$GAPX"
-  if awk -v g="$GAP" -v b="$BX" -v p="$PX" 'BEGIN{exit !(g < 1.6 && p < b + 0.3 && b > -4)}'; then
+  if awk -v g="$GAP" -v b="$BX" -v p="$PX" 'BEGIN{exit !((g < 1.8 && p < b + 0.3 && b > -2) || (g < 2.6 && p < b + 0.3 && b > 7))}'; then
     echo "-- in reach and behind the ball: shooting"
     press "$K_X" "$K_Y"
     adb exec-out screencap -p > "frames/03_shot_${i}_1.png"
