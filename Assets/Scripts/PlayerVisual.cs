@@ -67,7 +67,15 @@ public class PlayerVisual : MonoBehaviour
         for (int i = 0; i < renderers.Length; i++)
         {
             string matName = renderers[i].sharedMaterial != null ? renderers[i].sharedMaterial.name.ToLower() : "";
-            Material m = new Material(Shader.Find("Standard"));
+            Shader sh = Shader.Find("Standard");
+            if (sh == null) sh = Shader.Find("Legacy Shaders/Diffuse");
+            if (sh == null) sh = Shader.Find("Diffuse");
+            if (sh == null)
+            {
+                Debug.Log("MODEL_NO_SHADER");
+                continue;
+            }
+            Material m = new Material(sh);
             m.color = ColorFor(matName, kit);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.12f);
             renderers[i].material = m;

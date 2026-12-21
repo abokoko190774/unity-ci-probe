@@ -58,6 +58,10 @@ public static class BuildScript
         PlayerSettings.allowedAutorotateToLandscapeLeft = true;
         PlayerSettings.allowedAutorotateToLandscapeRight = true;
 
+        // Materials are created at runtime with Shader.Find, so the shaders they
+        // use must be in the build or every one of them comes out pink.
+        EnsureAlwaysIncludedShaders(new[] { "Standard", "Legacy Shaders/Diffuse", "Diffuse", "Sprites/Default" });
+
         EditorUserBuildSettings.buildAppBundle = false;
         AssetDatabase.SaveAssets();
         Debug.Log("ARCH=" + PlayerSettings.Android.targetArchitectures +
@@ -75,9 +79,44 @@ public static class BuildScript
         });
 
         Debug.Log("BUILD_RESULT=" + report.summary.result + " BYTES=" + report.summary.totalSize);
-        if (report.summary.result != BuildResult.Succeeded)
-        {
-            EditorApplication.Exit(1);
-        }
+        if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
     }
+
+    static void EnsureAlwaysIncludedShaders(string[] names)
+    {
+        Object[] assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+        if (assets == null || assets.Length == 0)
+        {
+            Debug.Log("GRAPHICS_SETTINGS_MISSING");
+            return;
+        }
+        SerializedObject so = new SerializedObject(assets[0]);
+        SerializedProperty list = so.FindProperty("m_AlwaysIncludedShaders");
+        if (list == null)
+        {
+            Debug.Log("ALWAYS_INCLUDED_MISSING");
+            return;
+        }
+        for (int n = 0; n < names.Length; n++)
+        {
+            Shader sh = Shader.Find(names[n]);
+            if (sh == null)
+            {
+                Debug.Log("SHADER_NOT_FOUND " + names[n]);
+                continue;
+            }
+            bool present = false;
+            for (int i = 0; i < list.arraySize; i++)
+            {
+                if (list.GetArrayElementAtIndex(i).objectReferenceValue == sh) { present = true; break; }
+            }
+            if (present) continue;
+            list.InsertArrayElementAtIndex(list.arraySize);
+            list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = sh;
+            Debug.Log("SHADER_ADDED " + names[n]);
+        }
+        so.ApplyModifiedProperties();
+        AssetDatabase.SaveAssets();
+    }
+
 }

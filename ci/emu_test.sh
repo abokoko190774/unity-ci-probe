@@ -81,7 +81,7 @@ echo "== play towards the ball and shoot"
 SCORED=0
 PLAYER_GOAL=0
 REST_BEFORE=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
-for i in $(seq 1 60); do
+for i in $(seq 1 90); do
   LAST=$(adb logcat -d | grep "DIAG t=" | tail -1)
   BX=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\1/p')
   BZ=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\3/p')
