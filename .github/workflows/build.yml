@@ -14,7 +14,12 @@ jobs:
 
       - name: Free disk space and install editor runtime deps
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost 2>/dev/null || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache /usr/share/swift \
+            /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/emulator /usr/local/lib/android/sdk/system-images \
+            /opt/microsoft /opt/az /usr/local/aws-cli /usr/local/share/powershell /usr/local/lib/node_modules \
+            /opt/google/chrome /opt/google/chrome-beta /usr/lib/mono /usr/share/java /usr/local/go 2>/dev/null || true
+          docker image prune -af 2>/dev/null || true
+          sudo apt-get clean
           sudo apt-get update -qq
           sudo apt-get install -y libxml2 libgl1 libgconf-2-4 libnss3 2>/dev/null || true
           df -h /
@@ -31,16 +36,6 @@ jobs:
           unity install 6000.0.64f1 --yes --accept-eula --module android --child-modules
           df -h /
           find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' || true
-
-      - name: Add swap so IL2CPP does not run out of memory
-        run: |
-          sudo rm -f /swapfile2
-          sudo fallocate -l 8G /swapfile2 || sudo dd if=/dev/zero of=/swapfile2 bs=1M count=8192
-          sudo chmod 600 /swapfile2
-          sudo mkswap /swapfile2
-          sudo swapon /swapfile2 || true
-          free -h
-          swapon --show || true
 
       - name: Licence A - try the licence file produced on another machine
         env:
@@ -97,6 +92,7 @@ jobs:
           grep -nE "error CS|Exception|Aborting|failed|Error building" /tmp/unity.log | tail -40
           echo "--- build dir ---"
           ls -la build/ || true
+          df -h /
           test -s build/football.apk
 
       - uses: actions/upload-artifact@v4
