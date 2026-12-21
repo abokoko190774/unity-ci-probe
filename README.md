@@ -1,4 +1,4 @@
-# Abokoko Football - Unity trial
+# Abokoko Football - Unity trial (3 v 3)
 
 A head-to-head football trial built in Unity 6 and packaged as a signed Android APK
 entirely in the cloud (GitHub Actions). No Unity Editor is needed on any machine with a
@@ -19,7 +19,8 @@ built in code at runtime by `GameBootstrap`.
 - **Controls**: on-screen left / right / kick / jump, drawn with IMGUI and hit-tested by
   hand against `Input.touches`, so the same code path works on a phone and in an emulator.
   Landscape only.
-- **Opponent**: chases the ball and kicks it towards the far goal.
+- **Opponent and teammates**: three a side. The human controls whichever of his three is nearest the ball; the other two hold formation, and the three opponents chase and shoot.
+- **Scale**: one human height (1.8 m) drives every player dimension, and the goal is the real 7.32 m x 2.44 m with 2 m of depth behind the line.
 - **Score and clock**: 2 minute match, then full time and an automatic restart.
 
 ## Pipeline

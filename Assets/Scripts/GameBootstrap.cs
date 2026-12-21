@@ -1,24 +1,27 @@
-using System.Collections.Generic;
 using UnityEngine;
 
-// Builds the whole pitch, goal, ball and players at runtime from primitives and
-// real Unity physics components. Nothing here needs the Editor.
+// Builds the pitch, goals, ball and six players at runtime from primitives and
+// real Unity physics components. One human height drives every dimension, and
+// the goal uses its real measurements (7.32 m x 2.44 m) so the players and the
+// goal are in the right relation.
 public class GameBootstrap : MonoBehaviour
 {
     public static GameBootstrap I;
 
-    public const float BallRadius = 0.22f;
-    public const float FieldHalfLength = 9f;
-    public const float FieldHalfWidth = 6f;
-    public const float GoalLineX = 7.5f;
-    public const float GoalHalfWidth = 2.0f;
-    public const float GoalHeight = 2.2f;
-    public const float GoalDepth = 1.5f;
+    public const float HumanHeight = 1.8f;
+    public const float BallRadius = 0.11f;
+    public const float FieldHalfLength = 15f;
+    public const float FieldHalfWidth = 8f;
+    public const float GoalLineX = 12f;
+    public const float GoalHalfWidth = 3.66f;
+    public const float GoalHeight = 2.44f;
+    public const float GoalDepth = 2.0f;
 
     public Rigidbody ball;
-    public PlayerController player;
-    public PlayerController opponent;
     public Camera cam;
+    public PlayerController[] home = new PlayerController[3];
+    public PlayerController[] away = new PlayerController[3];
+    public PlayerController active;
 
     public int playerScore;
     public int opponentScore;
@@ -32,7 +35,11 @@ public class GameBootstrap : MonoBehaviour
 
     float diagTimer;
     bool restLogged;
-    float hudHintTimer;
+
+    static readonly float[] KickoffHome = { -3.5f, -6.5f, -9.5f };
+    static readonly float[] KickoffAway = { 3.5f, 6.5f, 9.5f };
+    static readonly float[] HomeSlot = { -1.5f, -4.5f, -7.5f };
+    static readonly float[] AwaySlot = { 1.5f, 4.5f, 7.5f };
 
     void Awake()
     {
@@ -55,8 +62,8 @@ public class GameBootstrap : MonoBehaviour
         gameObject.AddComponent<Hud>();
 
         timeLeft = matchLength;
-        hudHintTimer = 7f;
-        Debug.Log("GAME_BOOT football-trial-1 device=" + SystemInfo.deviceModel + " screen=" + Screen.width + "x" + Screen.height + " gfx=" + SystemInfo.graphicsDeviceType);
+        Debug.Log("GAME_BOOT football-trial-3v3 device=" + SystemInfo.deviceModel +
+                  " screen=" + Screen.width + "x" + Screen.height + " gfx=" + SystemInfo.graphicsDeviceType);
     }
 
     // ---------- materials ----------
@@ -75,6 +82,19 @@ public class GameBootstrap : MonoBehaviour
         m.color = c;
         if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smooth);
         return m;
+    }
+
+    static void SetCombine(PhysicsMaterial m, string propName, string enumValue)
+    {
+        System.Reflection.PropertyInfo p = m.GetType().GetProperty(propName);
+        if (p == null || !p.CanWrite) return;
+        try
+        {
+            p.SetValue(m, System.Enum.Parse(p.PropertyType, enumValue));
+        }
+        catch (System.Exception)
+        {
+        }
     }
 
     void BuildMaterials()
@@ -110,20 +130,6 @@ public class GameBootstrap : MonoBehaviour
         SetCombine(netPhys, "bounceCombine", "Minimum");
     }
 
-
-    static void SetCombine(PhysicsMaterial m, string propName, string enumValue)
-    {
-        System.Reflection.PropertyInfo p = m.GetType().GetProperty(propName);
-        if (p == null || !p.CanWrite) return;
-        try
-        {
-            p.SetValue(m, System.Enum.Parse(p.PropertyType, enumValue));
-        }
-        catch (System.Exception)
-        {
-        }
-    }
-
     // ---------- primitives ----------
 
     static GameObject Prim(PrimitiveType type, string name, Vector3 pos, Vector3 scale, Quaternion rot, Material mat, bool keepCollider)
@@ -157,8 +163,8 @@ public class GameBootstrap : MonoBehaviour
         MakeLine("LineEndA", new Vector3(FieldHalfLength, 0.012f, 0f), new Vector3(0.12f, 0.02f, FieldHalfWidth * 2f));
         MakeLine("LineEndB", new Vector3(-FieldHalfLength, 0.012f, 0f), new Vector3(0.12f, 0.02f, FieldHalfWidth * 2f));
         MakeLine("LineHalf", new Vector3(0f, 0.012f, 0f), new Vector3(0.12f, 0.02f, FieldHalfWidth * 2f));
-        MakeLine("LineBoxA", new Vector3(GoalLineX - 1.8f, 0.012f, 0f), new Vector3(0.1f, 0.02f, 4.6f));
-        MakeLine("LineBoxB", new Vector3(-GoalLineX + 1.8f, 0.012f, 0f), new Vector3(0.1f, 0.02f, 4.6f));
+        MakeLine("LineBoxA", new Vector3(GoalLineX - 2.2f, 0.012f, 0f), new Vector3(0.1f, 0.02f, 7.0f));
+        MakeLine("LineBoxB", new Vector3(-GoalLineX + 2.2f, 0.012f, 0f), new Vector3(0.1f, 0.02f, 7.0f));
     }
 
     void MakeLine(string name, Vector3 pos, Vector3 size)
@@ -172,28 +178,27 @@ public class GameBootstrap : MonoBehaviour
     {
         GameObject root = new GameObject(sign > 0f ? "GoalRight" : "GoalLeft");
         float lineX = sign * GoalLineX;
+        float postRadius = 0.06f * HumanHeight;
 
         Prim(PrimitiveType.Cylinder, "PostA", new Vector3(lineX, GoalHeight * 0.5f, GoalHalfWidth),
-            new Vector3(0.18f, GoalHeight * 0.5f, 0.18f), Quaternion.identity, postMat, true).transform.SetParent(root.transform, true);
+            new Vector3(postRadius * 2f, GoalHeight * 0.5f, postRadius * 2f), Quaternion.identity, postMat, true).transform.SetParent(root.transform, true);
         Prim(PrimitiveType.Cylinder, "PostB", new Vector3(lineX, GoalHeight * 0.5f, -GoalHalfWidth),
-            new Vector3(0.18f, GoalHeight * 0.5f, 0.18f), Quaternion.identity, postMat, true).transform.SetParent(root.transform, true);
+            new Vector3(postRadius * 2f, GoalHeight * 0.5f, postRadius * 2f), Quaternion.identity, postMat, true).transform.SetParent(root.transform, true);
         Prim(PrimitiveType.Cylinder, "Crossbar", new Vector3(lineX, GoalHeight, 0f),
-            new Vector3(0.18f, GoalHalfWidth + 0.09f, 0.18f), Quaternion.Euler(90f, 0f, 0f), postMat, true).transform.SetParent(root.transform, true);
+            new Vector3(postRadius * 2f, GoalHalfWidth + postRadius, postRadius * 2f), Quaternion.Euler(90f, 0f, 0f), postMat, true).transform.SetParent(root.transform, true);
 
         float backX = lineX + sign * GoalDepth;
         float midX = lineX + sign * GoalDepth * 0.5f;
 
         NetPanelZY(root.transform, "NetBack", new Vector3(backX, GoalHeight * 0.5f, 0f),
-            new Vector3(0.06f, GoalHeight, GoalHalfWidth * 2f), 11, 6);
+            new Vector3(0.06f, GoalHeight, GoalHalfWidth * 2f), 16, 6);
         NetPanelXY(root.transform, "NetSideA", new Vector3(midX, GoalHeight * 0.5f, GoalHalfWidth),
-            new Vector3(GoalDepth, GoalHeight, 0.06f), 6, 6);
+            new Vector3(GoalDepth, GoalHeight, 0.06f), 7, 6);
         NetPanelXY(root.transform, "NetSideB", new Vector3(midX, GoalHeight * 0.5f, -GoalHalfWidth),
-            new Vector3(GoalDepth, GoalHeight, 0.06f), 6, 6);
+            new Vector3(GoalDepth, GoalHeight, 0.06f), 7, 6);
         NetPanelXZ(root.transform, "NetRoof", new Vector3(midX, GoalHeight, 0f),
-            new Vector3(GoalDepth, 0.06f, GoalHalfWidth * 2f), 6, 11);
+            new Vector3(GoalDepth, 0.06f, GoalHalfWidth * 2f), 7, 16);
 
-        // Trigger volume: front face one ball radius behind the goal line, so the
-        // whole ball has to cross the line before a goal counts.
         GameObject trig = new GameObject(sign > 0f ? "GoalTriggerRight" : "GoalTriggerLeft");
         trig.transform.SetParent(root.transform, true);
         float nearX = lineX + sign * (BallRadius + 0.03f);
@@ -222,7 +227,6 @@ public class GameBootstrap : MonoBehaviour
         Prim(PrimitiveType.Cube, "net", pos, size, Quaternion.identity, netMat, false).transform.SetParent(parent, true);
     }
 
-    // Panel in the ZY plane (normal along X): vertical strands along Y, cross strands along Z.
     void NetPanelZY(Transform parent, string name, Vector3 center, Vector3 size, int cols, int rows)
     {
         GameObject go = NetRoot(parent, name, center, size);
@@ -238,7 +242,6 @@ public class GameBootstrap : MonoBehaviour
         }
     }
 
-    // Panel in the XY plane (normal along Z).
     void NetPanelXY(Transform parent, string name, Vector3 center, Vector3 size, int cols, int rows)
     {
         GameObject go = NetRoot(parent, name, center, size);
@@ -254,7 +257,6 @@ public class GameBootstrap : MonoBehaviour
         }
     }
 
-    // Panel in the XZ plane (normal along Y) - the roof of the net.
     void NetPanelXZ(Transform parent, string name, Vector3 center, Vector3 size, int cols, int rows)
     {
         GameObject go = NetRoot(parent, name, center, size);
@@ -274,19 +276,19 @@ public class GameBootstrap : MonoBehaviour
 
     void BuildBall()
     {
-        GameObject go = Prim(PrimitiveType.Sphere, "Ball", new Vector3(0f, BallRadius + 0.55f, 0f),
+        GameObject go = Prim(PrimitiveType.Sphere, "Ball", new Vector3(0f, BallRadius + 0.35f, 0f),
             Vector3.one * (BallRadius * 2f), Quaternion.identity, ballMat, true);
         SphereCollider sc = go.GetComponent<SphereCollider>();
         sc.radius = 0.5f;
         sc.sharedMaterial = ballPhys;
 
         Rigidbody rb = go.AddComponent<Rigidbody>();
-        rb.mass = 0.45f;
+        rb.mass = 0.43f;
         rb.useGravity = true;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
-        rb.maxAngularVelocity = 45f;
-        Rb.SetDamping(rb, 0.10f, 0.30f);
+        rb.maxAngularVelocity = 60f;
+        Rb.SetDamping(rb, 0.08f, 0.25f);
         ball = rb;
         Debug.Log("BALL_READY mass=" + rb.mass + " radius=" + BallRadius + " gravity=" + Physics.gravity.y + " ccd=" + rb.collisionDetectionMode);
     }
@@ -295,45 +297,53 @@ public class GameBootstrap : MonoBehaviour
 
     void BuildPlayers()
     {
-        player = CreatePlayer("Player", homeMat, new Vector3(-2.6f, 0f, 0f), false);
-        opponent = CreatePlayer("Opponent", awayMat, new Vector3(4.2f, 0f, 0f), true);
+        for (int i = 0; i < 3; i++)
+        {
+            home[i] = CreatePlayer("Home" + i, homeMat, new Vector3(KickoffHome[i], 0f, 0f), false, i);
+            away[i] = CreatePlayer("Away" + i, awayMat, new Vector3(KickoffAway[i], 0f, 0f), true, i);
+        }
+        active = home[0];
     }
 
-    PlayerController CreatePlayer(string name, Material shirt, Vector3 pos, bool ai)
+    PlayerController CreatePlayer(string name, Material shirt, Vector3 pos, bool ai, int slot)
     {
+        float colliderHeight = HumanHeight * 0.94f;
+        float radius = HumanHeight * 0.16f;
+        float rootY = colliderHeight * 0.5f;
+
         GameObject root = new GameObject(name);
-        root.transform.position = new Vector3(pos.x, 0.78f, 0f);
+        root.transform.position = new Vector3(pos.x, rootY, 0f);
 
         CapsuleCollider cc = root.AddComponent<CapsuleCollider>();
-        cc.height = 1.56f;
-        cc.radius = 0.30f;
+        cc.height = colliderHeight;
+        cc.radius = radius;
         cc.center = Vector3.zero;
         cc.sharedMaterial = groundPhys;
 
         Rigidbody rb = root.AddComponent<Rigidbody>();
-        rb.mass = 6f;
+        rb.mass = 12f;
         rb.useGravity = true;
         rb.constraints = RigidbodyConstraints.FreezeRotation | RigidbodyConstraints.FreezePositionZ;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         Rb.SetDamping(rb, 0.05f, 0.05f);
 
-        GameObject body = Prim(PrimitiveType.Capsule, "Body", root.transform.position + new Vector3(0f, -0.18f, 0f),
-            new Vector3(0.62f, 0.42f, 0.62f), Quaternion.identity, shirt, false);
+        GameObject body = Prim(PrimitiveType.Capsule, "Body", root.transform.position,
+            new Vector3(radius * 2.1f, colliderHeight * 0.45f, radius * 2.1f), Quaternion.identity, shirt, false);
         body.transform.SetParent(root.transform, true);
-        body.transform.localPosition = new Vector3(0f, -0.18f, 0f);
+        body.transform.localPosition = new Vector3(0f, -HumanHeight * 0.10f, 0f);
 
-        GameObject head = Prim(PrimitiveType.Sphere, "Head", root.transform.position + new Vector3(0f, 0.62f, 0f),
-            Vector3.one * 0.42f, Quaternion.identity, skinMat, false);
+        GameObject head = Prim(PrimitiveType.Sphere, "Head", root.transform.position,
+            Vector3.one * (HumanHeight * 0.13f), Quaternion.identity, skinMat, false);
         head.transform.SetParent(root.transform, true);
-        head.transform.localPosition = new Vector3(0f, 0.62f, 0f);
+        head.transform.localPosition = new Vector3(0f, HumanHeight * 0.40f, 0f);
 
-        GameObject boot = Prim(PrimitiveType.Cube, "Boot", root.transform.position + new Vector3(0.28f, -0.62f, 0f),
-            new Vector3(0.34f, 0.14f, 0.42f), Quaternion.identity, shirt, false);
+        GameObject boot = Prim(PrimitiveType.Cube, "Boot", root.transform.position,
+            new Vector3(HumanHeight * 0.17f, HumanHeight * 0.07f, HumanHeight * 0.22f), Quaternion.identity, shirt, false);
         boot.transform.SetParent(root.transform, true);
-        boot.transform.localPosition = new Vector3(0.28f, -0.62f, 0f);
+        boot.transform.localPosition = new Vector3(HumanHeight * 0.14f, -HumanHeight * 0.40f, 0f);
 
         PlayerController pc = root.AddComponent<PlayerController>();
-        pc.Init(this, rb, ai);
+        pc.Init(this, rb, ai, slot);
         return pc;
     }
 
@@ -348,13 +358,13 @@ public class GameBootstrap : MonoBehaviour
             go.tag = "MainCamera";
             cam = go.AddComponent<Camera>();
         }
-        cam.fieldOfView = 50f;
+        cam.fieldOfView = 55f;
         cam.nearClipPlane = 0.3f;
-        cam.farClipPlane = 80f;
+        cam.farClipPlane = 120f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.05f, 0.09f, 0.15f);
-        cam.transform.position = new Vector3(0f, 4.2f, -11.0f);
-        cam.transform.LookAt(new Vector3(0f, 1.0f, 0f));
+        cam.transform.position = new Vector3(0f, 6.5f, -17f);
+        cam.transform.LookAt(new Vector3(0f, 1.2f, 0f));
 
         GameObject fill = new GameObject("Fill Light");
         Light l = fill.AddComponent<Light>();
@@ -367,10 +377,10 @@ public class GameBootstrap : MonoBehaviour
     void FollowBall(float dt)
     {
         if (cam == null || ball == null) return;
-        float bx = Mathf.Clamp(ball.position.x * 0.85f, -3.2f, 3.2f);
-        Vector3 want = new Vector3(bx, 4.2f, -11.0f);
-        cam.transform.position = Vector3.Lerp(cam.transform.position, want, Mathf.Clamp01(dt * 3.2f));
-        cam.transform.LookAt(new Vector3(bx, 1.0f, 0f));
+        float bx = Mathf.Clamp(ball.position.x * 0.9f, -5f, 5f);
+        Vector3 want = new Vector3(bx, 6.5f, -17f);
+        cam.transform.position = Vector3.Lerp(cam.transform.position, want, Mathf.Clamp01(dt * 3.0f));
+        cam.transform.LookAt(new Vector3(bx, 1.2f, 0f));
     }
 
     // ---------- match flow ----------
@@ -378,7 +388,6 @@ public class GameBootstrap : MonoBehaviour
     void Update()
     {
         float dt = Time.deltaTime;
-        if (hudHintTimer > 0f) hudHintTimer -= dt;
 
         if (phase == "play")
         {
@@ -411,6 +420,7 @@ public class GameBootstrap : MonoBehaviour
         }
 
         FollowBall(dt);
+        UpdateActivePlayer();
         Diag(dt);
 
         Vector3 bp = ball.position;
@@ -420,6 +430,40 @@ public class GameBootstrap : MonoBehaviour
             Debug.Log("BALL_OUT pos=" + Fmt(bp));
             Kickoff();
         }
+    }
+
+    // The human always controls whichever of his three is closest to the ball.
+    void UpdateActivePlayer()
+    {
+        if (active == null) return;
+        PlayerController best = null;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < home.Length; i++)
+        {
+            if (home[i] == null) continue;
+            float d = Mathf.Abs(home[i].transform.position.x - ball.position.x);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = home[i];
+            }
+        }
+        if (best == null) return;
+        if (best != active && Mathf.Abs(best.transform.position.x - ball.position.x) + 1.5f <
+            Mathf.Abs(active.transform.position.x - ball.position.x))
+        {
+            active = best;
+        }
+    }
+
+    public float HomeSlotX(int slot)
+    {
+        return Mathf.Clamp(ball.position.x + HomeSlot[slot], -GoalLineX + 1f, GoalLineX - 1f);
+    }
+
+    public float AwaySlotX(int slot)
+    {
+        return Mathf.Clamp(ball.position.x + AwaySlot[slot], -GoalLineX + 1f, GoalLineX - 1f);
     }
 
     public void OnGoal(bool playerScored)
@@ -458,10 +502,14 @@ public class GameBootstrap : MonoBehaviour
     {
         Rb.SetVelocity(ball, Vector3.zero);
         ball.angularVelocity = Vector3.zero;
-        ball.position = new Vector3(0f, BallRadius + 0.55f, 0f);
+        ball.position = new Vector3(0f, BallRadius + 0.35f, 0f);
         ball.rotation = Quaternion.identity;
-        player.ResetTo(new Vector3(-2.6f, 0.78f, 0f));
-        opponent.ResetTo(new Vector3(4.2f, 0.78f, 0f));
+        for (int i = 0; i < 3; i++)
+        {
+            home[i].ResetTo(new Vector3(KickoffHome[i], home[i].transform.position.y, 0f));
+            away[i].ResetTo(new Vector3(KickoffAway[i], away[i].transform.position.y, 0f));
+        }
+        active = home[0];
         if (timeLeft <= 0f)
         {
             phase = "fulltime";
@@ -491,9 +539,12 @@ public class GameBootstrap : MonoBehaviour
         diagTimer -= dt;
         if (diagTimer > 0f) return;
         diagTimer = 0.5f;
+        string act = active != null ? Fmt(active.transform.position) : "none";
         Debug.Log("DIAG t=" + Time.time.ToString("F1") + " phase=" + phase + " ball=" + Fmt(ball.position) +
-                  " speed=" + Speed().ToString("F2") + " player=" + Fmt(player.transform.position) +
-                  " cpu=" + Fmt(opponent.transform.position) + " score=" + playerScore + "-" + opponentScore +
+                  " speed=" + Speed().ToString("F2") + " player=" + act +
+                  " home0=" + Fmt(home[0].transform.position) +
+                  " cpu0=" + Fmt(away[0].transform.position) +
+                  " score=" + playerScore + "-" + opponentScore +
                   " time=" + timeLeft.ToString("F1") + " screen=" + Screen.width + "x" + Screen.height);
     }
 }
