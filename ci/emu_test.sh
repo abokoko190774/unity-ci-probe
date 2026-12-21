@@ -80,6 +80,7 @@ press() { adb shell input swipe "$1" "$2" "$1" "$2" 250; }
 echo "== play towards the ball and shoot"
 SCORED=0
 PLAYER_GOAL=0
+REST_BEFORE=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
 for i in $(seq 1 60); do
   LAST=$(adb logcat -d | grep "DIAG t=" | tail -1)
   BX=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\1/p')
@@ -105,6 +106,14 @@ for i in $(seq 1 60); do
       PLAYER_GOAL=1
       echo "PLAYER_GOAL_ON_STEP=$i"
       adb exec-out screencap -p > frames/04_goal.png
+      # Wait for the ball to actually settle in the net before the evidence shot.
+      REST=0
+      for w in $(seq 1 8); do
+        NOW=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
+        if [ "$NOW" -gt "$REST_BEFORE" ]; then REST=1; break; fi
+        sleep 0.5
+      done
+      echo "REST_AFTER_PLAYER_GOAL=$REST"
       adb exec-out screencap -p > frames/05_ball_in_net.png
       break
     fi

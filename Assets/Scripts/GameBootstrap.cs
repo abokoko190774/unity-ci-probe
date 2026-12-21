@@ -120,7 +120,7 @@ public class GameBootstrap : MonoBehaviour
         ballPhys.staticFriction = 0.50f;
         ballPhys.bounciness = 0.55f;
         SetCombine(ballPhys, "frictionCombine", "Average");
-        SetCombine(ballPhys, "bounceCombine", "Maximum");
+        SetCombine(ballPhys, "bounceCombine", "Minimum");
 
         groundPhys = new PhysicsMaterial("grass");
         groundPhys.dynamicFriction = 0.50f;
@@ -143,7 +143,7 @@ public class GameBootstrap : MonoBehaviour
         netPhys = new PhysicsMaterial("net");
         netPhys.dynamicFriction = 0.95f;
         netPhys.staticFriction = 0.95f;
-        netPhys.bounciness = 0.02f;
+        netPhys.bounciness = 0f;
         SetCombine(netPhys, "frictionCombine", "Maximum");
         SetCombine(netPhys, "bounceCombine", "Minimum");
     }
