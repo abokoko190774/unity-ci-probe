@@ -377,7 +377,7 @@ public class GameBootstrap : MonoBehaviour
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.maxAngularVelocity = 60f;
-        Rb.SetDamping(rb, 0.08f, 0.25f);
+        Rb.SetDamping(rb, 0.25f, 0.4f);
         GameObject shadow = Prim(PrimitiveType.Cylinder, "BallShadow", new Vector3(0f, 0.015f, 0f),
             new Vector3(BallRadius * 2.6f, 0.004f, BallRadius * 2.6f), Quaternion.identity, shadowMat, false);
         ballShadow = shadow.transform;
@@ -599,7 +599,7 @@ public class GameBootstrap : MonoBehaviour
 
     // Which corner of the goal a shot should go for: the side the nearest
     // defender is not covering.
-    public float OpenGoalCornerZ(float goalSign, Vector3 from)
+    public float OpenGoalCornerZ(float goalSign, Vector3 from, float kickerZ)
     {
         PlayerController[] defenders = goalSign > 0f ? away : home;
         float bestZ = 0f;
@@ -612,8 +612,13 @@ public class GameBootstrap : MonoBehaviour
             float dist = Flat(d);
             if (dist < bestDist) { bestDist = dist; bestZ = defenders[i].transform.position.z; }
         }
-        if (bestDist > 3.5f) return 0f;
-        return bestZ > 0f ? -GoalHalfWidth * 0.55f : GoalHalfWidth * 0.55f;
+        // Go away from the nearest defender; if he is square on, go away from the
+        // kicker's own body instead, so the ball never starts into a leg.
+        float bias;
+        if (bestDist <= 3.5f && Mathf.Abs(bestZ - from.z) > 0.25f) bias = bestZ - from.z;
+        else bias = kickerZ - from.z;
+        if (Mathf.Abs(bias) < 0.1f) return 0f;
+        return bias > 0f ? -GoalHalfWidth * 0.55f : GoalHalfWidth * 0.55f;
     }
 
     public float HomeSlotX(int slot)
@@ -699,7 +704,7 @@ public class GameBootstrap : MonoBehaviour
     {
         diagTimer -= dt;
         if (diagTimer > 0f) return;
-        diagTimer = 0.5f;
+        diagTimer = 0.2f;
         string act = active != null ? Fmt(active.transform.position) : "none";
         Debug.Log("DIAG t=" + Time.time.ToString("F1") + " phase=" + phase + " ball=" + Fmt(ball.position) +
                   " speed=" + Speed().ToString("F2") + " player=" + act +

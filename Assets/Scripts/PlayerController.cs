@@ -5,7 +5,7 @@ public class PlayerController : MonoBehaviour
     public const float Speed = 6.0f;
     public const float AiSpeed = 4.2f;
     public const float JumpSpeed = 5.0f;
-    public const float KickReach = 1.1f;
+    public const float KickReach = 1.4f;
     public const float LaneSpeed = 5.0f;
 
     GameBootstrap game;
@@ -176,7 +176,7 @@ public class PlayerController : MonoBehaviour
 
         // Aim at the corner of the goal away from the nearest defender, so a shot
         // beats the man in front of the ball instead of hitting him.
-        float aimZ = game.OpenGoalCornerZ(goalSign, bp);
+        float aimZ = game.OpenGoalCornerZ(goalSign, bp, me.z);
         Vector3 aim = new Vector3(goalSign * (GameBootstrap.GoalLineX - 0.3f), 0.2f, aimZ);
         Vector3 dir = aim - bp;
         dir.y = 0f;
@@ -186,7 +186,8 @@ public class PlayerController : MonoBehaviour
         // If the kicker has run past the ball he is standing between ball and goal;
         // kicking forwards would only push the ball into his own body, so he pokes
         // it sideways and the chase continues.
-        if (Mathf.Sign(bp.x - me.x) != goalSign && Mathf.Abs(dx) > 0.05f)
+        bool goalSide = Mathf.Sign(bp.x - me.x) != goalSign;
+        if (goalSide && Mathf.Abs(dz) < 0.45f && Mathf.Abs(dx) > 0.05f)
         {
             float side = dz >= 0f ? 1f : -1f;
             dir = new Vector3(Mathf.Sign(dx), 0f, side * 0.8f).normalized;
@@ -195,7 +196,7 @@ public class PlayerController : MonoBehaviour
         }
 
         // A flat, hard shot: the ball stays low enough to go in under the bar.
-        float power = ai ? 4.5f : 7.0f;
+        float power = ai ? 4.0f : 6.0f;
         Vector3 impulse = new Vector3(dir.x * power, 0.55f, dir.z * power);
         game.ball.AddForce(impulse, ForceMode.Impulse);
         game.lastTouchPlayer = !ai;
