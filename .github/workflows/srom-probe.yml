@@ -65,21 +65,6 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -no-metrics -partition-size 8192
           script: PROBE_LOG=probe/srom/api30_googleapis.log bash ci/srom_probe.sh
 
-      - name: API 30 google_apis_playstore x86_64 - second ARM translation image
-        continue-on-error: true
-        uses: ReactiveCircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: google_apis_playstore
-          arch: x86_64
-          profile: pixel_5
-          emulator-boot-timeout: 1200
-          cores: 4
-          ram-size: 4096
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -no-metrics -partition-size 8192
-          script: PROBE_LOG=probe/srom/api30_playstore.log bash ci/srom_probe.sh
-
       - name: Publish the report and frames
         if: always()
         run: |
@@ -104,7 +89,7 @@ jobs:
               cat "$lg"
               echo '```'
               echo
-            done'
+            done
             echo
             echo "## Frames"
             for p in probe/srom/latest/frames/*.png; do
