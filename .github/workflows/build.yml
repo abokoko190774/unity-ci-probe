@@ -32,6 +32,14 @@ jobs:
           df -h /
           find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' || true
 
+      - name: Add swap so IL2CPP does not run out of memory
+        run: |
+          sudo fallocate -l 8G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=8192
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+
       - name: Licence A - try the licence file produced on another machine
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -74,27 +82,17 @@ jobs:
           if [ "$RC" -ne 0 ]; then echo "PACKAGE RESOLUTION FAILED"; exit 1; fi
 
       - name: Build APK
-        timeout-minutes: 40
+        timeout-minutes: 45
         run: |
           set +e
           EDITOR=$(find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' | head -1)
           echo "editor: $EDITOR"
           if [ -z "$EDITOR" ]; then echo "NO EDITOR FOUND"; exit 1; fi
           chmod +x "$EDITOR"
-          "$EDITOR" -batchmode -nographics -quit -projectPath "$PWD" -executeMethod BuildScript.Build -logFile /tmp/unity.log &
-          EPID=$!
-          for i in $(seq 1 36); do
-            sleep 30
-            if ! kill -0 $EPID 2>/dev/null; then break; fi
-            echo "--- still running after $((i * 30))s ---"
-            tail -4 /tmp/unity.log 2>/dev/null
-          done
-          wait $EPID
-          echo "editor exit: $?"
+          "$EDITOR" -batchmode -nographics -quit -projectPath "$PWD" -executeMethod BuildScript.Build -logFile - 2>&1 | tee /tmp/unity.log
+          echo "editor exit: ${PIPESTATUS[0]}"
           echo "--- errors in the editor log ---"
-          grep -nE "error CS|Exception|Aborting|failed" /tmp/unity.log | tail -40
-          echo "--- tail of editor log ---"
-          tail -150 /tmp/unity.log
+          grep -nE "error CS|Exception|Aborting|failed|Error building" /tmp/unity.log | tail -40
           echo "--- build dir ---"
           ls -la build/ || true
           test -s build/football.apk
