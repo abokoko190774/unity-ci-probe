@@ -70,17 +70,30 @@ public class PlayerController : MonoBehaviour
             }
             if (game.phase == "play")
             {
-                bool chasing = game.ClosestToBall(true) == this;
-                float target = chasing ? Mathf.Clamp(game.ball.position.x, -GameBootstrap.GoalLineX + 1f, GameBootstrap.GoalLineX - 1f)
-                                       : game.AwaySlotX(slot);
+                float target;
+                float tz;
+                if (GameBootstrap.IsKeeperSlot(slot))
+                {
+                    target = game.KeeperX(true);
+                    tz = game.KeeperZ();
+                }
+                else if (game.IsChaser(true, this))
+                {
+                    target = Mathf.Clamp(game.ball.position.x, -GameBootstrap.GoalLineX + 1f, GameBootstrap.GoalLineX - 1f);
+                    tz = LaneTargetZ(true);
+                }
+                else
+                {
+                    target = game.AwaySlotX(slot);
+                    tz = game.AwaySlotZ(slot);
+                }
                 float dx = target - transform.position.x;
                 if (Mathf.Abs(dx) > 0.25f) vx = Mathf.Sign(dx) * AiSpeed;
-                float tz = LaneTargetZ(chasing);
                 float dz = tz - transform.position.z;
                 if (Mathf.Abs(dz) > 0.12f) vz = Mathf.Sign(dz) * AiSpeed;
                 float ballGap = GameBootstrap.Flat(game.ball.position - transform.position);
                 // The CPU hesitates before shooting, so a 3v3 cage stays winnable.
-                if (ballGap < KickReach && kickCooldown <= 0f && aiTimer < 0.9f) wantKick = true;
+                if (ballGap < KickReach && kickCooldown <= 0f && aiTimer < 0.6f) wantKick = true;
             }
         }
         else if (game.active == this)
@@ -101,15 +114,38 @@ public class PlayerController : MonoBehaviour
             // so two buttons are enough to reach it anywhere on the court.
             float dz = LaneTargetZ(true) - transform.position.z;
             if (Mathf.Abs(dz) > 0.08f) vz = Mathf.Sign(dz) * Mathf.Min(LaneSpeed, Mathf.Abs(dz) * 6f);
+            // Close control: slow down as you reach the ball, so you can kick it
+            // instead of running straight past it.
+            if (GameBootstrap.Flat(game.ball.position - transform.position) < 1.4f)
+            {
+                vx *= 0.45f;
+                vz *= 0.45f;
+            }
         }
         else
         {
             if (game.phase == "play")
             {
-                float target = game.HomeSlotX(slot);
+                float target;
+                float tz;
+                if (GameBootstrap.IsKeeperSlot(slot))
+                {
+                    target = game.KeeperX(false);
+                    tz = game.KeeperZ();
+                }
+                else if (game.IsChaser(false, this))
+                {
+                    target = Mathf.Clamp(game.ball.position.x, -GameBootstrap.GoalLineX + 1f, GameBootstrap.GoalLineX - 1f);
+                    tz = LaneTargetZ(true);
+                }
+                else
+                {
+                    target = game.HomeSlotX(slot);
+                    tz = game.HomeSlotZ(slot);
+                }
                 float dx = target - transform.position.x;
                 if (Mathf.Abs(dx) > 0.35f) vx = Mathf.Sign(dx) * AiSpeed * 0.9f;
-                float dz = LaneTargetZ(false) - transform.position.z;
+                float dz = tz - transform.position.z;
                 if (Mathf.Abs(dz) > 0.15f) vz = Mathf.Sign(dz) * AiSpeed * 0.8f;
             }
         }
@@ -159,11 +195,11 @@ public class PlayerController : MonoBehaviour
         }
 
         // A flat, hard shot: the ball stays low enough to go in under the bar.
-        float power = ai ? 5.0f : 7.0f;
+        float power = ai ? 4.5f : 7.0f;
         Vector3 impulse = new Vector3(dir.x * power, 0.55f, dir.z * power);
         game.ball.AddForce(impulse, ForceMode.Impulse);
         game.lastTouchPlayer = !ai;
-        kickCooldown = ai ? 1.4f : 0.5f;
+        kickCooldown = ai ? 2.2f : 0.5f;
         Debug.Log("KICK by=" + (ai ? "opponent" : "player") + " impulse=" + GameBootstrap.Fmt(impulse) +
                   " ballPos=" + GameBootstrap.Fmt(bp) + " ballSpeedBefore=" + game.Speed().ToString("F2"));
     }

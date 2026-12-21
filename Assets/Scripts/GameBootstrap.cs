@@ -560,6 +560,28 @@ public class GameBootstrap : MonoBehaviour
     public float HomeSlotZ(int slot) { return HomeLane[slot]; }
     public float AwaySlotZ(int slot) { return AwayLane[slot]; }
 
+    // Slot 0 of each team is the keeper: he holds his line in the goal mouth.
+    public static bool IsKeeperSlot(int slot) { return slot == 0; }
+
+    public float KeeperX(bool isAi) { return (isAi ? 1f : -1f) * (GoalLineX - 1.3f); }
+
+    public float KeeperZ() { return Mathf.Clamp(ball.position.z, -1.1f, 1.1f); }
+
+    // Of the two outfield men, the closer one goes to the ball.
+    public bool IsChaser(bool isAi, PlayerController p)
+    {
+        PlayerController[] team = isAi ? away : home;
+        PlayerController best = null;
+        float bestDist = float.MaxValue;
+        for (int i = 1; i < team.Length; i++)
+        {
+            if (team[i] == null) continue;
+            float d = Flat(team[i].transform.position - ball.position);
+            if (d < bestDist) { bestDist = d; best = team[i]; }
+        }
+        return best == p;
+    }
+
     // The nearest man to the ball on a team leaves his lane and goes to it.
     public PlayerController ClosestToBall(bool isAi)
     {

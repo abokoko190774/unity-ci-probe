@@ -80,22 +80,26 @@ press() { adb shell input swipe "$1" "$2" "$1" "$2" 250; }
 echo "== play towards the ball and shoot"
 SCORED=0
 PLAYER_GOAL=0
-for i in $(seq 1 45); do
+for i in $(seq 1 50); do
   LAST=$(adb logcat -d | grep "DIAG t=" | tail -1)
   BX=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),.*/\1/p')
   PX=$(printf '%s' "$LAST" | sed -n 's/.*player=(\([-0-9.]*\),.*/\1/p')
   BZ=$(printf '%s' "$LAST" | sed -n 's/.*ball=([-0-9.]*,[-0-9.]*,\([-0-9.]*\)).*/\1/p')
   BX=${BX:-0}; PX=${PX:--2.6}
   AD=$(awk -v b="$BX" -v p="$PX" 'BEGIN{d=b-p; print (d<0?-d:d)}')
-  echo "-- step $i ball_x=$BX ball_z=$BZ player_x=$PX gap=$AD"
-  if awk -v a="$AD" 'BEGIN{exit !(a < 1.0)}'; then
-    echo "-- in reach: shooting"
+  PAST=$(awk -v b="$BX" -v p="$PX" 'BEGIN{print (p > b + 0.25) ? 1 : 0}')
+  echo "-- step $i ball_x=$BX ball_z=$BZ player_x=$PX gap=$AD past=$PAST"
+  if [ "$PAST" = "1" ]; then
+    echo "-- ran past the ball: backing off"
+    hold "$L_X" "$L_Y" 300
+  elif awk -v a="$AD" 'BEGIN{exit !(a < 2.0)}'; then
+    echo "-- shooting"
     press "$K_X" "$K_Y"
     for k in 1 2 3 4 5; do
       adb exec-out screencap -p > "frames/03_shot_${i}_${k}.png"
     done
     press "$K_X" "$K_Y"
-    sleep 0.4
+    sleep 0.3
     for k in 6 7 8; do
       adb exec-out screencap -p > "frames/03_shot_${i}_${k}.png"
     done
@@ -107,13 +111,13 @@ for i in $(seq 1 45); do
       break
     fi
   else
-    MS=$(awk -v a="$AD" 'BEGIN{ms=int(a/5.0*1000); if(ms>1200)ms=1200; if(ms<200)ms=200; print ms}')
+    MS=$(awk -v a="$AD" 'BEGIN{ms=int(a/4.0*1000); if(ms>1200)ms=1200; if(ms<250)ms=250; print ms}')
     if awk -v b="$BX" -v p="$PX" 'BEGIN{exit !(b > p)}'; then
       hold "$R_X" "$R_Y" "$MS"
     else
       hold "$L_X" "$L_Y" "$MS"
     fi
-    sleep 0.2
+    sleep 0.15
   fi
 done
 if adb logcat -d | grep -q "GOAL scorer=player"; then SCORED=1; fi
