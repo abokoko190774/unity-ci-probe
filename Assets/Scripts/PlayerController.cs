@@ -25,12 +25,13 @@ public class PlayerController : MonoBehaviour
 
     public void ResetTo(Vector3 p)
     {
-        transform.position = p;
         if (rb != null)
         {
             Rb.SetVelocity(rb, Vector3.zero);
             rb.angularVelocity = Vector3.zero;
+            rb.position = p;
         }
+        transform.position = p;
         kickCooldown = 0f;
     }
 
@@ -153,11 +154,15 @@ public class PlayerController : MonoBehaviour
         {
             float side = dz >= 0f ? 1f : -1f;
             dir = new Vector3(Mathf.Sign(dx), 0f, side * 0.8f).normalized;
+            // A poke is a nudge, not a shot.
+            dir *= 0.75f;
         }
 
         // A flat, hard shot: the ball stays low enough to go in under the bar.
-        Vector3 impulse = new Vector3(dir.x * 9.5f, 0.7f, dir.z * 9.5f);
+        float power = ai ? 5.0f : 7.0f;
+        Vector3 impulse = new Vector3(dir.x * power, 0.55f, dir.z * power);
         game.ball.AddForce(impulse, ForceMode.Impulse);
+        game.lastTouchPlayer = !ai;
         kickCooldown = ai ? 1.4f : 0.5f;
         Debug.Log("KICK by=" + (ai ? "opponent" : "player") + " impulse=" + GameBootstrap.Fmt(impulse) +
                   " ballPos=" + GameBootstrap.Fmt(bp) + " ballSpeedBefore=" + game.Speed().ToString("F2"));

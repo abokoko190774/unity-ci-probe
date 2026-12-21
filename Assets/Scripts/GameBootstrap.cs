@@ -25,6 +25,7 @@ public class GameBootstrap : MonoBehaviour
     public PlayerController[] away = new PlayerController[3];
     public PlayerController active;
 
+    public bool lastTouchPlayer;
     public int playerScore;
     public int opponentScore;
     public float matchLength = 120f;
@@ -182,6 +183,18 @@ public class GameBootstrap : MonoBehaviour
         MakeLine("LineHalf", new Vector3(0f, 0.012f, 0f), new Vector3(0.12f, 0.02f, FieldHalfWidth * 2f));
         MakeLine("LineBoxA", new Vector3(GoalLineX - 2.2f, 0.012f, 0f), new Vector3(0.1f, 0.02f, 7.0f));
         MakeLine("LineBoxB", new Vector3(-GoalLineX + 2.2f, 0.012f, 0f), new Vector3(0.1f, 0.02f, 7.0f));
+
+        // The ground under each goal: without it the ball drops through the net
+        // and the goal mouth becomes a hole in the world.
+        for (int i = 0; i < 2; i++)
+        {
+            float sign = i == 0 ? 1f : -1f;
+            GameObject gf = Prim(PrimitiveType.Cube, sign > 0f ? "GoalFloorR" : "GoalFloorL",
+                new Vector3(sign * (GoalLineX + GoalDepth * 0.5f), -0.1f, 0f),
+                new Vector3(GoalDepth + 0.6f, 0.2f, GoalHalfWidth * 2f + 0.6f), Quaternion.identity, courtMat, true);
+            Collider gfc = gf.GetComponent<Collider>();
+            if (gfc != null) gfc.sharedMaterial = netPhys;
+        }
     }
 
     void MakeLine(string name, Vector3 pos, Vector3 size)
@@ -599,7 +612,8 @@ public class GameBootstrap : MonoBehaviour
         phaseTimer = 4.0f;
         restLogged = false;
         diagTimer = 0f;
-        Debug.Log("GOAL scorer=" + (playerScored ? "player" : "opponent") + " score=" + playerScore + "-" + opponentScore +
+        Debug.Log("GOAL scorer=" + (playerScored ? "player" : "opponent") + " lastTouch=" + (lastTouchPlayer ? "player" : "opponent") +
+                  " score=" + playerScore + "-" + opponentScore +
                   " ballPos=" + Fmt(ball.position) + " speed=" + Speed().ToString("F2"));
     }
 

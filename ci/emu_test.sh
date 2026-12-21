@@ -79,44 +79,44 @@ press() { adb shell input swipe "$1" "$2" "$1" "$2" 250; }
 
 echo "== play towards the ball and shoot"
 SCORED=0
-for i in $(seq 1 30); do
+PLAYER_GOAL=0
+for i in $(seq 1 45); do
   LAST=$(adb logcat -d | grep "DIAG t=" | tail -1)
   BX=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),.*/\1/p')
   PX=$(printf '%s' "$LAST" | sed -n 's/.*player=(\([-0-9.]*\),.*/\1/p')
-  BX=${BX:-0}; PX=${PX:--2.6}
-  MOVE=$(awk -v b="$BX" -v p="$PX" 'BEGIN{d=b-p; ad=(d<0?-d:d); if(ad<0.55){print "S 0"} else {ms=int(ad/5.4*1000); if(ms>500) ms=500; if(ms<150) ms=150; print (d>0?"R":"L"), ms}}')
-  DIR=$(echo "$MOVE" | cut -d' ' -f1)
-  MS=$(echo "$MOVE" | cut -d' ' -f2)
   BZ=$(printf '%s' "$LAST" | sed -n 's/.*ball=([-0-9.]*,[-0-9.]*,\([-0-9.]*\)).*/\1/p')
-  echo "-- ball_z=$BZ"
-  echo "-- attempt $i ball_x=$BX player_x=$PX move=$DIR ${MS}ms"
-  # Hold the direction with one finger and press KICK with another, the way a
-  # player actually does it, so the kick lands while the ball is in reach.
-  if [ "$DIR" = "R" ] || [ "$DIR" = "L" ]; then
-    BX_X=$R_X; BY_Y=$R_Y
-    if [ "$DIR" = "L" ]; then BX_X=$L_X; BY_Y=$L_Y; fi
-    ( adb shell input swipe "$BX_X" "$BY_Y" "$BX_X" "$BY_Y" "$((MS + 900))" ) &
-    HOLD_PID=$!
-    sleep 0.45
+  BX=${BX:-0}; PX=${PX:--2.6}
+  AD=$(awk -v b="$BX" -v p="$PX" 'BEGIN{d=b-p; print (d<0?-d:d)}')
+  echo "-- step $i ball_x=$BX ball_z=$BZ player_x=$PX gap=$AD"
+  if awk -v a="$AD" 'BEGIN{exit !(a < 1.0)}'; then
+    echo "-- in reach: shooting"
     press "$K_X" "$K_Y"
-    sleep 0.25
+    for k in 1 2 3 4 5; do
+      adb exec-out screencap -p > "frames/03_shot_${i}_${k}.png"
+    done
     press "$K_X" "$K_Y"
-    wait $HOLD_PID
+    sleep 0.4
+    for k in 6 7 8; do
+      adb exec-out screencap -p > "frames/03_shot_${i}_${k}.png"
+    done
+    if adb logcat -d | grep -q "GOAL scorer=player lastTouch=player"; then
+      PLAYER_GOAL=1
+      echo "PLAYER_GOAL_ON_STEP=$i"
+      adb exec-out screencap -p > frames/04_goal.png
+      adb exec-out screencap -p > frames/05_ball_in_net.png
+      break
+    fi
   else
-    press "$K_X" "$K_Y"
-  fi
-  for k in 1 2 3 4 5 6; do
-    adb exec-out screencap -p > "frames/03_shot_${i}_${k}.png"
-    if adb logcat -d | grep -q "BALL_RESTED_IN_NET"; then echo "BALL_RESTED_SEEN attempt $i frame $k"; break; fi
-  done
-  if adb logcat -d | grep -q "GOAL scorer=player"; then
-    SCORED=1
-    echo "SCORED_ON_ATTEMPT=$i"
-    adb exec-out screencap -p > frames/04_goal.png
-    adb exec-out screencap -p > frames/05_ball_in_net.png
-    break
+    MS=$(awk -v a="$AD" 'BEGIN{ms=int(a/5.0*1000); if(ms>1200)ms=1200; if(ms<200)ms=200; print ms}')
+    if awk -v b="$BX" -v p="$PX" 'BEGIN{exit !(b > p)}'; then
+      hold "$R_X" "$R_Y" "$MS"
+    else
+      hold "$L_X" "$L_Y" "$MS"
+    fi
+    sleep 0.2
   fi
 done
+if adb logcat -d | grep -q "GOAL scorer=player"; then SCORED=1; fi
 
 echo "== final frames"
 adb exec-out screencap -p > frames/06_final.png
@@ -131,7 +131,8 @@ grep "DIAG t=" logcat.txt | tail -3 || true
 echo "== diag ball path"
 grep "DIAG t=" logcat.txt | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\1 \2 \3/p' | awk 'NR%4==1' | head -40 || true
 echo "== counts"
-echo "player_kicks=$(grep -c 'KICK by=player' logcat.txt) opponent_kicks=$(grep -c 'KICK by=opponent' logcat.txt) goals=$(grep -c 'GOAL ' logcat.txt) rested=$(grep -c 'BALL_RESTED_IN_NET' logcat.txt) touch_jump=$(grep -c 'id=jump' logcat.txt) touch_kick=$(grep -c 'id=kick' logcat.txt)"
+echo "player_goals=$(grep -c 'GOAL scorer=player lastTouch=player' logcat.txt) player_kicks=$(grep -c 'KICK by=player' logcat.txt) opponent_kicks=$(grep -c 'KICK by=opponent' logcat.txt) goals=$(grep -c 'GOAL ' logcat.txt) rested=$(grep -c 'BALL_RESTED_IN_NET' logcat.txt) touch_jump=$(grep -c 'id=jump' logcat.txt) touch_kick=$(grep -c 'id=kick' logcat.txt)"
 echo "== files"
 ls -la frames/ | head -20 || true
 echo "SCORED=$SCORED"
+echo "PLAYER_GOAL=$PLAYER_GOAL"
