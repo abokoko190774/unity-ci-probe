@@ -66,7 +66,10 @@ public class PlayerVisual : MonoBehaviour
         // colours instead, with the shirt and shorts in the team kit colour.
         for (int i = 0; i < renderers.Length; i++)
         {
-            string matName = renderers[i].sharedMaterial != null ? renderers[i].sharedMaterial.name.ToLower() : "";
+            string matName = renderers[i].sharedMaterial != null ? renderers[i].sharedMaterial.name : "";
+            // The importer leaves material names empty, so the mesh name is what
+            // identifies skin, hair, shirt, trousers and boots.
+            string key = (matName + " " + renderers[i].gameObject.name).ToLower();
             Shader sh = Shader.Find("Legacy Shaders/Diffuse");
             if (sh == null) sh = Shader.Find("Diffuse");
             if (sh == null) sh = Shader.Find("Standard");
@@ -76,10 +79,10 @@ public class PlayerVisual : MonoBehaviour
                 continue;
             }
             Material m = new Material(sh);
-            m.color = ColorFor(matName, kit);
+            m.color = ColorFor(key, kit);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.12f);
             renderers[i].material = m;
-            if (i < 4) Debug.Log("MODEL_MAT " + matName + " -> " + m.color);
+            if (i < 8) Debug.Log("MODEL_MAT " + key + " -> " + m.color);
         }
 
         upperLegR = FindBone("upperleg.r");
@@ -202,7 +205,7 @@ public class PlayerVisual : MonoBehaviour
             smr.bones = rebind;
             if (smr.rootBone != null && map.ContainsKey(smr.rootBone.name)) smr.rootBone = map[smr.rootBone.name];
             GameObject go = smr.gameObject;
-            go.name = tag + "_" + i;
+            go.name = tag + "_" + go.name;
             keep.Add(go);
         }
         for (int i = 0; i < keep.Count; i++)
@@ -224,7 +227,8 @@ public class PlayerVisual : MonoBehaviour
         if (matName.Contains("mouth")) return new Color(0.38f, 0.07f, 0.05f);
         if (matName.Contains("belt")) return new Color(0.15f, 0.07f, 0.03f);
         if (matName.Contains("boot")) return new Color(0.05f, 0.03f, 0.02f);
-        if (matName.Contains("linen")) return new Color(0.92f, 0.88f, 0.79f);
+        if (matName.Contains("linen") || matName.Contains("collar")) return new Color(0.92f, 0.88f, 0.79f);
+        if (matName.Contains("brow")) return new Color(0.11f, 0.045f, 0.02f);
         if (matName.Contains("shirt") || matName.Contains("tee")) return kit;
         if (matName.Contains("trouser") || matName.Contains("short")) return kit * 0.72f;
         return new Color(0.8f, 0.8f, 0.8f);
