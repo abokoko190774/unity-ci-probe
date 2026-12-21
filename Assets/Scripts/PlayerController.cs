@@ -5,7 +5,8 @@ public class PlayerController : MonoBehaviour
     public const float Speed = 6.0f;
     public const float AiSpeed = 4.2f;
     public const float JumpSpeed = 5.0f;
-    public const float KickReach = 1.0f;
+    public const float KickReach = 1.1f;
+    public const float LaneSpeed = 5.0f;
 
     GameBootstrap game;
     Rigidbody rb;
@@ -38,6 +39,15 @@ public class PlayerController : MonoBehaviour
         return Physics.Raycast(transform.position + Vector3.down * 0.60f, Vector3.down, 0.45f);
     }
 
+    // The court is a real 3v3 shape: every player owns a lane across the width,
+    // and whoever is closest to the ball leaves his lane to go and meet it.
+    float LaneTargetZ(bool chasing)
+    {
+        float half = GameBootstrap.FieldHalfWidth - 1.0f;
+        if (chasing) return Mathf.Clamp(game.ball.position.z, -half, half);
+        return Mathf.Clamp(ai ? game.AwaySlotZ(slot) : game.HomeSlotZ(slot), -half, half);
+    }
+
     void FixedUpdate()
     {
         if (rb == null || game == null) return;
@@ -45,6 +55,7 @@ public class PlayerController : MonoBehaviour
         kickCooldown -= dt;
 
         float vx = 0f;
+        float vz = 0f;
         bool wantJump = false;
         bool wantKick = false;
 
@@ -58,10 +69,15 @@ public class PlayerController : MonoBehaviour
             }
             if (game.phase == "play")
             {
-                float target = game.AwaySlotX(slot);
+                bool chasing = game.ClosestToBall(true) == this;
+                float target = chasing ? Mathf.Clamp(game.ball.position.x, -GameBootstrap.GoalLineX + 1f, GameBootstrap.GoalLineX - 1f)
+                                       : game.AwaySlotX(slot);
                 float dx = target - transform.position.x;
                 if (Mathf.Abs(dx) > 0.25f) vx = Mathf.Sign(dx) * AiSpeed;
-                float ballGap = Mathf.Abs(game.ball.position.x - transform.position.x);
+                float tz = LaneTargetZ(chasing);
+                float dz = tz - transform.position.z;
+                if (Mathf.Abs(dz) > 0.12f) vz = Mathf.Sign(dz) * AiSpeed;
+                float ballGap = GameBootstrap.Flat(game.ball.position - transform.position);
                 // The CPU hesitates before shooting, so a 3v3 cage stays winnable.
                 if (ballGap < KickReach && kickCooldown <= 0f && aiTimer < 0.9f) wantKick = true;
             }
@@ -80,6 +96,10 @@ public class PlayerController : MonoBehaviour
                 Controls.KickQueued = false;
                 wantKick = true;
             }
+            // The man you control slides across the width to stay on the ball,
+            // so two buttons are enough to reach it anywhere on the court.
+            float dz = LaneTargetZ(true) - transform.position.z;
+            if (Mathf.Abs(dz) > 0.08f) vz = Mathf.Sign(dz) * Mathf.Min(LaneSpeed, Mathf.Abs(dz) * 6f);
         }
         else
         {
@@ -88,12 +108,14 @@ public class PlayerController : MonoBehaviour
                 float target = game.HomeSlotX(slot);
                 float dx = target - transform.position.x;
                 if (Mathf.Abs(dx) > 0.35f) vx = Mathf.Sign(dx) * AiSpeed * 0.9f;
+                float dz = LaneTargetZ(false) - transform.position.z;
+                if (Mathf.Abs(dz) > 0.15f) vz = Mathf.Sign(dz) * AiSpeed * 0.8f;
             }
         }
 
         Vector3 v = Rb.GetVelocity(rb);
         v.x = vx;
-        v.z = 0f;
+        v.z = vz;
         if (wantJump && Grounded() && v.y < 0.5f) v.y = JumpSpeed;
         Rb.SetVelocity(rb, v);
 
@@ -109,15 +131,32 @@ public class PlayerController : MonoBehaviour
         Vector3 bp = game.ball.position;
         Vector3 me = transform.position;
         float dx = bp.x - me.x;
-        float dy = bp.y - me.y;
-        if (Mathf.Abs(dx) > KickReach || Mathf.Abs(dy) > 1.3f) return;
+        float dz = bp.z - me.z;
+        if (Mathf.Abs(dx) > KickReach || Mathf.Abs(dz) > KickReach) return;
+        if (Mathf.Abs(bp.y - me.y) > 1.3f) return;
 
-        // Kick the ball away from the player: if he has run past it, the ball still
-        // goes forwards instead of being pushed into his own body.
-        float dir = Mathf.Sign(bp.x - me.x);
-        if (Mathf.Abs(bp.x - me.x) < 0.01f) dir = ai ? -1f : 1f;
-        // A flat, hard shot: the ball stays low enough to go in under a 2.44 m bar.
-        Vector3 impulse = new Vector3(dir * 7.5f, 1.0f, 0f);
+        float goalSign = ai ? -1f : 1f;
+
+        // Aim at the corner of the goal away from the nearest defender, so a shot
+        // beats the man in front of the ball instead of hitting him.
+        float aimZ = game.OpenGoalCornerZ(goalSign, bp);
+        Vector3 aim = new Vector3(goalSign * (GameBootstrap.GoalLineX - 0.3f), 0.2f, aimZ);
+        Vector3 dir = aim - bp;
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.0001f) dir = new Vector3(goalSign, 0f, 0f);
+        dir.Normalize();
+
+        // If the kicker has run past the ball he is standing between ball and goal;
+        // kicking forwards would only push the ball into his own body, so he pokes
+        // it sideways and the chase continues.
+        if (Mathf.Sign(bp.x - me.x) != goalSign && Mathf.Abs(dx) > 0.05f)
+        {
+            float side = dz >= 0f ? 1f : -1f;
+            dir = new Vector3(Mathf.Sign(dx), 0f, side * 0.8f).normalized;
+        }
+
+        // A flat, hard shot: the ball stays low enough to go in under the bar.
+        Vector3 impulse = new Vector3(dir.x * 9.5f, 0.7f, dir.z * 9.5f);
         game.ball.AddForce(impulse, ForceMode.Impulse);
         kickCooldown = ai ? 1.4f : 0.5f;
         Debug.Log("KICK by=" + (ai ? "opponent" : "player") + " impulse=" + GameBootstrap.Fmt(impulse) +

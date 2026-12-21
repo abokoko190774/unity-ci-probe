@@ -79,7 +79,7 @@ press() { adb shell input swipe "$1" "$2" "$1" "$2" 250; }
 
 echo "== play towards the ball and shoot"
 SCORED=0
-for i in $(seq 1 20); do
+for i in $(seq 1 30); do
   LAST=$(adb logcat -d | grep "DIAG t=" | tail -1)
   BX=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),.*/\1/p')
   PX=$(printf '%s' "$LAST" | sed -n 's/.*player=(\([-0-9.]*\),.*/\1/p')
@@ -87,6 +87,8 @@ for i in $(seq 1 20); do
   MOVE=$(awk -v b="$BX" -v p="$PX" 'BEGIN{d=b-p; ad=(d<0?-d:d); if(ad<0.55){print "S 0"} else {ms=int(ad/5.4*1000); if(ms>500) ms=500; if(ms<150) ms=150; print (d>0?"R":"L"), ms}}')
   DIR=$(echo "$MOVE" | cut -d' ' -f1)
   MS=$(echo "$MOVE" | cut -d' ' -f2)
+  BZ=$(printf '%s' "$LAST" | sed -n 's/.*ball=([-0-9.]*,[-0-9.]*,\([-0-9.]*\)).*/\1/p')
+  echo "-- ball_z=$BZ"
   echo "-- attempt $i ball_x=$BX player_x=$PX move=$DIR ${MS}ms"
   # Hold the direction with one finger and press KICK with another, the way a
   # player actually does it, so the kick lands while the ball is in reach.
@@ -123,7 +125,11 @@ echo "== rotation state"
 adb shell dumpsys input | grep -i "SurfaceOrientation" | head -3 || true
 adb logcat -d > logcat.txt
 echo "== log evidence"
-grep -E "GAME_BOOT|KICK|TOUCH_BUTTON|GOAL|BALL_RESTED_IN_NET|DIAG_NET" logcat.txt | tail -40 || true
+grep -E "GAME_BOOT|KICK|TOUCH_BUTTON|GOAL|BALL_RESTED_IN_NET|DIAG_NET|BALL_ESCAPED_CAGE" logcat.txt | tail -40 || true
+echo "== last diag"
+grep "DIAG t=" logcat.txt | tail -3 || true
+echo "== diag ball path"
+grep "DIAG t=" logcat.txt | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\1 \2 \3/p' | awk 'NR%4==1' | head -40 || true
 echo "== counts"
 echo "player_kicks=$(grep -c 'KICK by=player' logcat.txt) opponent_kicks=$(grep -c 'KICK by=opponent' logcat.txt) goals=$(grep -c 'GOAL ' logcat.txt) rested=$(grep -c 'BALL_RESTED_IN_NET' logcat.txt) touch_jump=$(grep -c 'id=jump' logcat.txt) touch_kick=$(grep -c 'id=kick' logcat.txt)"
 echo "== files"

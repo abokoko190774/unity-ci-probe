@@ -42,6 +42,9 @@ public class GameBootstrap : MonoBehaviour
     static readonly float[] KickoffAway = { 2.5f, 5.0f, 8.0f };
     static readonly float[] HomeSlot = { -1.2f, -3.5f, -6.0f };
     static readonly float[] AwaySlot = { 1.2f, 3.5f, 6.0f };
+    // Lanes across the width: a real 3v3 shape instead of one line down the middle.
+    static readonly float[] HomeLane = { 0f, -2.6f, 2.6f };
+    static readonly float[] AwayLane = { 0f, 2.6f, -2.6f };
 
     void Awake()
     {
@@ -375,8 +378,8 @@ public class GameBootstrap : MonoBehaviour
     {
         for (int i = 0; i < 3; i++)
         {
-            home[i] = CreatePlayer("Home" + i, homeMat, new Vector3(KickoffHome[i], 0f, 0f), false, i);
-            away[i] = CreatePlayer("Away" + i, awayMat, new Vector3(KickoffAway[i], 0f, 0f), true, i);
+            home[i] = CreatePlayer("Home" + i, homeMat, new Vector3(KickoffHome[i], 0f, HomeLane[i]), false, i);
+            away[i] = CreatePlayer("Away" + i, awayMat, new Vector3(KickoffAway[i], 0f, AwayLane[i]), true, i);
         }
         active = home[0];
     }
@@ -388,7 +391,7 @@ public class GameBootstrap : MonoBehaviour
         float rootY = colliderHeight * 0.5f;
 
         GameObject root = new GameObject(name);
-        root.transform.position = new Vector3(pos.x, rootY, 0f);
+        root.transform.position = new Vector3(pos.x, rootY, pos.z);
 
         CapsuleCollider cc = root.AddComponent<CapsuleCollider>();
         cc.height = colliderHeight;
@@ -399,7 +402,7 @@ public class GameBootstrap : MonoBehaviour
         Rigidbody rb = root.AddComponent<Rigidbody>();
         rb.mass = 12f;
         rb.useGravity = true;
-        rb.constraints = RigidbodyConstraints.FreezeRotation | RigidbodyConstraints.FreezePositionZ;
+        rb.constraints = RigidbodyConstraints.FreezeRotation;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         Rb.SetDamping(rb, 0.05f, 0.05f);
 
@@ -522,7 +525,7 @@ public class GameBootstrap : MonoBehaviour
         for (int i = 0; i < home.Length; i++)
         {
             if (home[i] == null) continue;
-            float d = Mathf.Abs(home[i].transform.position.x - ball.position.x);
+            float d = Flat(home[i].transform.position - ball.position);
             if (d < bestDist)
             {
                 bestDist = d;
@@ -530,11 +533,52 @@ public class GameBootstrap : MonoBehaviour
             }
         }
         if (best == null) return;
-        if (best != active && Mathf.Abs(best.transform.position.x - ball.position.x) + 1.5f <
-            Mathf.Abs(active.transform.position.x - ball.position.x))
+        if (best != active && bestDist + 1.2f < Flat(active.transform.position - ball.position))
         {
             active = best;
         }
+    }
+
+    public static float Flat(Vector3 v)
+    {
+        return Mathf.Sqrt(v.x * v.x + v.z * v.z);
+    }
+
+    public float HomeSlotZ(int slot) { return HomeLane[slot]; }
+    public float AwaySlotZ(int slot) { return AwayLane[slot]; }
+
+    // The nearest man to the ball on a team leaves his lane and goes to it.
+    public PlayerController ClosestToBall(bool isAi)
+    {
+        PlayerController[] team = isAi ? away : home;
+        PlayerController best = null;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < team.Length; i++)
+        {
+            if (team[i] == null) continue;
+            float d = Flat(team[i].transform.position - ball.position);
+            if (d < bestDist) { bestDist = d; best = team[i]; }
+        }
+        return best;
+    }
+
+    // Which corner of the goal a shot should go for: the side the nearest
+    // defender is not covering.
+    public float OpenGoalCornerZ(float goalSign, Vector3 from)
+    {
+        PlayerController[] defenders = goalSign > 0f ? away : home;
+        float bestZ = 0f;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < defenders.Length; i++)
+        {
+            if (defenders[i] == null) continue;
+            Vector3 d = defenders[i].transform.position - from;
+            if (d.x * goalSign < -0.4f) continue;
+            float dist = Flat(d);
+            if (dist < bestDist) { bestDist = dist; bestZ = defenders[i].transform.position.z; }
+        }
+        if (bestDist > 3.5f) return 0f;
+        return bestZ > 0f ? -GoalHalfWidth * 0.55f : GoalHalfWidth * 0.55f;
     }
 
     public float HomeSlotX(int slot)
@@ -587,8 +631,8 @@ public class GameBootstrap : MonoBehaviour
         ball.rotation = Quaternion.identity;
         for (int i = 0; i < 3; i++)
         {
-            home[i].ResetTo(new Vector3(KickoffHome[i], home[i].transform.position.y, 0f));
-            away[i].ResetTo(new Vector3(KickoffAway[i], away[i].transform.position.y, 0f));
+            home[i].ResetTo(new Vector3(KickoffHome[i], home[i].transform.position.y, HomeLane[i]));
+            away[i].ResetTo(new Vector3(KickoffAway[i], away[i].transform.position.y, AwayLane[i]));
         }
         active = home[0];
         if (timeLeft <= 0f)
