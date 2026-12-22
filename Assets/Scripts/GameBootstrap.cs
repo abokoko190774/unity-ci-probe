@@ -9,7 +9,7 @@ public class GameBootstrap : MonoBehaviour
     public static GameBootstrap I;
 
     public const float HumanHeight = 1.8f;
-    public const float BallRadius = 0.19f;
+    public const float BallRadius = 0.21f;
     public const float FieldHalfLength = 12f;
     public const float FieldHalfWidth = 7f;
     public const float GoalLineX = 12f;
@@ -558,7 +558,7 @@ public class GameBootstrap : MonoBehaviour
 
     // The court fits the frame, so the camera never moves: no chasing, nothing
     // can leave the view.
-    static readonly Vector3 CameraPos = new Vector3(0f, 9.6f, -16.2f);
+    static readonly Vector3 CameraPos = new Vector3(0f, 9.0f, -15.2f);
 
     void FollowBall(float dt)
     {
@@ -641,6 +641,7 @@ public class GameBootstrap : MonoBehaviour
         else if (phase == "goal")
         {
             phaseTimer -= dt;
+            AbsorbInNet(dt);
             TrackBallInNet();
             if (phaseTimer <= 0f) Kickoff();
         }
@@ -805,9 +806,22 @@ public class GameBootstrap : MonoBehaviour
         celebratePlayerTeam = playerScored;
         celebrateTimer = 1.6f;
         if (Sfx.I != null) Sfx.I.Goal();
+        Rb.SetVelocity(ball, Rb.GetVelocity(ball) * 0.8f);
         Debug.Log("GOAL scorer=" + (playerScored ? "player" : "opponent") + " lastTouch=" + (lastTouchPlayer ? "player" : "opponent") +
                   " score=" + playerScore + "-" + opponentScore +
                   " ballPos=" + Fmt(ball.position) + " speed=" + Speed().ToString("F2"));
+    }
+
+    // The net is a wall of thin panels, so a fast ball rebounds off it and comes
+    // back out through the mouth. Inside the goal box the ball is dragged hard,
+    // so it settles in the net the way a real one does.
+    void AbsorbInNet(float dt)
+    {
+        Vector3 p = ball.position;
+        bool near = p.x > GoalLineX - 0.25f && p.x < GoalLineX + GoalDepth + 0.6f && Mathf.Abs(p.z) < GoalHalfWidth + 0.5f && p.y < GoalHeight + 0.6f;
+        bool nearLeft = p.x < -GoalLineX + 0.25f && p.x > -GoalLineX - GoalDepth - 0.6f && Mathf.Abs(p.z) < GoalHalfWidth + 0.5f && p.y < GoalHeight + 0.6f;
+        if (!near && !nearLeft) return;
+        Rb.SetVelocity(ball, Rb.GetVelocity(ball) * Mathf.Clamp01(1f - 9f * dt));
     }
 
     void TrackBallInNet()

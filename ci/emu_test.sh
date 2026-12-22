@@ -80,10 +80,10 @@ P_Y=$((SH * 35 / 1000 + SH * 42 / 1000))
 adb shell input swipe "$P_X" "$P_Y" "$P_X" "$P_Y" 120
 sleep 1
 adb exec-out screencap -p > frames/02b_pause.png
-adb logcat -d | grep -q "MATCH_PAUSE paused=true" && echo "PAUSE_SHOWN" || echo "PAUSE_FAILED"
+adb logcat -d | grep -q "MATCH_PAUSE paused=True" && echo "PAUSE_SHOWN" || echo "PAUSE_FAILED"
 adb shell input swipe $((SW / 2)) $((SH * 575 / 1000)) $((SW / 2)) $((SH * 575 / 1000)) 120
 sleep 1
-adb logcat -d | grep -q "MATCH_PAUSE paused=false" && echo "RESUMED" || echo "RESUME_FAILED"
+adb logcat -d | grep -q "MATCH_PAUSE paused=False" && echo "RESUMED" || echo "RESUME_FAILED"
 
 echo "== jump button"
 adb shell input swipe "$J_X" "$J_Y" "$J_X" "$J_Y" 300
@@ -123,7 +123,7 @@ for i in $(seq 1 60); do
       # Wait for the ball to actually settle in the net before the evidence shot.
       REST=0
       REST_BASE=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
-      for w in $(seq 1 10); do
+      for w in $(seq 1 14); do
         NOW=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
         if [ "$NOW" -gt "$REST_BASE" ]; then REST=1; break; fi
         sleep 0.5

@@ -10,7 +10,7 @@ public class Hud : MonoBehaviour
     const int JumpBtn = 2;
     const int KickBtn = 3;
 
-    static Texture2D roundTex, shadowTex, triLeft, triRight, triUp, ballIcon, barTex;
+    static Texture2D roundTex, shadowTex, triLeft, triRight, triUp, ballIcon, barTex, cardTex;
     static int builtForW, builtForH;
     static int roundW, roundH;
 
@@ -194,6 +194,48 @@ public class Hud : MonoBehaviour
         return t;
     }
 
+    // A drawn football: white disc, dark rim, five patches and a centre spot.
+    static Texture2D BallIcon(int size)
+    {
+        size = Mathf.Clamp(size, 24, 160);
+        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        t.wrapMode = TextureWrapMode.Clamp;
+        t.filterMode = FilterMode.Bilinear;
+        Vector2 c = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+        float r = size * 0.47f;
+        Vector2[] spots = new Vector2[6];
+        for (int i = 0; i < 5; i++)
+        {
+            float a = Mathf.PI * 2f * i / 5f - Mathf.PI * 0.5f;
+            spots[i] = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * 0.60f;
+        }
+        spots[5] = c;
+        float spotR = r * 0.19f;
+        Color ink = new Color(0.09f, 0.12f, 0.17f, 1f);
+        Color paper = new Color(0.98f, 0.98f, 0.96f, 1f);
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                float d = Vector2.Distance(p, c);
+                if (d > r) { t.SetPixel(x, y, new Color(1f, 1f, 1f, 0f)); continue; }
+                Color col = paper;
+                if (d > r - size * 0.055f) col = ink;
+                else
+                {
+                    for (int k = 0; k < spots.Length; k++)
+                    {
+                        if (Vector2.Distance(p, spots[k]) < spotR) { col = ink; break; }
+                    }
+                }
+                t.SetPixel(x, y, col);
+            }
+        }
+        t.Apply();
+        return t;
+    }
+
     static void EnsureTextures(int btnW, int btnH)
     {
         if (roundTex != null && builtForW == Screen.width && builtForH == Screen.height) return;
@@ -205,11 +247,12 @@ public class Hud : MonoBehaviour
         roundTex = RoundedRect(roundW, roundH, radius, new Color(0.13f, 0.17f, 0.24f, 0.92f), new Color(0.55f, 0.62f, 0.72f, 0.95f));
         shadowTex = RoundedRect(roundW, roundH, radius, new Color(0f, 0f, 0f, 0.35f), new Color(0f, 0f, 0f, 0.35f));
         int ts = Mathf.RoundToInt(roundH * 0.5f);
-        triLeft = Triangle(ts, 0);
-        triRight = Triangle(ts, 1);
+        triLeft = Triangle(ts, 1);
+        triRight = Triangle(ts, 0);
         triUp = Triangle(ts, 2);
-        ballIcon = GameBootstrap.BallTexture;
+        ballIcon = BallIcon(Mathf.RoundToInt(roundH * 0.62f));
         barTex = RoundedRect(8, 8, 3, Color.white, Color.white);
+        cardTex = RoundedRect(160, 160, 26, Color.white, Color.white);
     }
 
     // ---------- drawing ----------
@@ -244,7 +287,7 @@ public class Hud : MonoBehaviour
 
         // pause button
         Rect pr = PauseRect(w, h);
-        DrawPanel(pr, new Color(0.13f, 0.17f, 0.24f, 0.85f), new Color(0.55f, 0.62f, 0.72f, 0.9f));
+        DrawCard(pr, new Color(0.11f, 0.15f, 0.22f, 0.88f));
         float barW = pr.width * 0.16f;
         float barH = pr.height * 0.42f;
         GUI.color = Color.white;
@@ -303,99 +346,103 @@ public class Hud : MonoBehaviour
 
     void DrawStartScreen(GameBootstrap g, float w, float h)
     {
-        GUI.color = new Color(0.02f, 0.04f, 0.07f, 0.72f);
+        GUI.color = new Color(0.02f, 0.04f, 0.07f, 0.58f);
         GUI.DrawTexture(new Rect(0, 0, w, h), barTex);
         GUI.color = Color.white;
 
-        GUIStyle title = new GUIStyle(GUI.skin.label);
-        title.alignment = TextAnchor.MiddleCenter;
-        title.fontSize = Mathf.RoundToInt(h * 0.15f);
-        title.fontStyle = FontStyle.Bold;
-        title.normal.textColor = new Color(0f, 0f, 0f, 0.7f);
-        GUI.Label(new Rect(4f, h * 0.16f + 4f, w, h * 0.2f), "CAGE 3v3", title);
-        title.normal.textColor = new Color(1f, 0.86f, 0.20f);
-        GUI.Label(new Rect(0f, h * 0.16f, w, h * 0.2f), "CAGE 3v3", title);
+        Rect card = new Rect(w * 0.20f, h * 0.08f, w * 0.60f, h * 0.74f);
+        DrawCard(card, new Color(0.04f, 0.07f, 0.12f, 0.92f));
 
-        GUIStyle sub = new GUIStyle(GUI.skin.label);
-        sub.alignment = TextAnchor.MiddleCenter;
-        sub.fontSize = Mathf.RoundToInt(h * 0.042f);
-        sub.normal.textColor = new Color(0.85f, 0.9f, 1f);
-        GUI.Label(new Rect(0f, h * 0.36f, w, h * 0.08f), "street football in a cage", sub);
+        Label(new Rect(0f, h * 0.12f, w, h * 0.20f), "CAGE 3v3", h * 0.155f, new Color(1f, 0.86f, 0.20f), true);
+        Label(new Rect(0f, h * 0.35f, w, h * 0.08f), "street football in a cage", h * 0.040f, new Color(0.80f, 0.86f, 0.96f), false);
 
-        GUIStyle tap = new GUIStyle(GUI.skin.label);
-        tap.alignment = TextAnchor.MiddleCenter;
-        tap.fontSize = Mathf.RoundToInt(h * 0.06f);
-        tap.fontStyle = FontStyle.Bold;
-        tap.normal.textColor = Color.white;
-        float pulse = 0.75f + Mathf.Sin(Time.unscaledTime * 3.2f) * 0.25f;
-        tap.normal.textColor = new Color(1f, 1f, 1f, pulse);
-        GUI.Label(new Rect(0f, h * 0.52f, w, h * 0.1f), "TAP TO PLAY", tap);
+        float pulse = 0.70f + Mathf.Sin(Time.unscaledTime * 3.2f) * 0.30f;
+        Label(new Rect(0f, h * 0.45f, w, h * 0.10f), "TAP TO PLAY", h * 0.070f, new Color(1f, 1f, 1f, pulse), true);
 
-        GUIStyle legend = new GUIStyle(GUI.skin.label);
-        legend.alignment = TextAnchor.MiddleCenter;
-        legend.fontSize = Mathf.RoundToInt(h * 0.032f);
-        legend.normal.textColor = new Color(0.75f, 0.8f, 0.9f);
-        GUI.Label(new Rect(0f, h * 0.70f, w, h * 0.1f), "<  >   move        JUMP   jump        KICK   shoot", legend);
-        GUI.Label(new Rect(0f, h * 0.76f, w, h * 0.1f), "first to the ball wins the cage", legend);
+        GUI.color = new Color(1f, 1f, 1f, 0.12f);
+        GUI.DrawTexture(new Rect(w * 0.26f, h * 0.585f, w * 0.48f, 2f), barTex);
+        GUI.color = Color.white;
+
+        Label(new Rect(0f, h * 0.60f, w, h * 0.06f), "<   >    move          JUMP    jump", h * 0.030f, new Color(0.72f, 0.79f, 0.90f), false);
+        Label(new Rect(0f, h * 0.655f, w, h * 0.06f), "KICK    shoot", h * 0.030f, new Color(0.72f, 0.79f, 0.90f), false);
+        Label(new Rect(0f, h * 0.72f, w, h * 0.06f), "first to the ball wins the cage", h * 0.028f, new Color(0.60f, 0.68f, 0.80f), false);
     }
 
     void DrawPauseScreen(float w, float h)
     {
-        GUI.color = new Color(0.02f, 0.04f, 0.07f, 0.78f);
+        GUI.color = new Color(0.02f, 0.04f, 0.07f, 0.66f);
         GUI.DrawTexture(new Rect(0, 0, w, h), barTex);
         GUI.color = Color.white;
 
-        GUIStyle title = new GUIStyle(GUI.skin.label);
-        title.alignment = TextAnchor.MiddleCenter;
-        title.fontSize = Mathf.RoundToInt(h * 0.09f);
-        title.fontStyle = FontStyle.Bold;
-        title.normal.textColor = Color.white;
-        GUI.Label(new Rect(0f, h * 0.34f, w, h * 0.14f), "PAUSED", title);
+        Rect card = new Rect(w * 0.28f, h * 0.14f, w * 0.44f, h * 0.70f);
+        DrawCard(card, new Color(0.04f, 0.07f, 0.12f, 0.94f));
 
-        DrawMenuButton(ResumeRect(w, h), "RESUME");
-        DrawMenuButton(RestartRect(w, h), "RESTART");
+        Label(new Rect(0f, h * 0.20f, w, h * 0.14f), "PAUSED", h * 0.090f, Color.white, true);
+        GameBootstrap g = GameBootstrap.I;
+        if (g != null)
+            Label(new Rect(0f, h * 0.35f, w, h * 0.08f), "YOU " + g.playerScore + " - " + g.opponentScore + " CPU",
+                  h * 0.042f, new Color(0.80f, 0.86f, 0.96f), true);
+
+        DrawMenuButton(ResumeRect(w, h), "RESUME", true);
+        DrawMenuButton(RestartRect(w, h), "RESTART", false);
     }
 
     void DrawFullTime(GameBootstrap g, float w, float h)
     {
-        GUI.color = new Color(0.02f, 0.04f, 0.07f, 0.7f);
+        GUI.color = new Color(0.02f, 0.04f, 0.07f, 0.66f);
         GUI.DrawTexture(new Rect(0, 0, w, h), barTex);
         GUI.color = Color.white;
 
-        GUIStyle t = new GUIStyle(GUI.skin.label);
-        t.alignment = TextAnchor.MiddleCenter;
-        t.fontSize = Mathf.RoundToInt(h * 0.085f);
-        t.fontStyle = FontStyle.Bold;
-        t.normal.textColor = Color.white;
-        GUI.Label(new Rect(0f, h * 0.30f, w, h * 0.12f), "FULL TIME", t);
-        GUI.Label(new Rect(0f, h * 0.42f, w, h * 0.12f), "YOU " + g.playerScore + " - " + g.opponentScore + " CPU", t);
-        DrawMenuButton(RestartRect(w, h), "PLAY AGAIN");
+        Rect card = new Rect(w * 0.24f, h * 0.12f, w * 0.52f, h * 0.74f);
+        DrawCard(card, new Color(0.04f, 0.07f, 0.12f, 0.94f));
+
+        Label(new Rect(0f, h * 0.18f, w, h * 0.12f), "FULL TIME", h * 0.080f, new Color(1f, 0.86f, 0.20f), true);
+        Label(new Rect(0f, h * 0.33f, w, h * 0.12f), "YOU " + g.playerScore + " - " + g.opponentScore + " CPU",
+              h * 0.062f, Color.white, true);
+        DrawMenuButton(RestartRect(w, h), "PLAY AGAIN", true);
     }
 
-    void DrawMenuButton(Rect r, string label)
+    void Label(Rect r, string text, float size, Color color, bool bold)
     {
-        DrawPanel(r, new Color(0.16f, 0.55f, 0.30f, 0.95f), new Color(0.65f, 0.95f, 0.75f, 0.95f));
         GUIStyle st = new GUIStyle(GUI.skin.label);
         st.alignment = TextAnchor.MiddleCenter;
-        st.fontSize = Mathf.RoundToInt(r.height * 0.42f);
-        st.fontStyle = FontStyle.Bold;
-        st.normal.textColor = Color.white;
-        GUI.Label(r, label, st);
+        st.fontSize = Mathf.RoundToInt(size);
+        st.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+        st.normal.textColor = new Color(0f, 0f, 0f, 0.55f);
+        GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, st);
+        st.normal.textColor = color;
+        GUI.Label(r, text, st);
     }
 
-    void DrawPanel(Rect r, Color fill, Color border)
+    void DrawCard(Rect r, Color fill)
     {
-        // simple three-part panel: shadow, body, border line
-        GUI.color = new Color(0f, 0f, 0f, 0.30f);
-        GUI.DrawTexture(new Rect(r.x, r.y + 4f, r.width, r.height), barTex);
+        GUI.color = new Color(0f, 0f, 0f, 0.45f);
+        GUI.DrawTexture(new Rect(r.x + 3f, r.y + 6f, r.width, r.height), cardTex);
         GUI.color = fill;
-        GUI.DrawTexture(r, barTex);
-        GUI.color = border;
-        GUI.DrawTexture(new Rect(r.x, r.y, r.width, 2f), barTex);
-        GUI.DrawTexture(new Rect(r.x, r.y + r.height - 2f, r.width, 2f), barTex);
-        GUI.DrawTexture(new Rect(r.x, r.y, 2f, r.height), barTex);
-        GUI.DrawTexture(new Rect(r.x + r.width - 2f, r.y, 2f, r.height), barTex);
+        GUI.DrawTexture(r, cardTex);
+        GUI.color = new Color(1f, 1f, 1f, 0.14f);
+        GUI.DrawTexture(new Rect(r.x + r.width * 0.06f, r.y + 2f, r.width * 0.88f, 2f), barTex);
         GUI.color = Color.white;
+    }
+
+    void DrawMenuButton(Rect r, string label, bool primary)
+    {
+        GUI.color = new Color(0f, 0f, 0f, 0.40f);
+        GUI.DrawTexture(new Rect(r.x + 2f, r.y + 5f, r.width, r.height), cardTex);
+        GUI.color = primary ? new Color(0.18f, 0.66f, 0.36f, 0.98f) : new Color(0.16f, 0.21f, 0.30f, 0.98f);
+        GUI.DrawTexture(r, cardTex);
+        GUI.color = new Color(1f, 1f, 1f, primary ? 0.35f : 0.20f);
+        GUI.DrawTexture(new Rect(r.x + r.width * 0.08f, r.y + 2f, r.width * 0.84f, 2f), barTex);
+        GUI.color = Color.white;
+
+        GUIStyle st = new GUIStyle(GUI.skin.label);
+        st.alignment = TextAnchor.MiddleCenter;
+        st.fontSize = Mathf.RoundToInt(r.height * 0.40f);
+        st.fontStyle = FontStyle.Bold;
+        st.normal.textColor = new Color(0f, 0f, 0f, 0.45f);
+        GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), label, st);
+        st.normal.textColor = Color.white;
+        GUI.Label(r, label, st);
     }
 
     void DrawButton(int id, Texture2D icon, string label, bool active, float w, float h)
