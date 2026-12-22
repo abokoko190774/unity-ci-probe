@@ -74,8 +74,8 @@ echo "== screen ${SW}x${SH}"
 # The controls: a floating joystick bottom left, three plates on the right.
 J_X=$((SW * 155 / 1000)); J_Y=$((SH * 775 / 1000)); JR=$((SH * 95 / 1000))
 SH_X=$((SW * 885 / 1000)); SH_Y=$((SH * 800 / 1000))
-PA_X=$((SW * 752 / 1000)); PA_Y=$((SH * 688 / 1000))
-SK_X=$((SW * 755 / 1000)); SK_Y=$((SH * 905 / 1000))
+PA_X=$((SW * 750 / 1000)); PA_Y=$((SH * 665 / 1000))
+SK_X=$((SW * 752 / 1000)); SK_Y=$((SH * 868 / 1000))
 P_X=$((SW - SH * 85 / 2000 - SH * 30 / 1000))
 P_Y=$((SH * 35 / 1000 + SH * 42 / 1000))
 echo "== joystick $J_X,$J_Y r=$JR shoot $SH_X,$SH_Y pass $PA_X,$PA_Y skill $SK_X,$SK_Y pause $P_X,$P_Y"

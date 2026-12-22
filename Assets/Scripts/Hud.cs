@@ -50,9 +50,9 @@ public class Hud : MonoBehaviour
         return new Rect(px - rad, py - rad, rad * 2f, rad * 2f);
     }
 
-    public static Rect PassRect(float w, float h) { return Plate(0.752f, 0.688f, 0.090f, w, h); }
+    public static Rect PassRect(float w, float h) { return Plate(0.750f, 0.665f, 0.090f, w, h); }
     public static Rect ShootRect(float w, float h) { return Plate(0.885f, 0.800f, 0.120f, w, h); }
-    public static Rect SkillRect(float w, float h) { return Plate(0.755f, 0.905f, 0.090f, w, h); }
+    public static Rect SkillRect(float w, float h) { return Plate(0.752f, 0.868f, 0.090f, w, h); }
 
     static Rect PauseRect(float w, float h)
     {
