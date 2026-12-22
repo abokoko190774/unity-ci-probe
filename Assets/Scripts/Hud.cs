@@ -271,13 +271,13 @@ public class Hud : MonoBehaviour
         int mid = Mathf.RoundToInt(h * 0.042f);
         int small = Mathf.RoundToInt(h * 0.030f);
 
-        DrawScoreAndClock(g, w, h, big, mid);
-
         if (!g.started)
         {
             DrawStartScreen(g, w, h);
             return;
         }
+
+        DrawScoreAndClock(g, w, h, big, mid);
 
         // controls
         DrawButton(LeftBtn, triLeft, "", false, w, h);
@@ -350,22 +350,22 @@ public class Hud : MonoBehaviour
         GUI.DrawTexture(new Rect(0, 0, w, h), barTex);
         GUI.color = Color.white;
 
-        Rect card = new Rect(w * 0.20f, h * 0.08f, w * 0.60f, h * 0.74f);
+        Rect card = new Rect(w * 0.24f, h * 0.10f, w * 0.52f, h * 0.70f);
         DrawCard(card, new Color(0.04f, 0.07f, 0.12f, 0.92f));
 
-        Label(new Rect(0f, h * 0.12f, w, h * 0.20f), "CAGE 3v3", h * 0.155f, new Color(1f, 0.86f, 0.20f), true);
-        Label(new Rect(0f, h * 0.35f, w, h * 0.08f), "street football in a cage", h * 0.040f, new Color(0.80f, 0.86f, 0.96f), false);
+        Label(new Rect(0f, h * 0.15f, w, h * 0.20f), "CAGE 3v3", h * 0.140f, new Color(1f, 0.86f, 0.20f), true);
+        Label(new Rect(0f, h * 0.37f, w, h * 0.08f), "street football in a cage", h * 0.038f, new Color(0.80f, 0.86f, 0.96f), false);
 
-        float pulse = 0.70f + Mathf.Sin(Time.unscaledTime * 3.2f) * 0.30f;
-        Label(new Rect(0f, h * 0.45f, w, h * 0.10f), "TAP TO PLAY", h * 0.070f, new Color(1f, 1f, 1f, pulse), true);
+        float pulse = 0.88f + Mathf.Sin(Time.unscaledTime * 3.2f) * 0.12f;
+        Label(new Rect(0f, h * 0.46f, w, h * 0.10f), "TAP TO PLAY", h * 0.066f, new Color(1f, 1f, 1f, pulse), true);
 
         GUI.color = new Color(1f, 1f, 1f, 0.12f);
-        GUI.DrawTexture(new Rect(w * 0.26f, h * 0.585f, w * 0.48f, 2f), barTex);
+        GUI.DrawTexture(new Rect(w * 0.30f, h * 0.595f, w * 0.40f, 2f), barTex);
         GUI.color = Color.white;
 
-        Label(new Rect(0f, h * 0.60f, w, h * 0.06f), "<   >    move          JUMP    jump", h * 0.030f, new Color(0.72f, 0.79f, 0.90f), false);
-        Label(new Rect(0f, h * 0.655f, w, h * 0.06f), "KICK    shoot", h * 0.030f, new Color(0.72f, 0.79f, 0.90f), false);
-        Label(new Rect(0f, h * 0.72f, w, h * 0.06f), "first to the ball wins the cage", h * 0.028f, new Color(0.60f, 0.68f, 0.80f), false);
+        Label(new Rect(0f, h * 0.615f, w, h * 0.06f), "<   >    move          JUMP    jump", h * 0.029f, new Color(0.72f, 0.79f, 0.90f), false);
+        Label(new Rect(0f, h * 0.665f, w, h * 0.06f), "KICK    shoot", h * 0.029f, new Color(0.72f, 0.79f, 0.90f), false);
+        Label(new Rect(0f, h * 0.725f, w, h * 0.06f), "first to the ball wins the cage", h * 0.027f, new Color(0.60f, 0.68f, 0.80f), false);
     }
 
     void DrawPauseScreen(float w, float h)

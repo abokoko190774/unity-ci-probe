@@ -121,6 +121,7 @@ for i in $(seq 1 60); do
   echo "-- step $i ball=($BX,$BZ) player=($PX,$PZ) gap=$GAP gap_x=$GAPX"
   if awk -v g="$GAP" -v b="$BX" -v p="$PX" 'BEGIN{exit !((g < 1.8 && p < b + 0.3 && b > -2) || (g < 2.6 && p < b + 0.3 && b > 7))}'; then
     echo "-- in reach and behind the ball: shooting"
+    REST_BASE=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
     press "$K_X" "$K_Y"
     adb exec-out screencap -p > "frames/03_shot_${i}_1.png"
     press "$K_X" "$K_Y"
@@ -131,10 +132,12 @@ for i in $(seq 1 60); do
       PLAYER_GOAL=1
       echo "PLAYER_GOAL_ON_STEP=$i"
       adb exec-out screencap -p > frames/04_goal.png
-      # Wait for the ball to actually settle in the net before the evidence shot.
+      # The goal phase lasts 4 s before kickoff, so the net evidence shot is taken
+      # inside it: a frame of the ball actually held by the net.
+      sleep 0.7
+      adb exec-out screencap -p > frames/04b_net.png
       REST=0
-      REST_BASE=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
-      for w in $(seq 1 14); do
+      for w in $(seq 1 6); do
         NOW=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
         if [ "$NOW" -gt "$REST_BASE" ]; then REST=1; break; fi
         sleep 0.5
