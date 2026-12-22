@@ -43,8 +43,16 @@ public static class BuildScript
         PlayerSettings.productName = "Abokoko Football";
         PlayerSettings.companyName = "Abokoko";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.abokoko.footballtrial");
-        PlayerSettings.bundleVersion = "0.1.0";
-        PlayerSettings.Android.bundleVersionCode = 1;
+        // The version code has to rise for every build, otherwise an update cannot
+        // be installed over the one already on the phone.
+        string vc = System.Environment.GetEnvironmentVariable("BUILD_VERSION_CODE");
+        int versionCode = 1;
+        if (!string.IsNullOrEmpty(vc) && int.TryParse(vc, out versionCode)) { }
+        else versionCode = 1;
+        string vn = System.Environment.GetEnvironmentVariable("BUILD_VERSION_NAME");
+        PlayerSettings.bundleVersion = string.IsNullOrEmpty(vn) ? "0.1.0" : vn;
+        PlayerSettings.Android.bundleVersionCode = versionCode;
+        Debug.Log("VERSION code=" + versionCode + " name=" + PlayerSettings.bundleVersion);
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.X86_64;
         PlayerSettings.stripEngineCode = false;

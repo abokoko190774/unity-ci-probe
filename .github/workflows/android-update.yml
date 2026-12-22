@@ -1,0 +1,68 @@
+name: Android update install test
+
+permissions:
+  contents: read
+  actions: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      old_artifact:
+        description: artifact id of the APK already on the phone
+        required: true
+      new_artifact:
+        description: artifact id of the new APK
+        required: true
+
+jobs:
+  update-test:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android/sdk/ndk /opt/hostedtoolcache /usr/share/swift 2>/dev/null || true
+          sudo apt-get clean
+          df -h /
+
+      - name: Download both APKs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p old new
+          curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "${{ github.api_url }}/repos/${{ github.repository }}/actions/artifacts/${{ inputs.old_artifact }}/zip" -o /tmp/old.zip
+          curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "${{ github.api_url }}/repos/${{ github.repository }}/actions/artifacts/${{ inputs.new_artifact }}/zip" -o /tmp/new.zip
+          unzip -o -q /tmp/old.zip -d old
+          unzip -o -q /tmp/new.zip -d new
+          ls -la old new
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || true
+
+      - name: Install the old APK, then the new one over it without uninstalling
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          cores: 4
+          ram-size: 4096
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -no-metrics
+          script: bash ci/update_test.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: update-test-log
+          path: update-test.log
+          if-no-files-found: warn

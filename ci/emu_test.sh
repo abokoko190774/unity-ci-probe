@@ -38,6 +38,8 @@ echo "== install"
 adb install -r -g "$APK" || { echo "INSTALL_FAILED"; exit 1; }
 adb logcat -c || true
 mkdir -p frames
+adb shell dumpsys package "$PKG" | grep -E "versionCode|versionName|firstInstallTime|lastUpdateTime" | head -6 || true
+
 echo "== launch"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 

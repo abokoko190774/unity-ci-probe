@@ -80,6 +80,9 @@ jobs:
 
       - name: Build APK
         timeout-minutes: 45
+        env:
+          BUILD_VERSION_CODE: ${{ github.run_number }}${{ github.run_attempt }}
+          BUILD_VERSION_NAME: 0.2.${{ github.run_number }}
         run: |
           set +e
           EDITOR=$(find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' | head -1)
