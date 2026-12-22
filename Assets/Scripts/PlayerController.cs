@@ -5,7 +5,7 @@ public class PlayerController : MonoBehaviour
     public const float Speed = 6.0f;
     public const float AiSpeed = 4.2f;
     public const float JumpSpeed = 5.0f;
-    public const float KickReach = 1.4f;
+    public const float KickReach = 1.6f;
     public const float LaneSpeed = 5.0f;
 
     public bool JustKicked;
@@ -35,6 +35,16 @@ public class PlayerController : MonoBehaviour
         }
         transform.position = p;
         kickCooldown = 0f;
+    }
+
+    public bool IsAi { get { return ai; } }
+
+    public Vector3 FacingDir()
+    {
+        Vector3 v = rb != null ? Rb.GetVelocity(rb) : Vector3.zero;
+        v.y = 0f;
+        if (v.sqrMagnitude > 0.36f) return v.normalized;
+        return ai ? new Vector3(-1f, 0f, 0f) : new Vector3(1f, 0f, 0f);
     }
 
     public float PlanarSpeed()
@@ -98,8 +108,9 @@ public class PlayerController : MonoBehaviour
                 }
                 else
                 {
-                    target = game.AwaySlotX(slot);
-                    tz = game.AwaySlotZ(slot);
+                    // Support run: push up ahead of the ball on the far side.
+                    target = Mathf.Clamp(game.ball.position.x - 4.5f, -GameBootstrap.GoalLineX + 1f, GameBootstrap.GoalLineX - 1f);
+                    tz = game.ball.position.z > 0f ? -3.2f : 3.2f;
                 }
                 float dx = target - transform.position.x;
                 if (Mathf.Abs(dx) > 0.25f) vx = Mathf.Sign(dx) * AiSpeed;
@@ -154,8 +165,8 @@ public class PlayerController : MonoBehaviour
                 }
                 else
                 {
-                    target = game.HomeSlotX(slot);
-                    tz = game.HomeSlotZ(slot);
+                    target = Mathf.Clamp(game.ball.position.x + 4.5f, -GameBootstrap.GoalLineX + 1f, GameBootstrap.GoalLineX - 1f);
+                    tz = game.ball.position.z > 0f ? -3.2f : 3.2f;
                 }
                 float dx = target - transform.position.x;
                 if (Mathf.Abs(dx) > 0.35f) vx = Mathf.Sign(dx) * AiSpeed * 0.9f;
@@ -165,8 +176,9 @@ public class PlayerController : MonoBehaviour
         }
 
         Vector3 v = Rb.GetVelocity(rb);
-        v.x = vx;
-        v.z = vz;
+        float accel = 26f;
+        v.x = Mathf.MoveTowards(v.x, vx, accel * dt);
+        v.z = Mathf.MoveTowards(v.z, vz, accel * dt);
         if (wantJump && Grounded() && v.y < 0.5f) v.y = JumpSpeed;
         Rb.SetVelocity(rb, v);
 
@@ -212,11 +224,12 @@ public class PlayerController : MonoBehaviour
         }
 
         // A flat, hard shot: the ball stays low enough to go in under the bar.
-        float power = ai ? 4.0f : 6.0f;
-        Vector3 impulse = new Vector3(dir.x * power, 0.55f, dir.z * power);
+        float power = ai ? 4.2f : 6.2f;
+        Vector3 impulse = new Vector3(dir.x * power, 0.32f, dir.z * power);
         game.ball.AddForce(impulse, ForceMode.Impulse);
         game.lastTouchPlayer = !ai;
         JustKicked = true;
+        if (Sfx.I != null) Sfx.I.Kick();
         kickCooldown = ai ? 2.2f : 0.5f;
         Debug.Log("KICK by=" + (ai ? "opponent" : "player") + " impulse=" + GameBootstrap.Fmt(impulse) +
                   " ballPos=" + GameBootstrap.Fmt(bp) + " ballSpeedBefore=" + game.Speed().ToString("F2"));

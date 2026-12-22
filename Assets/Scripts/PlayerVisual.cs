@@ -284,8 +284,24 @@ public class PlayerVisual : MonoBehaviour
             return;
         }
 
-        if (controller.IsAirborne()) Play("Jump_Full_Short");
-        else if (speed > 0.7f) Play("Running_A");
+        // Turn to face the way he is actually going, smoothly.
+        Vector3 dir = controller.FacingDir();
+        float targetYaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+        model.transform.localRotation = Quaternion.Slerp(model.transform.localRotation,
+            Quaternion.Euler(0f, targetYaw, 0f), Mathf.Clamp01(Time.deltaTime * 12f));
+
+        GameBootstrap g = GameBootstrap.I;
+        if (g != null && g.celebrating && controller.IsAi == g.celebratePlayerTeam) Play("Throw");
+        else if (controller.IsAirborne()) Play("Jump_Full_Short");
+        else if (speed > 0.6f)
+        {
+            Play("Running_A");
+            if (anim != null)
+            {
+                AnimationState st = anim["Running_A"];
+                if (st != null) st.speed = Mathf.Clamp(speed / 4.2f, 0.55f, 1.8f);
+            }
+        }
         else Play("Idle_A");
     }
 }

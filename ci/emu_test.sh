@@ -66,7 +66,24 @@ J_X=$((SW * 700 / 1000)); J_Y=$((SH * 860 / 1000))
 K_X=$((SW * 870 / 1000)); K_Y=$((SH * 840 / 1000))
 echo "== left $L_X,$L_Y right $R_X,$R_Y jump $J_X,$J_Y kick $K_X,$K_Y"
 
+echo "== start screen"
+adb exec-out screencap -p > frames/00_start.png
+grep -q "MATCH_START" <(adb logcat -d) && echo "MATCH_ALREADY_STARTED" || echo "START_SCREEN_SHOWN"
+adb shell input swipe $((SW / 2)) $((SH / 2)) $((SW / 2)) $((SH / 2)) 120
+sleep 2
+adb logcat -d | grep -q "MATCH_START" && echo "MATCH_STARTED_ON_TAP" || echo "MATCH_DID_NOT_START"
 adb exec-out screencap -p > frames/01_kickoff.png
+
+echo "== pause screen"
+P_X=$((SW - SH * 85 / 2000 - SH * 30 / 1000))
+P_Y=$((SH * 35 / 1000 + SH * 42 / 1000))
+adb shell input swipe "$P_X" "$P_Y" "$P_X" "$P_Y" 120
+sleep 1
+adb exec-out screencap -p > frames/02b_pause.png
+adb logcat -d | grep -q "MATCH_PAUSE paused=true" && echo "PAUSE_SHOWN" || echo "PAUSE_FAILED"
+adb shell input swipe $((SW / 2)) $((SH * 575 / 1000)) $((SW / 2)) $((SH * 575 / 1000)) 120
+sleep 1
+adb logcat -d | grep -q "MATCH_PAUSE paused=false" && echo "RESUMED" || echo "RESUME_FAILED"
 
 echo "== jump button"
 adb shell input swipe "$J_X" "$J_Y" "$J_X" "$J_Y" 300

@@ -9,7 +9,7 @@ public class GameBootstrap : MonoBehaviour
     public static GameBootstrap I;
 
     public const float HumanHeight = 1.8f;
-    public const float BallRadius = 0.11f;
+    public const float BallRadius = 0.19f;
     public const float FieldHalfLength = 12f;
     public const float FieldHalfWidth = 7f;
     public const float GoalLineX = 12f;
@@ -26,6 +26,13 @@ public class GameBootstrap : MonoBehaviour
     public PlayerController active;
 
     public bool lastTouchPlayer;
+    public bool started;
+    public bool paused;
+    public bool celebrating;
+    public bool celebratePlayerTeam;
+    float celebrateTimer;
+    float shake;
+    public static Texture2D BallTexture;
     public int playerScore;
     public int opponentScore;
     public float matchLength = 120f;
@@ -70,6 +77,12 @@ public class GameBootstrap : MonoBehaviour
         gameObject.AddComponent<Hud>();
 
         timeLeft = matchLength;
+        phase = "menu";
+        gameObject.AddComponent<Sfx>();
+        if (Camera.main != null && Camera.main.GetComponent<AudioListener>() == null)
+        {
+            Camera.main.gameObject.AddComponent<AudioListener>();
+        }
         Debug.Log("GAME_BOOT football-trial-3v3 device=" + SystemInfo.deviceModel +
                   " screen=" + Screen.width + "x" + Screen.height + " gfx=" + SystemInfo.graphicsDeviceType);
     }
@@ -105,12 +118,47 @@ public class GameBootstrap : MonoBehaviour
         }
     }
 
+    // A white ball with dark patches, generated once, so it reads as a football
+    // at a glance on a phone screen.
+    static Texture2D MakeBallTexture(int size)
+    {
+        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        t.wrapMode = TextureWrapMode.Repeat;
+        t.filterMode = FilterMode.Bilinear;
+        Color white = new Color(0.97f, 0.97f, 0.94f);
+        Color dark = new Color(0.09f, 0.10f, 0.12f);
+        float[] su = { 0.50f, 0.16f, 0.84f, 0.30f, 0.70f, 0.50f, 0.50f };
+        float[] sv = { 0.50f, 0.28f, 0.28f, 0.78f, 0.78f, 0.06f, 0.94f };
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float u = x / (float)size;
+                float v = y / (float)size;
+                Color c = white;
+                for (int i = 0; i < su.Length; i++)
+                {
+                    float du = Mathf.Abs(u - su[i]);
+                    du = Mathf.Min(du, 1f - du);
+                    float dv = v - sv[i];
+                    float d = Mathf.Sqrt(du * du * 2.4f + dv * dv);
+                    if (d < 0.10f) c = dark;
+                }
+                t.SetPixel(x, y, c);
+            }
+        }
+        t.Apply();
+        return t;
+    }
+
     void BuildMaterials()
     {
         grassMat = NewMat(new Color(0.10f, 0.42f, 0.17f), 0.04f);
         lineMat = NewMat(new Color(0.93f, 0.96f, 0.93f), 0.05f);
         postMat = NewMat(new Color(0.97f, 0.97f, 0.97f), 0.40f);
         ballMat = NewMat(new Color(0.98f, 0.98f, 0.95f), 0.30f);
+        BallTexture = MakeBallTexture(128);
+        ballMat.mainTexture = BallTexture;
         netMat = NewMat(new Color(0.90f, 0.92f, 0.90f), 0.02f);
         homeMat = NewMat(new Color(0.86f, 0.14f, 0.14f), 0.15f);
         awayMat = NewMat(new Color(0.13f, 0.32f, 0.88f), 0.15f);
@@ -515,15 +563,69 @@ public class GameBootstrap : MonoBehaviour
     void FollowBall(float dt)
     {
         if (cam == null) return;
-        cam.transform.position = CameraPos;
+        Vector3 p = CameraPos;
+        if (shake > 0f)
+        {
+            shake = Mathf.Max(0f, shake - dt * 0.9f);
+            p += new Vector3(Random.Range(-shake, shake), Random.Range(-shake, shake) * 0.6f, 0f);
+        }
+        cam.transform.position = p;
         cam.transform.LookAt(new Vector3(0f, 0.5f, 0f));
     }
 
     // ---------- match flow ----------
 
+    public void StartMatch()
+    {
+        started = true;
+        paused = false;
+        Time.timeScale = 1f;
+        playerScore = 0;
+        opponentScore = 0;
+        timeLeft = matchLength;
+        phase = "play";
+        Kickoff();
+        Debug.Log("MATCH_START");
+    }
+
+    public void SetPaused(bool value)
+    {
+        paused = value;
+        Time.timeScale = value ? 0f : 1f;
+        Debug.Log("MATCH_PAUSE paused=" + value);
+    }
+
     void Update()
     {
         float dt = Time.deltaTime;
+
+        if (ball == null) return;
+
+        if (!started)
+        {
+            if (ballShadow != null) ballShadow.position = new Vector3(ball.position.x, 0.015f, ball.position.z);
+            FollowBall(dt);
+            Diag(dt);
+            return;
+        }
+
+        if (paused)
+        {
+            Diag(dt);
+            return;
+        }
+
+        if (celebrateTimer > 0f)
+        {
+            celebrateTimer -= dt;
+            if (celebrateTimer <= 0f) celebrating = false;
+        }
+
+        if (Sfx.I != null)
+        {
+            float fromGoal = Mathf.Abs(Mathf.Abs(ball.position.x) - GoalLineX);
+            Sfx.I.SetCrowd(0.08f + Mathf.Clamp01(1f - fromGoal / 9f) * 0.22f);
+        }
 
         if (phase == "play")
         {
@@ -698,6 +800,11 @@ public class GameBootstrap : MonoBehaviour
         phaseTimer = 4.0f;
         restLogged = false;
         diagTimer = 0f;
+        shake = 0.22f;
+        celebrating = true;
+        celebratePlayerTeam = playerScored;
+        celebrateTimer = 1.6f;
+        if (Sfx.I != null) Sfx.I.Goal();
         Debug.Log("GOAL scorer=" + (playerScored ? "player" : "opponent") + " lastTouch=" + (lastTouchPlayer ? "player" : "opponent") +
                   " score=" + playerScore + "-" + opponentScore +
                   " ballPos=" + Fmt(ball.position) + " speed=" + Speed().ToString("F2"));
@@ -744,6 +851,7 @@ public class GameBootstrap : MonoBehaviour
         {
             phase = "play";
         }
+        if (Sfx.I != null) Sfx.I.Whistle();
         Debug.Log("KICKOFF phase=" + phase + " ballPos=" + Fmt(ball.position));
     }
 
