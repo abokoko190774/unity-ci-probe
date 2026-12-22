@@ -60,24 +60,25 @@ public static class BuildScript
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 });
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
         PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-        // One signing key, kept with the project, so an update installs over the
-        // previous build instead of forcing an uninstall first. Unity's default is
-        // a debug keystore regenerated on each machine, which is what made every
-        // build a different signer.
-        string keystorePath = Path.Combine(Directory.GetCurrentDirectory(), "Assets/Editor/football.keystore");
-        if (File.Exists(keystorePath))
+        // One signing key, so an update installs over the previous build instead of
+        // forcing an uninstall first. Unity's default is a debug keystore generated
+        // on each machine, which is what made every build a different signer.
+        // The key is NOT in this repository: the build job writes it out of the
+        // repository's secret store and points KEYSTORE_PATH at it.
+        string keystorePath = System.Environment.GetEnvironmentVariable("KEYSTORE_PATH");
+        string keystorePass = System.Environment.GetEnvironmentVariable("KEYSTORE_PASS");
+        if (string.IsNullOrEmpty(keystorePath) || !File.Exists(keystorePath) || string.IsNullOrEmpty(keystorePass))
         {
-            PlayerSettings.Android.useCustomKeystore = true;
-            PlayerSettings.Android.keystoreName = keystorePath;
-            PlayerSettings.Android.keystorePass = "football2026";
-            PlayerSettings.Android.keyaliasName = "football";
-            PlayerSettings.Android.keyaliasPass = "football2026";
-            Debug.Log("SIGNING custom keystore " + keystorePath);
+            // Refuse rather than ship an APK signed by some other key: that is the
+            // exact fault that made him uninstall before every update.
+            throw new BuildFailedException("SIGNING KEYSTORE MISSING - refusing to build with a different key");
         }
-        else
-        {
-            Debug.Log("SIGNING KEYSTORE MISSING " + keystorePath);
-        }
+        PlayerSettings.Android.useCustomKeystore = true;
+        PlayerSettings.Android.keystoreName = keystorePath;
+        PlayerSettings.Android.keystorePass = keystorePass;
+        PlayerSettings.Android.keyaliasName = "football";
+        PlayerSettings.Android.keyaliasPass = keystorePass;
+        Debug.Log("SIGNING keystore from custody: " + keystorePath);
 
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.allowedAutorotateToPortrait = false;
