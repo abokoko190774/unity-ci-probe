@@ -94,6 +94,17 @@ adb exec-out screencap -p > frames/02_jump.png
 hold() { adb shell input swipe "$1" "$2" "$1" "$2" "$3"; }
 press() { adb shell input swipe "$1" "$2" "$1" "$2" 250; }
 
+# A short clip of the player running, so the motion itself can be judged and not
+# just a still. Best effort: some emulator images have no working encoder.
+echo "== motion clip"
+adb shell screenrecord --time-limit 8 --bit-rate 2500000 --size 1280x720 /sdcard/play.mp4 &
+REC=$!
+sleep 1
+hold "$R_X" "$R_Y" 2500
+hold "$L_X" "$L_Y" 2500
+wait $REC 2>/dev/null || true
+adb pull /sdcard/play.mp4 frames/play.mp4 >/dev/null 2>&1 && echo "VIDEO_CAPTURED" || echo "NO_VIDEO"
+
 echo "== play towards the ball and shoot"
 SCORED=0
 PLAYER_GOAL=0
