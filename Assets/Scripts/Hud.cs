@@ -363,8 +363,7 @@ public class Hud : MonoBehaviour
         GUI.DrawTexture(new Rect(w * 0.30f, h * 0.595f, w * 0.40f, 2f), barTex);
         GUI.color = Color.white;
 
-        Label(new Rect(0f, h * 0.615f, w, h * 0.06f), "<   >    move          JUMP    jump", h * 0.029f, new Color(0.72f, 0.79f, 0.90f), false);
-        Label(new Rect(0f, h * 0.665f, w, h * 0.06f), "KICK    shoot", h * 0.029f, new Color(0.72f, 0.79f, 0.90f), false);
+        DrawHintRow(w, h, h * 0.655f);
         Label(new Rect(0f, h * 0.725f, w, h * 0.06f), "first to the ball wins the cage", h * 0.027f, new Color(0.60f, 0.68f, 0.80f), false);
     }
 
@@ -412,6 +411,62 @@ public class Hud : MonoBehaviour
         GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, st);
         st.normal.textColor = color;
         GUI.Label(r, text, st);
+    }
+
+    // The controls hint is the first thing read on the title screen, so it uses
+    // the same plates the game draws instead of punctuation: two arrows for MOVE,
+    // the jump plate, the ball plate.
+    void DrawHintRow(float w, float h, float cy)
+    {
+        float isz = h * 0.046f;
+        float tight = h * 0.004f;
+        float gap = h * 0.012f;
+        float between = h * 0.034f;
+
+        GUIStyle st = new GUIStyle(GUI.skin.label);
+        st.alignment = TextAnchor.MiddleLeft;
+        st.fontSize = Mathf.RoundToInt(h * 0.031f);
+        st.fontStyle = FontStyle.Bold;
+        st.normal.textColor = new Color(0.88f, 0.92f, 0.97f);
+
+        string[] labels = { "MOVE", "JUMP", "KICK" };
+        float[] icons = { 2f, 1f, 1f };
+        float total = 0f;
+        for (int i = 0; i < 3; i++)
+        {
+            total += icons[i] * isz + (icons[i] - 1f) * tight + gap;
+            total += st.CalcSize(new GUIContent(labels[i])).x;
+            if (i < 2) total += between;
+        }
+
+        float x = (w - total) * 0.5f;
+        float y = cy - isz * 0.5f;
+        for (int i = 0; i < 3; i++)
+        {
+            GUI.color = Color.white;
+            if (i == 0)
+            {
+                GUI.DrawTexture(new Rect(x, y, isz, isz), triLeft);
+                x += isz + tight;
+                GUI.DrawTexture(new Rect(x, y, isz, isz), triRight);
+                x += isz;
+            }
+            else if (i == 1)
+            {
+                GUI.DrawTexture(new Rect(x, y, isz, isz), triUp);
+                x += isz;
+            }
+            else
+            {
+                GUI.DrawTexture(new Rect(x, y, isz, isz), ballIcon);
+                x += isz;
+            }
+            x += gap;
+            float tw = st.CalcSize(new GUIContent(labels[i])).x;
+            GUI.Label(new Rect(x, cy - h * 0.032f, tw + 6f, h * 0.064f), labels[i], st);
+            x += tw + between;
+        }
+        GUI.color = Color.white;
     }
 
     void DrawCard(Rect r, Color fill)

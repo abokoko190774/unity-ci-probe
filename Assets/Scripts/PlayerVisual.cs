@@ -20,7 +20,11 @@ public class PlayerVisual : MonoBehaviour
     GameObject fallback;
     GameObject model;
     Animation anim;
-    Transform upperLegR, lowerLegR, upperLegL, lowerLegL;
+    Transform upperLegR, lowerLegR, upperLegL, lowerLegL, headBone;
+    // The rig's head is nearly two fifths of the body, which at this camera
+    // distance reads as a blob with a shirt. Shrinking it brings the legs and
+    // the run cycle back into view.
+    const float HeadScale = 0.62f;
     string playing;
     float kickTimer;
     Quaternion kickFrom;
@@ -85,6 +89,7 @@ public class PlayerVisual : MonoBehaviour
             if (i < 8) Debug.Log("MODEL_MAT " + key + " -> " + m.color);
         }
 
+        headBone = FindBone("head");
         upperLegR = FindBone("upperleg.r");
         lowerLegR = FindBone("lowerleg.r");
         upperLegL = FindBone("upperleg.l");
@@ -222,11 +227,12 @@ public class PlayerVisual : MonoBehaviour
     {
         if (matName.Contains("eyeshine")) return Color.white;
         if (matName.Contains("eye")) return new Color(0.02f, 0.012f, 0.008f);
+        if (matName.Contains("leglower")) return Color.Lerp(kit, Color.white, 0.72f);
         if (matName.Contains("skin")) return new Color(0.87f, 0.58f, 0.35f);
         if (matName.Contains("hair")) return new Color(0.11f, 0.045f, 0.02f);
         if (matName.Contains("mouth")) return new Color(0.38f, 0.07f, 0.05f);
         if (matName.Contains("belt")) return new Color(0.15f, 0.07f, 0.03f);
-        if (matName.Contains("boot")) return new Color(0.05f, 0.03f, 0.02f);
+        if (matName.Contains("boot")) return new Color(0.93f, 0.94f, 0.96f);
         if (matName.Contains("linen") || matName.Contains("collar")) return new Color(0.92f, 0.88f, 0.79f);
         if (matName.Contains("brow")) return new Color(0.11f, 0.045f, 0.02f);
         if (matName.Contains("shirt") || matName.Contains("tee")) return kit;
@@ -263,6 +269,8 @@ public class PlayerVisual : MonoBehaviour
     void LateUpdate()
     {
         if (model == null || controller == null) return;
+        if (headBone != null && Mathf.Abs(headBone.localScale.x - HeadScale) > 0.001f)
+            headBone.localScale = Vector3.one * HeadScale;
         float speed = controller.PlanarSpeed();
 
         if (kickTimer > 0f)
