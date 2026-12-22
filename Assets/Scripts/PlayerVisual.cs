@@ -307,7 +307,12 @@ public class PlayerVisual : MonoBehaviour
             if (anim != null)
             {
                 AnimationState st = anim["Running_A"];
-                if (st != null) st.speed = Mathf.Clamp(speed / 4.2f, 0.55f, 1.8f);
+                if (st != null)
+                {
+                    float rate = Mathf.Clamp(speed / 4.2f, 0.55f, 1.8f);
+                    if (controller.Dashing) rate = 2.6f;
+                    st.speed = rate;
+                }
             }
         }
         else Play("Idle_A");

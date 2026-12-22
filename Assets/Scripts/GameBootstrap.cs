@@ -758,6 +758,27 @@ public class GameBootstrap : MonoBehaviour
         return best;
     }
 
+    // The team mate furthest up the pitch from the man with the ball, for a pass.
+    public PlayerController NearestTeammateAhead(PlayerController from, bool isAi)
+    {
+        PlayerController[] team = isAi ? away : home;
+        float goalSign = isAi ? -1f : 1f;
+        PlayerController best = null;
+        float bestScore = float.MinValue;
+        for (int i = 0; i < team.Length; i++)
+        {
+            PlayerController p = team[i];
+            if (p == null || p == from) continue;
+            float lead = (p.transform.position.x - from.transform.position.x) * goalSign;
+            if (lead < 1.5f) continue;
+            float dist = Flat(p.transform.position - from.transform.position);
+            if (dist > 14f) continue;
+            float score = lead - dist * 0.25f;
+            if (score > bestScore) { bestScore = score; best = p; }
+        }
+        return best;
+    }
+
     // Which corner of the goal a shot should go for: the side the nearest
     // defender is not covering.
     public float OpenGoalCornerZ(float goalSign, Vector3 from, float kickerZ)

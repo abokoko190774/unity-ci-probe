@@ -3,32 +3,56 @@ using UnityEngine;
 // On-screen controls, score, clock, start screen and pause screen, drawn with
 // IMGUI so the trial needs no UI package. Touch hit-testing uses the same
 // rectangles that are drawn, so the emulator and a real phone behave the same.
+//
+// The controls are a floating joystick in the bottom left and three action
+// plates on the right: PASS, SHOOT, SKILL.
 public class Hud : MonoBehaviour
 {
-    const int LeftBtn = 0;
-    const int RightBtn = 1;
-    const int JumpBtn = 2;
-    const int KickBtn = 3;
+    const int PassBtn = 0;
+    const int ShootBtn = 1;
+    const int SkillBtn = 2;
 
     static Texture2D roundTex, shadowTex, triLeft, triRight, triUp, ballIcon, barTex, cardTex;
+    static Texture2D discTex, boltTex, chevTex;
     static int builtForW, builtForH;
     static int roundW, roundH;
 
-    bool kickHeld, jumpHeld;
+    // joystick state
+    bool joyActive;
+    int joyFinger = -1;
+    Vector2 joyBase, joyKnob;
+    float joyRadius;
+
+    float passFlash, shootFlash, skillFlash;
     float goalFlash;
 
-    public static Rect ButtonRect(int id, float w, float h)
+    // ---------- layout ----------
+
+    static Rect JoyZone(float w, float h)
     {
-        float cx, cy, r;
-        if (id == LeftBtn) { cx = 0.080f; cy = 0.840f; r = 0.105f; }
-        else if (id == RightBtn) { cx = 0.210f; cy = 0.840f; r = 0.105f; }
-        else if (id == JumpBtn) { cx = 0.700f; cy = 0.860f; r = 0.095f; }
-        else { cx = 0.870f; cy = 0.840f; r = 0.125f; }
+        return new Rect(w * 0.02f, h * 0.56f, w * 0.34f, h * 0.42f);
+    }
+
+    static Vector2 JoyHome(float w, float h)
+    {
+        return new Vector2(w * 0.155f, h * 0.775f);
+    }
+
+    static float JoyMax(float h) { return h * 0.095f; }
+    static float JoyBaseRadius(float h) { return h * 0.115f; }
+    static float JoyKnobRadius(float h) { return h * 0.050f; }
+
+    static Rect Plate(float cx, float cy, float r, float w, float h)
+    {
         float px = cx * w;
         float py = cy * h;
         float rad = r * h;
         return new Rect(px - rad, py - rad, rad * 2f, rad * 2f);
     }
+
+    public static Rect PassRect(float w, float h) { return Plate(0.752f, 0.688f, 0.090f, w, h); }
+    public static Rect ShootRect(float w, float h) { return Plate(0.885f, 0.800f, 0.120f, w, h); }
+    public static Rect SkillRect(float w, float h) { return Plate(0.755f, 0.905f, 0.090f, w, h); }
 
     static Rect PauseRect(float w, float h)
     {
@@ -46,19 +70,19 @@ public class Hud : MonoBehaviour
         return new Rect(w * 0.5f - h * 0.22f, h * 0.66f, h * 0.44f, h * 0.11f);
     }
 
-    static int HitTest(Vector2 p)
+    static int PlateAt(Vector2 p, float w, float h)
     {
-        float w = Screen.width;
-        float h = Screen.height;
-        for (int id = 0; id < 4; id++)
+        Rect[] rs = { PassRect(w, h), ShootRect(w, h), SkillRect(w, h) };
+        for (int i = 0; i < rs.Length; i++)
         {
-            Rect r = ButtonRect(id, w, h);
-            float pad = r.width * 0.16f;
-            Rect hit = new Rect(r.x - pad, r.y - pad, r.width + pad * 2f, r.height + pad * 2f);
-            if (hit.Contains(p)) return id;
+            float pad = rs[i].width * 0.14f;
+            Rect hit = new Rect(rs[i].x - pad, rs[i].y - pad, rs[i].width + pad * 2f, rs[i].height + pad * 2f);
+            if (hit.Contains(p)) return i;
         }
         return -1;
     }
+
+    // ---------- input ----------
 
     void Update()
     {
@@ -69,7 +93,10 @@ public class Hud : MonoBehaviour
         float h = Screen.height;
         bool down = false;
         Vector2 pos = Vector2.zero;
-        bool left = false, right = false, kickDown = false, jumpDown = false;
+
+        passFlash = Mathf.Max(0f, passFlash - Time.unscaledDeltaTime);
+        shootFlash = Mathf.Max(0f, shootFlash - Time.unscaledDeltaTime);
+        skillFlash = Mathf.Max(0f, skillFlash - Time.unscaledDeltaTime);
 
         int n = Input.touchCount;
         if (n > 0)
@@ -77,43 +104,48 @@ public class Hud : MonoBehaviour
             for (int i = 0; i < n; i++)
             {
                 Touch t = Input.GetTouch(i);
-                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) continue;
                 Vector2 p = new Vector2(t.position.x, Screen.height - t.position.y);
                 if (t.phase == TouchPhase.Began) { down = true; pos = p; }
                 if (!g.started || g.paused) continue;
-                int id = HitTest(p);
-                if (id == LeftBtn) left = true;
-                else if (id == RightBtn) right = true;
-                else if (id == JumpBtn && t.phase == TouchPhase.Began) jumpDown = true;
-                else if (id == KickBtn && t.phase == TouchPhase.Began) kickDown = true;
+                JoyTouch(t.fingerId, t.phase, p, w, h);
+                if (t.phase == TouchPhase.Began && !joyActive)
+                {
+                    int id = PlateAt(p, w, h);
+                    if (id == PassBtn) { Controls.PassQueued = true; passFlash = 0.12f; }
+                    else if (id == ShootBtn) { Controls.ShootQueued = true; shootFlash = 0.12f; }
+                    else if (id == SkillBtn) { Controls.SkillQueued = true; skillFlash = 0.12f; }
+                }
             }
         }
         else
         {
             if (Input.GetMouseButtonDown(0)) { down = true; pos = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y); }
-            if (Input.GetMouseButton(0) && g.started && !g.paused)
+            if (g.started && !g.paused)
             {
                 Vector2 p = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
-                int id = HitTest(p);
-                if (id == LeftBtn) left = true;
-                else if (id == RightBtn) right = true;
-                else if (id == JumpBtn && Input.GetMouseButtonDown(0)) jumpDown = true;
-                else if (id == KickBtn && Input.GetMouseButtonDown(0)) kickDown = true;
+                if (Input.GetMouseButtonDown(0)) JoyTouch(0, TouchPhase.Began, p, w, h);
+                else if (Input.GetMouseButton(0)) JoyTouch(0, TouchPhase.Moved, p, w, h);
+                else JoyTouch(0, TouchPhase.Ended, p, w, h);
+                if (Input.GetMouseButtonDown(0) && !joyActive)
+                {
+                    int id = PlateAt(p, w, h);
+                    if (id == PassBtn) { Controls.PassQueued = true; passFlash = 0.12f; }
+                    else if (id == ShootBtn) { Controls.ShootQueued = true; shootFlash = 0.12f; }
+                    else if (id == SkillBtn) { Controls.SkillQueued = true; skillFlash = 0.12f; }
+                }
             }
         }
 
         if (!g.started)
         {
-            Controls.Left = false;
-            Controls.Right = false;
+            Controls.Joy = Vector2.zero;
             if (down) g.StartMatch();
             return;
         }
 
         if (g.paused)
         {
-            Controls.Left = false;
-            Controls.Right = false;
+            Controls.Joy = Vector2.zero;
             if (down && ResumeRect(w, h).Contains(pos)) g.SetPaused(false);
             else if (down && RestartRect(w, h).Contains(pos)) { g.SetPaused(false); g.StartMatch(); }
             return;
@@ -122,25 +154,44 @@ public class Hud : MonoBehaviour
         if (down && PauseRect(w, h).Contains(pos))
         {
             g.SetPaused(true);
-            Controls.Left = false;
-            Controls.Right = false;
+            Controls.Joy = Vector2.zero;
+            return;
+        }
+    }
+
+    // The joystick floats: it takes the thumb wherever the thumb lands inside its
+    // zone, follows it while held, and snaps back to its home when released.
+    void JoyTouch(int finger, TouchPhase phase, Vector2 p, float w, float h)
+    {
+        if (phase == TouchPhase.Began)
+        {
+            if (joyActive) return;
+            if (!JoyZone(w, h).Contains(p)) return;
+            joyActive = true;
+            joyFinger = finger;
+            joyBase = p;
+            joyKnob = p;
+            joyRadius = JoyMax(h);
+            Controls.Joy = Vector2.zero;
             return;
         }
 
-        Controls.Left = left;
-        Controls.Right = right;
-        if (jumpDown)
+        if (!joyActive || finger != joyFinger) return;
+
+        if (phase == TouchPhase.Ended || phase == TouchPhase.Canceled)
         {
-            Controls.JumpQueued = true;
-            Debug.Log("TOUCH_BUTTON id=jump screen=" + Screen.width + "x" + Screen.height);
+            joyActive = false;
+            joyFinger = -1;
+            Controls.Joy = Vector2.zero;
+            return;
         }
-        if (kickDown)
-        {
-            Controls.KickQueued = true;
-            Debug.Log("TOUCH_BUTTON id=kick screen=" + Screen.width + "x" + Screen.height);
-        }
-        kickHeld = kickDown;
-        jumpHeld = jumpDown;
+
+        Vector2 d = p - joyBase;
+        if (d.magnitude > joyRadius) d = d.normalized * joyRadius;
+        joyKnob = joyBase + d;
+        Vector2 v = d / joyRadius;
+        // screen y grows downward, the pitch's forward is +z
+        Controls.Joy = new Vector2(v.x, -v.y);
     }
 
     // ---------- textures ----------
@@ -236,6 +287,91 @@ public class Hud : MonoBehaviour
         return t;
     }
 
+    // Two forward chevrons: the pass plate.
+    static Texture2D Chevrons(int size)
+    {
+        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        t.wrapMode = TextureWrapMode.Clamp;
+        t.filterMode = FilterMode.Bilinear;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float u = x / (float)(size - 1);
+                float v = y / (float)(size - 1);
+                bool inside = false;
+                for (int k = 0; k < 2; k++)
+                {
+                    float x0 = 0.14f + k * 0.34f;
+                    float wdt = 0.30f;
+                    float dx = u - x0;
+                    if (dx < 0f || dx > wdt) continue;
+                    float arm = dx / wdt;
+                    float up = 0.5f - arm * 0.30f;
+                    float dn = 0.5f + arm * 0.30f;
+                    if (Mathf.Abs(v - up) < 0.085f || Mathf.Abs(v - dn) < 0.085f) inside = true;
+                }
+                t.SetPixel(x, y, inside ? Color.white : new Color(1, 1, 1, 0));
+            }
+        }
+        t.Apply();
+        return t;
+    }
+
+    // A lightning bolt: the skill plate.
+    static Texture2D Bolt(int size)
+    {
+        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        t.wrapMode = TextureWrapMode.Clamp;
+        t.filterMode = FilterMode.Bilinear;
+        Vector2[] poly =
+        {
+            new Vector2(0.60f, 0.05f), new Vector2(0.20f, 0.56f), new Vector2(0.44f, 0.56f),
+            new Vector2(0.34f, 0.95f), new Vector2(0.80f, 0.42f), new Vector2(0.54f, 0.42f),
+            new Vector2(0.68f, 0.05f)
+        };
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                Vector2 p = new Vector2(x / (float)(size - 1), y / (float)(size - 1));
+                bool inside = false;
+                int j = poly.Length - 1;
+                for (int i = 0; i < poly.Length; i++)
+                {
+                    if ((poly[i].y > p.y) != (poly[j].y > p.y) &&
+                        p.x < (poly[j].x - poly[i].x) * (p.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
+                        inside = !inside;
+                    j = i;
+                }
+                t.SetPixel(x, y, inside ? Color.white : new Color(1, 1, 1, 0));
+            }
+        }
+        t.Apply();
+        return t;
+    }
+
+    // Solid disc with a soft edge, used for the joystick and the hint row.
+    static Texture2D Disc(int size)
+    {
+        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        t.wrapMode = TextureWrapMode.Clamp;
+        t.filterMode = FilterMode.Bilinear;
+        float c = (size - 1) * 0.5f;
+        float r = size * 0.48f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
+                float a = Mathf.Clamp01((r - d) / 1.5f);
+                t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        }
+        t.Apply();
+        return t;
+    }
+
     static void EnsureTextures(int btnW, int btnH)
     {
         if (roundTex != null && builtForW == Screen.width && builtForH == Screen.height) return;
@@ -253,6 +389,9 @@ public class Hud : MonoBehaviour
         ballIcon = BallIcon(Mathf.RoundToInt(roundH * 0.62f));
         barTex = RoundedRect(8, 8, 3, Color.white, Color.white);
         cardTex = RoundedRect(160, 160, 26, Color.white, Color.white);
+        discTex = Disc(Mathf.RoundToInt(roundH * 0.9f));
+        chevTex = Chevrons(Mathf.RoundToInt(roundH * 0.52f));
+        boltTex = Bolt(Mathf.RoundToInt(roundH * 0.52f));
     }
 
     // ---------- drawing ----------
@@ -264,12 +403,11 @@ public class Hud : MonoBehaviour
 
         float w = Screen.width;
         float h = Screen.height;
-        Rect leftRect = ButtonRect(LeftBtn, w, h);
-        EnsureTextures(Mathf.RoundToInt(leftRect.width), Mathf.RoundToInt(leftRect.height));
+        Rect shootRect = ShootRect(w, h);
+        EnsureTextures(Mathf.RoundToInt(shootRect.width), Mathf.RoundToInt(shootRect.height));
 
         int big = Mathf.RoundToInt(h * 0.062f);
         int mid = Mathf.RoundToInt(h * 0.042f);
-        int small = Mathf.RoundToInt(h * 0.030f);
 
         if (!g.started)
         {
@@ -279,11 +417,10 @@ public class Hud : MonoBehaviour
 
         DrawScoreAndClock(g, w, h, big, mid);
 
-        // controls
-        DrawButton(LeftBtn, triLeft, "", false, w, h);
-        DrawButton(RightBtn, triRight, "", false, w, h);
-        DrawButton(JumpBtn, triUp, "JUMP", jumpHeld, w, h);
-        DrawButton(KickBtn, ballIcon, "KICK", kickHeld, w, h);
+        DrawJoystick(w, h);
+        DrawPlate(PassRect(w, h), chevTex, "PASS", passFlash > 0f, 0.60f);
+        DrawPlate(ShootRect(w, h), ballIcon, "SHOOT", shootFlash > 0f, 1.00f);
+        DrawPlate(SkillRect(w, h), boltTex, "SKILL", skillFlash > 0f, 0.86f);
 
         // pause button
         Rect pr = PauseRect(w, h);
@@ -318,6 +455,52 @@ public class Hud : MonoBehaviour
         {
             DrawFullTime(g, w, h);
         }
+    }
+
+    void DrawJoystick(float w, float h)
+    {
+        Vector2 basePos = joyActive ? joyBase : JoyHome(w, h);
+        Vector2 knob = joyActive ? joyKnob : basePos;
+        float br = JoyBaseRadius(h);
+        float kr = JoyKnobRadius(h);
+
+        GUI.color = new Color(1f, 1f, 1f, 0.10f);
+        GUI.DrawTexture(new Rect(basePos.x - br, basePos.y - br, br * 2f, br * 2f), discTex);
+        GUI.color = new Color(1f, 1f, 1f, 0.30f);
+        GUI.DrawTexture(new Rect(basePos.x - br * 0.98f, basePos.y - br * 0.98f, br * 1.96f, br * 1.96f), discTex);
+        GUI.color = new Color(0.05f, 0.08f, 0.13f, 0.55f);
+        GUI.DrawTexture(new Rect(basePos.x - br * 0.86f, basePos.y - br * 0.86f, br * 1.72f, br * 1.72f), discTex);
+
+        GUI.color = new Color(0f, 0f, 0f, 0.35f);
+        GUI.DrawTexture(new Rect(knob.x - kr + 2f, knob.y - kr + 4f, kr * 2f, kr * 2f), discTex);
+        GUI.color = joyActive ? new Color(1f, 0.92f, 0.55f, 0.95f) : new Color(0.86f, 0.90f, 0.96f, 0.85f);
+        GUI.DrawTexture(new Rect(knob.x - kr, knob.y - kr, kr * 2f, kr * 2f), discTex);
+        GUI.color = Color.white;
+    }
+
+    void DrawPlate(Rect r, Texture2D icon, string label, bool active, float iconScale)
+    {
+        GUI.color = new Color(0f, 0f, 0f, 0.35f);
+        GUI.DrawTexture(new Rect(r.x + 2f, r.y + 5f, r.width, r.height), roundTex);
+        GUI.color = active ? new Color(1f, 0.92f, 0.55f, 0.95f) : new Color(1f, 1f, 1f, 0.90f);
+        Rect body = active ? new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f) : r;
+        GUI.DrawTexture(body, roundTex);
+        GUI.color = Color.white;
+
+        if (icon != null)
+        {
+            float iw = r.width * 0.52f * iconScale;
+            GUI.color = new Color(1f, 1f, 1f, 0.96f);
+            GUI.DrawTexture(new Rect(r.x + (r.width - iw) * 0.5f, r.y + (r.height - iw) * 0.40f, iw, iw), icon);
+            GUI.color = Color.white;
+        }
+
+        GUIStyle st = new GUIStyle(GUI.skin.label);
+        st.alignment = TextAnchor.MiddleCenter;
+        st.fontSize = Mathf.RoundToInt(r.height * 0.20f);
+        st.fontStyle = FontStyle.Bold;
+        st.normal.textColor = new Color(1f, 1f, 1f, 0.92f);
+        GUI.Label(new Rect(r.x, r.y + r.height * 0.70f, r.width, r.height * 0.28f), label, st);
     }
 
     void DrawScoreAndClock(GameBootstrap g, float w, float h, int big, int mid)
@@ -367,6 +550,46 @@ public class Hud : MonoBehaviour
         Label(new Rect(0f, h * 0.725f, w, h * 0.06f), "first to the ball wins the cage", h * 0.027f, new Color(0.60f, 0.68f, 0.80f), false);
     }
 
+    // The controls hint is the first thing read on the title screen, so it uses
+    // the same plates the game draws instead of punctuation.
+    void DrawHintRow(float w, float h, float cy)
+    {
+        float isz = h * 0.046f;
+        float gap = h * 0.012f;
+        float between = h * 0.028f;
+
+        GUIStyle st = new GUIStyle(GUI.skin.label);
+        st.alignment = TextAnchor.MiddleLeft;
+        st.fontSize = Mathf.RoundToInt(h * 0.028f);
+        st.fontStyle = FontStyle.Bold;
+        st.normal.textColor = new Color(0.88f, 0.92f, 0.97f);
+
+        string[] labels = { "MOVE", "PASS", "SHOOT", "SKILL" };
+        float[] widths = new float[4];
+        float total = 0f;
+        for (int i = 0; i < 4; i++)
+        {
+            widths[i] = st.CalcSize(new GUIContent(labels[i])).x;
+            total += isz + gap + widths[i];
+            if (i < 3) total += between;
+        }
+
+        float x = (w - total) * 0.5f;
+        float y = cy - isz * 0.5f;
+        for (int i = 0; i < 4; i++)
+        {
+            GUI.color = Color.white;
+            if (i == 0) GUI.DrawTexture(new Rect(x, y, isz, isz), discTex);
+            else if (i == 1) GUI.DrawTexture(new Rect(x, y, isz, isz), chevTex);
+            else if (i == 2) GUI.DrawTexture(new Rect(x, y, isz, isz), ballIcon);
+            else GUI.DrawTexture(new Rect(x, y, isz, isz), boltTex);
+            x += isz + gap;
+            GUI.Label(new Rect(x, cy - h * 0.030f, widths[i] + 6f, h * 0.060f), labels[i], st);
+            x += widths[i] + between;
+        }
+        GUI.color = Color.white;
+    }
+
     void DrawPauseScreen(float w, float h)
     {
         GUI.color = new Color(0.02f, 0.04f, 0.07f, 0.66f);
@@ -413,62 +636,6 @@ public class Hud : MonoBehaviour
         GUI.Label(r, text, st);
     }
 
-    // The controls hint is the first thing read on the title screen, so it uses
-    // the same plates the game draws instead of punctuation: two arrows for MOVE,
-    // the jump plate, the ball plate.
-    void DrawHintRow(float w, float h, float cy)
-    {
-        float isz = h * 0.046f;
-        float tight = h * 0.004f;
-        float gap = h * 0.012f;
-        float between = h * 0.034f;
-
-        GUIStyle st = new GUIStyle(GUI.skin.label);
-        st.alignment = TextAnchor.MiddleLeft;
-        st.fontSize = Mathf.RoundToInt(h * 0.031f);
-        st.fontStyle = FontStyle.Bold;
-        st.normal.textColor = new Color(0.88f, 0.92f, 0.97f);
-
-        string[] labels = { "MOVE", "JUMP", "KICK" };
-        float[] icons = { 2f, 1f, 1f };
-        float total = 0f;
-        for (int i = 0; i < 3; i++)
-        {
-            total += icons[i] * isz + (icons[i] - 1f) * tight + gap;
-            total += st.CalcSize(new GUIContent(labels[i])).x;
-            if (i < 2) total += between;
-        }
-
-        float x = (w - total) * 0.5f;
-        float y = cy - isz * 0.5f;
-        for (int i = 0; i < 3; i++)
-        {
-            GUI.color = Color.white;
-            if (i == 0)
-            {
-                GUI.DrawTexture(new Rect(x, y, isz, isz), triLeft);
-                x += isz + tight;
-                GUI.DrawTexture(new Rect(x, y, isz, isz), triRight);
-                x += isz;
-            }
-            else if (i == 1)
-            {
-                GUI.DrawTexture(new Rect(x, y, isz, isz), triUp);
-                x += isz;
-            }
-            else
-            {
-                GUI.DrawTexture(new Rect(x, y, isz, isz), ballIcon);
-                x += isz;
-            }
-            x += gap;
-            float tw = st.CalcSize(new GUIContent(labels[i])).x;
-            GUI.Label(new Rect(x, cy - h * 0.032f, tw + 6f, h * 0.064f), labels[i], st);
-            x += tw + between;
-        }
-        GUI.color = Color.white;
-    }
-
     void DrawCard(Rect r, Color fill)
     {
         GUI.color = new Color(0f, 0f, 0f, 0.45f);
@@ -498,35 +665,5 @@ public class Hud : MonoBehaviour
         GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), label, st);
         st.normal.textColor = Color.white;
         GUI.Label(r, label, st);
-    }
-
-    void DrawButton(int id, Texture2D icon, string label, bool active, float w, float h)
-    {
-        Rect r = ButtonRect(id, w, h);
-        GUI.color = new Color(0f, 0f, 0f, 0.35f);
-        GUI.DrawTexture(new Rect(r.x + 2f, r.y + 5f, r.width, r.height), roundTex);
-        GUI.color = active ? new Color(1f, 0.92f, 0.55f, 0.95f) : new Color(1f, 1f, 1f, 0.9f);
-        Rect body = active ? new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f) : r;
-        GUI.DrawTexture(body, roundTex);
-        GUI.color = Color.white;
-
-        if (icon != null)
-        {
-            float iw = r.width * (id == KickBtn ? 0.56f : 0.44f);
-            float ih = iw;
-            GUI.color = new Color(1f, 1f, 1f, 0.95f);
-            GUI.DrawTexture(new Rect(r.x + (r.width - iw) * 0.5f, r.y + (r.height - ih) * 0.42f, iw, ih), icon);
-            GUI.color = Color.white;
-        }
-
-        if (!string.IsNullOrEmpty(label))
-        {
-            GUIStyle st = new GUIStyle(GUI.skin.label);
-            st.alignment = TextAnchor.MiddleCenter;
-            st.fontSize = Mathf.RoundToInt(h * 0.026f);
-            st.fontStyle = FontStyle.Bold;
-            st.normal.textColor = new Color(1f, 1f, 1f, 0.9f);
-            GUI.Label(new Rect(r.x, r.y + r.height * 0.72f, r.width, r.height * 0.26f), label, st);
-        }
     }
 }

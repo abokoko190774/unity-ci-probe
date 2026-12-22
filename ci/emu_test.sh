@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Installs the APK that the build job produced and drives it on the emulator:
-# real touches on the on-screen buttons, then screenshots plus logcat evidence.
-# The script reads the game's own DIAG lines to steer towards the ball, so the
-# run is a genuine "play with the buttons" test rather than a fixed tap pattern.
+# real touches on the joystick and the action plates, then screenshots plus
+# logcat evidence. The script reads the game's own DIAG lines to steer towards
+# the ball, so the run is a genuine "play with the controls" test rather than a
+# fixed tap pattern.
 set -uo pipefail
 
 PKG=com.abokoko.footballtrial
@@ -25,9 +26,16 @@ adb shell settings put secure anr_show_background 0 || true
 # stop the "Viewing full screen / GOT IT" overlay from grabbing focus over the game
 adb shell settings put secure immersive_mode_confirmations confirmed || true
 
+echo "== signature"
+APKSIGNER=$(ls ${ANDROID_HOME:-$HOME/android-sdk}/build-tools/*/apksigner 2>/dev/null | tail -1)
+if [ -n "$APKSIGNER" ]; then
+  "$APKSIGNER" verify --print-certs "$APK" 2>/dev/null | grep -iE "Signer #1 certificate (DN|SHA-256)" || echo "SIGNATURE_UNREADABLE"
+else
+  echo "NO_APKSIGNER"
+fi
+
 echo "== install"
 adb install -r -g "$APK" || { echo "INSTALL_FAILED"; exit 1; }
-
 adb logcat -c || true
 mkdir -p frames
 echo "== launch"
@@ -60,39 +68,41 @@ SH=$(printf '%s' "$LAST" | sed -n 's/.*screen=\([0-9]*\)x\([0-9]*\).*/\2/p')
 SW=${SW:-1280}
 SH=${SH:-720}
 echo "== screen ${SW}x${SH}"
-L_X=$((SW * 80 / 1000));  L_Y=$((SH * 840 / 1000))
-R_X=$((SW * 210 / 1000)); R_Y=$((SH * 840 / 1000))
-J_X=$((SW * 700 / 1000)); J_Y=$((SH * 860 / 1000))
-K_X=$((SW * 870 / 1000)); K_Y=$((SH * 840 / 1000))
-echo "== left $L_X,$L_Y right $R_X,$R_Y jump $J_X,$J_Y kick $K_X,$K_Y"
+
+# The controls: a floating joystick bottom left, three plates on the right.
+J_X=$((SW * 155 / 1000)); J_Y=$((SH * 775 / 1000)); JR=$((SH * 95 / 1000))
+SH_X=$((SW * 885 / 1000)); SH_Y=$((SH * 800 / 1000))
+PA_X=$((SW * 752 / 1000)); PA_Y=$((SH * 688 / 1000))
+SK_X=$((SW * 755 / 1000)); SK_Y=$((SH * 905 / 1000))
+P_X=$((SW - SH * 85 / 2000 - SH * 30 / 1000))
+P_Y=$((SH * 35 / 1000 + SH * 42 / 1000))
+echo "== joystick $J_X,$J_Y r=$JR shoot $SH_X,$SH_Y pass $PA_X,$PA_Y skill $SK_X,$SK_Y pause $P_X,$P_Y"
+
+tap() { adb shell input swipe "$1" "$2" "$1" "$2" 110; }
+steer() { adb shell input swipe "$J_X" "$J_Y" $((J_X + $1)) $((J_Y - $2)) "$3"; }
 
 echo "== start screen"
 adb exec-out screencap -p > frames/00_start.png
 grep -q "MATCH_START" <(adb logcat -d) && echo "MATCH_ALREADY_STARTED" || echo "START_SCREEN_SHOWN"
-adb shell input swipe $((SW / 2)) $((SH / 2)) $((SW / 2)) $((SH / 2)) 120
+tap $((SW / 2)) $((SH / 2))
 sleep 2
 adb logcat -d | grep -q "MATCH_START" && echo "MATCH_STARTED_ON_TAP" || echo "MATCH_DID_NOT_START"
 adb exec-out screencap -p > frames/01_kickoff.png
 
 echo "== pause screen"
-P_X=$((SW - SH * 85 / 2000 - SH * 30 / 1000))
-P_Y=$((SH * 35 / 1000 + SH * 42 / 1000))
-adb shell input swipe "$P_X" "$P_Y" "$P_X" "$P_Y" 120
+tap "$P_X" "$P_Y"
 sleep 1
 adb exec-out screencap -p > frames/02b_pause.png
 adb logcat -d | grep -q "MATCH_PAUSE paused=True" && echo "PAUSE_SHOWN" || echo "PAUSE_FAILED"
-adb shell input swipe $((SW / 2)) $((SH * 575 / 1000)) $((SW / 2)) $((SH * 575 / 1000)) 120
+tap $((SW / 2)) $((SH * 575 / 1000))
 sleep 1
 adb logcat -d | grep -q "MATCH_PAUSE paused=False" && echo "RESUMED" || echo "RESUME_FAILED"
 
-echo "== jump button"
-adb shell input swipe "$J_X" "$J_Y" "$J_X" "$J_Y" 300
+echo "== skill button"
+tap "$SK_X" "$SK_Y"
 sleep 1
-adb exec-out screencap -p > frames/02_jump.png
-
-# Hold a direction button for a while, the way a finger would.
-hold() { adb shell input swipe "$1" "$2" "$1" "$2" "$3"; }
-press() { adb shell input swipe "$1" "$2" "$1" "$2" 250; }
+adb exec-out screencap -p > frames/02_skill.png
+adb logcat -d | grep -q "SKILL dash" && echo "SKILL_SHOWN" || echo "SKILL_FAILED"
 
 # A short clip of the player running, so the motion itself can be judged and not
 # just a still. Best effort: some emulator images have no working encoder.
@@ -100,16 +110,15 @@ echo "== motion clip"
 adb shell screenrecord --time-limit 8 --bit-rate 2500000 --size 1280x720 /sdcard/play.mp4 &
 REC=$!
 sleep 1
-hold "$R_X" "$R_Y" 2500
-hold "$L_X" "$L_Y" 2500
+steer $((JR * 3 / 4)) 0 2500
+steer $((-JR * 3 / 4)) 0 2500
 wait $REC 2>/dev/null || true
 adb pull /sdcard/play.mp4 frames/play.mp4 >/dev/null 2>&1 && echo "VIDEO_CAPTURED" || echo "NO_VIDEO"
 
 echo "== play towards the ball and shoot"
 SCORED=0
 PLAYER_GOAL=0
-REST_BEFORE=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
-for i in $(seq 1 60); do
+for i in $(seq 1 70); do
   LAST=$(adb logcat -d | grep "DIAG t=" | tail -1)
   BX=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\1/p')
   BZ=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\3/p')
@@ -117,14 +126,12 @@ for i in $(seq 1 60); do
   PZ=$(printf '%s' "$LAST" | sed -n 's/.*player=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\3/p')
   BX=${BX:-0}; BZ=${BZ:-0}; PX=${PX:--2.6}; PZ=${PZ:-0}
   GAP=$(awk -v bx="$BX" -v bz="$BZ" -v px="$PX" -v pz="$PZ" 'BEGIN{dx=bx-px; dz=bz-pz; printf "%.2f", sqrt(dx*dx+dz*dz)}')
-  GAPX=$(awk -v b="$BX" -v p="$PX" 'BEGIN{d=b-p; print (d<0?-d:d)}')
-  echo "-- step $i ball=($BX,$BZ) player=($PX,$PZ) gap=$GAP gap_x=$GAPX"
-  if awk -v g="$GAP" -v b="$BX" -v p="$PX" 'BEGIN{exit !((g < 1.8 && p < b + 0.3 && b > -2) || (g < 2.6 && p < b + 0.3 && b > 7))}'; then
+  echo "-- step $i ball=($BX,$BZ) player=($PX,$PZ) gap=$GAP"
+  if awk -v g="$GAP" -v b="$BX" -v p="$PX" 'BEGIN{exit !(g < 1.7 && p < b + 0.3 && b > -1)}'; then
     echo "-- in reach and behind the ball: shooting"
-    REST_BASE=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
-    press "$K_X" "$K_Y"
+    tap "$SH_X" "$SH_Y"
     adb exec-out screencap -p > "frames/03_shot_${i}_1.png"
-    press "$K_X" "$K_Y"
+    tap "$SH_X" "$SH_Y"
     sleep 0.3
     adb exec-out screencap -p > "frames/03_shot_${i}_2.png"
     adb exec-out screencap -p > "frames/03_shot_${i}_3.png"
@@ -137,10 +144,11 @@ for i in $(seq 1 60); do
       sleep 0.7
       adb exec-out screencap -p > frames/04b_net.png
       REST=0
+      REST_BASE=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
       for w in $(seq 1 6); do
         NOW=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
         if [ "$NOW" -gt "$REST_BASE" ]; then REST=1; break; fi
-        sleep 0.5
+        sleep 0.4
       done
       echo "REST_AFTER_PLAYER_GOAL=$REST"
       adb exec-out screencap -p > frames/05_ball_in_net.png
@@ -148,18 +156,19 @@ for i in $(seq 1 60); do
     fi
   elif awk -v g="$GAP" -v b="$BX" 'BEGIN{exit !(g < 1.4 && b <= -4)}'; then
     echo "-- own half: clearing it"
-    press "$K_X" "$K_Y"
-    sleep 0.5
-  elif awk -v g="$GAP" -v b="$BX" -v p="$PX" 'BEGIN{exit !(g < 1.2 && p > b + 0.3)}'; then
-    echo "-- on the wrong side of the ball: stepping back"
-    hold "$L_X" "$L_Y" 250
+    tap "$PA_X" "$PA_Y"
+    sleep 0.4
+    tap "$SH_X" "$SH_Y"
+    sleep 0.4
+  elif awk -v g="$GAP" 'BEGIN{exit !(g < 3.0 && g > 1.8)}'; then
+    echo "-- closing down with the skill burst"
+    tap "$SK_X" "$SK_Y"
+    sleep 0.3
   else
-    MS=$(awk -v g="$GAP" 'BEGIN{ms=int(g/4.0*1000); if(ms>500)ms=500; if(ms<200)ms=200; print ms}')
-    if awk -v b="$BX" -v p="$PX" 'BEGIN{exit !(b > p)}'; then
-      hold "$R_X" "$R_Y" "$MS"
-    else
-      hold "$L_X" "$L_Y" "$MS"
-    fi
+    MS=$(awk -v g="$GAP" 'BEGIN{ms=int(g/4.0*1000); if(ms>520)ms=520; if(ms<200)ms=200; print ms}')
+    DX=$(awk -v b="$BX" -v p="$PX" 'BEGIN{d=b-p; if(d>0.5)print 1; else if(d<-0.5)print -1; else print 0}')
+    DZ=$(awk -v b="$BZ" -v p="$PZ" 'BEGIN{d=b-p; if(d>0.5)print 1; else if(d<-0.5)print -1; else print 0}')
+    steer $((DX * JR * 3 / 4)) $((DZ * JR * 3 / 4)) "$MS"
     sleep 0.1
   fi
 done
@@ -172,13 +181,13 @@ echo "== rotation state"
 adb shell dumpsys input | grep -i "SurfaceOrientation" | head -3 || true
 adb logcat -d > logcat.txt
 echo "== log evidence"
-grep -E "GAME_BOOT|KICK|TOUCH_BUTTON|GOAL|BALL_RESTED_IN_NET|DIAG_NET|BALL_ESCAPED_CAGE" logcat.txt | tail -40 || true
+grep -E "GAME_BOOT|SHOT|PASS|SKILL|TOUCH|GOAL|BALL_RESTED_IN_NET|DIAG_NET|SIGNING" logcat.txt | tail -40 || true
 echo "== last diag"
 grep "DIAG t=" logcat.txt | tail -3 || true
 echo "== diag ball path"
 grep "DIAG t=" logcat.txt | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\1 \2 \3/p' | awk 'NR%4==1' | head -40 || true
 echo "== counts"
-echo "player_goals=$(grep -c 'GOAL scorer=player lastTouch=player' logcat.txt) player_kicks=$(grep -c 'KICK by=player' logcat.txt) opponent_kicks=$(grep -c 'KICK by=opponent' logcat.txt) goals=$(grep -c 'GOAL ' logcat.txt) rested=$(grep -c 'BALL_RESTED_IN_NET' logcat.txt) touch_jump=$(grep -c 'id=jump' logcat.txt) touch_kick=$(grep -c 'id=kick' logcat.txt)"
+echo "player_goals=$(grep -c 'GOAL scorer=player lastTouch=player' logcat.txt) player_shots=$(grep -c 'SHOT by=player' logcat.txt) player_passes=$(grep -c 'PASS by=player' logcat.txt) player_skills=$(grep -c 'SKILL dash' logcat.txt) opponent_shots=$(grep -c 'SHOT by=opponent' logcat.txt) opponent_passes=$(grep -c 'PASS by=opponent' logcat.txt) goals=$(grep -c 'GOAL ' logcat.txt) rested=$(grep -c 'BALL_RESTED_IN_NET' logcat.txt)"
 echo "== files"
 ls -la frames/ | head -20 || true
 echo "SCORED=$SCORED"

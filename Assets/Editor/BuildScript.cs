@@ -52,6 +52,25 @@ public static class BuildScript
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 });
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
         PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+        // One signing key, kept with the project, so an update installs over the
+        // previous build instead of forcing an uninstall first. Unity's default is
+        // a debug keystore regenerated on each machine, which is what made every
+        // build a different signer.
+        string keystorePath = Path.Combine(Directory.GetCurrentDirectory(), "Assets/Editor/football.keystore");
+        if (File.Exists(keystorePath))
+        {
+            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.keystoreName = keystorePath;
+            PlayerSettings.Android.keystorePass = "football2026";
+            PlayerSettings.Android.keyaliasName = "football";
+            PlayerSettings.Android.keyaliasPass = "football2026";
+            Debug.Log("SIGNING custom keystore " + keystorePath);
+        }
+        else
+        {
+            Debug.Log("SIGNING KEYSTORE MISSING " + keystorePath);
+        }
+
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.allowedAutorotateToPortrait = false;
         PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;

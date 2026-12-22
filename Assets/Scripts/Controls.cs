@@ -1,7 +1,11 @@
+using UnityEngine;
+
+// What the on-screen controls feed the player: a joystick direction plus three
+// one-shot action buttons.
 public static class Controls
 {
-    public static bool Left;
-    public static bool Right;
-    public static bool JumpQueued;
-    public static bool KickQueued;
+    public static Vector2 Joy;      // x right, y forward, magnitude 0..1
+    public static bool PassQueued;
+    public static bool ShootQueued;
+    public static bool SkillQueued;
 }

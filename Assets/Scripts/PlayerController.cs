@@ -16,6 +16,12 @@ public class PlayerController : MonoBehaviour
     int slot;
     float kickCooldown;
     float aiTimer;
+    float dashTimer;
+    float dashCooldown;
+    Vector3 dashDir = Vector3.forward;
+    float passCooldown;
+
+    public bool Dashing { get { return dashTimer > 0f; } }
 
     public void Init(GameBootstrap g, Rigidbody body, bool isAi, int playerSlot)
     {
@@ -38,6 +44,8 @@ public class PlayerController : MonoBehaviour
     }
 
     public bool IsAi { get { return ai; } }
+
+    public int Slot { get { return slot; } }
 
     public Vector3 FacingDir()
     {
@@ -83,6 +91,8 @@ public class PlayerController : MonoBehaviour
         float vz = 0f;
         bool wantJump = false;
         bool wantKick = false;
+        bool wantPass = false;
+        bool wantSkill = false;
 
         if (ai)
         {
@@ -117,34 +127,41 @@ public class PlayerController : MonoBehaviour
                 float dz = tz - transform.position.z;
                 if (Mathf.Abs(dz) > 0.12f) vz = Mathf.Sign(dz) * AiSpeed;
                 float ballGap = GameBootstrap.Flat(game.ball.position - transform.position);
-                // The CPU hesitates before shooting, so a 3v3 cage stays winnable.
-                if (ballGap < KickReach && kickCooldown <= 0f && aiTimer < 0.6f) wantKick = true;
+                // The CPU hesitates before shooting, so a 3v3 cage stays winnable,
+                // and looks for a pass when a team mate is better placed.
+                if (ballGap < KickReach && kickCooldown <= 0f)
+                {
+                    if (aiTimer > 0.9f && game.NearestTeammateAhead(this, true) != null) wantPass = true;
+                    else if (aiTimer < 0.6f) wantKick = true;
+                }
             }
         }
         else if (game.active == this)
         {
-            if (Controls.Left) vx -= Speed;
-            if (Controls.Right) vx += Speed;
-            if (Controls.JumpQueued)
+            Vector2 joy = Controls.Joy;
+            bool steering = joy.sqrMagnitude > 0.03f;
+            if (steering)
             {
-                Controls.JumpQueued = false;
-                wantJump = true;
+                vx = Mathf.Clamp(joy.x, -1f, 1f) * Speed;
+                vz = Mathf.Clamp(joy.y, -1f, 1f) * Speed;
             }
-            if (Controls.KickQueued)
+            else
             {
-                Controls.KickQueued = false;
-                wantKick = true;
+                // Hands off the stick: he drifts back onto the ball's lane, so a
+                // beginner still finds himself near the play.
+                float dz = LaneTargetZ(true) - transform.position.z;
+                if (Mathf.Abs(dz) > 0.08f) vz = Mathf.Sign(dz) * Mathf.Min(LaneSpeed, Mathf.Abs(dz) * 6f);
             }
-            // The man you control slides across the width to stay on the ball,
-            // so two buttons are enough to reach it anywhere on the court.
-            float dz = LaneTargetZ(true) - transform.position.z;
-            if (Mathf.Abs(dz) > 0.08f) vz = Mathf.Sign(dz) * Mathf.Min(LaneSpeed, Mathf.Abs(dz) * 6f);
+            if (Controls.ShootQueued) { Controls.ShootQueued = false; wantKick = true; }
+            if (Controls.PassQueued) { Controls.PassQueued = false; wantPass = true; }
+            if (Controls.SkillQueued) { Controls.SkillQueued = false; wantSkill = true; }
+
             // Close control: slow down as you reach the ball, so you can kick it
             // instead of running straight past it.
-            if (GameBootstrap.Flat(game.ball.position - transform.position) < 1.4f)
+            if (GameBootstrap.Flat(game.ball.position - transform.position) < 1.2f)
             {
-                vx *= 0.45f;
-                vz *= 0.45f;
+                vx *= 0.65f;
+                vz *= 0.65f;
             }
         }
         else
@@ -175,14 +192,69 @@ public class PlayerController : MonoBehaviour
             }
         }
 
+        // Skill move: a short burst of pace in the direction he is facing or the
+        // way the stick is pushed. Feels like a step past the defender.
+        dashCooldown -= dt;
+        passCooldown -= dt;
+        if (wantSkill && dashCooldown <= 0f)
+        {
+            Vector2 jd = Controls.Joy;
+            Vector3 d = jd.sqrMagnitude > 0.03f ? new Vector3(jd.x, 0f, jd.y).normalized : FacingDir();
+            dashDir = d;
+            dashTimer = 0.32f;
+            dashCooldown = 1.1f;
+            if (Sfx.I != null) Sfx.I.Skill();
+            Debug.Log("SKILL dash dir=" + GameBootstrap.Fmt(dashDir));
+        }
+        if (dashTimer > 0f)
+        {
+            dashTimer -= dt;
+            vx = dashDir.x * 10.5f;
+            vz = dashDir.z * 10.5f;
+        }
+
         Vector3 v = Rb.GetVelocity(rb);
-        float accel = 26f;
+        float accel = dashTimer > 0f ? 60f : 26f;
         v.x = Mathf.MoveTowards(v.x, vx, accel * dt);
         v.z = Mathf.MoveTowards(v.z, vz, accel * dt);
         if (wantJump && Grounded() && v.y < 0.5f) v.y = JumpSpeed;
         Rb.SetVelocity(rb, v);
 
+        if (wantPass) TryPass();
         if (wantKick) TryKick();
+    }
+
+    // A firm ground pass to the nearest team mate ahead of the ball. With nobody
+    // ahead it is played into the space in front instead, so the button always
+    // does something visible.
+    void TryPass()
+    {
+        if (game == null || game.ball == null) return;
+        if (game.phase != "play") return;
+        if (passCooldown > 0f) return;
+
+        Vector3 bp = game.ball.position;
+        Vector3 me = transform.position;
+        if (Mathf.Abs(bp.x - me.x) > KickReach || Mathf.Abs(bp.z - me.z) > KickReach) return;
+        if (Mathf.Abs(bp.y - me.y) > 1.3f) return;
+
+        float goalSign = ai ? -1f : 1f;
+        PlayerController mate = game.NearestTeammateAhead(this, ai);
+        Vector3 target = mate != null ? mate.transform.position : bp + new Vector3(goalSign * 4.5f, 0f, 0f);
+        Vector3 dir = target - bp;
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.01f) dir = new Vector3(goalSign, 0f, 0f);
+        dir.Normalize();
+
+        Vector3 impulse = new Vector3(dir.x * 4.8f, 0.10f, dir.z * 4.8f);
+        game.ball.AddForce(impulse, ForceMode.Impulse);
+        game.lastTouchPlayer = !ai;
+        JustKicked = true;
+        passCooldown = ai ? 1.4f : 0.45f;
+        kickCooldown = ai ? 1.4f : 0.45f;
+        if (Sfx.I != null) Sfx.I.Kick();
+        Debug.Log("PASS by=" + (ai ? "opponent" : "player") + " to=" + (mate != null ? ("slot" + mate.Slot) : "space") +
+                  " ballPos=" + GameBootstrap.Fmt(bp) + " dir=" + GameBootstrap.Fmt(dir));
     }
 
     void TryKick()
@@ -231,7 +303,7 @@ public class PlayerController : MonoBehaviour
         JustKicked = true;
         if (Sfx.I != null) Sfx.I.Kick();
         kickCooldown = ai ? 2.2f : 0.5f;
-        Debug.Log("KICK by=" + (ai ? "opponent" : "player") + " impulse=" + GameBootstrap.Fmt(impulse) +
+        Debug.Log("SHOT by=" + (ai ? "opponent" : "player") + " impulse=" + GameBootstrap.Fmt(impulse) +
                   " ballPos=" + GameBootstrap.Fmt(bp) + " ballSpeedBefore=" + game.Speed().ToString("F2"));
     }
 }

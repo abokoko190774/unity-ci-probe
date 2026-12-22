@@ -8,7 +8,7 @@ public class Sfx : MonoBehaviour
 
     AudioSource oneShot;
     AudioSource crowd;
-    AudioClip kickClip, whistleClip, cheerClip, bounceClip;
+    AudioClip kickClip, whistleClip, cheerClip, bounceClip, skillClip;
     float crowdLevel = 0.10f;
     float crowdTarget = 0.10f;
 
@@ -29,6 +29,7 @@ public class Sfx : MonoBehaviour
         whistleClip = MakeWhistle();
         cheerClip = MakeCheer();
         bounceClip = MakeBounce();
+        skillClip = MakeWhoosh();
         crowd.clip = MakeCrowd();
         crowd.Play();
     }
@@ -43,6 +44,7 @@ public class Sfx : MonoBehaviour
     public void Whistle() { Play(whistleClip, 0.35f); }
     public void Goal() { Play(cheerClip, 0.8f); }
     public void Bounce() { Play(bounceClip, 0.25f); }
+    public void Skill() { Play(skillClip, 0.45f); }
 
     public void SetCrowd(float level) { crowdTarget = Mathf.Clamp(level, 0.06f, 0.5f); }
 
@@ -93,6 +95,23 @@ public class Sfx : MonoBehaviour
         {
             float env = Mathf.Exp(-t * 70f);
             return (noise[i % noise.Length] * 0.5f + Mathf.Sin(2f * Mathf.PI * 160f * t) * 0.5f) * env;
+        });
+    }
+
+    // A short rising whoosh for the skill burst.
+    static AudioClip MakeWhoosh()
+    {
+        System.Random rng = new System.Random(41);
+        float[] noise = new float[2048];
+        for (int i = 0; i < noise.Length; i++) noise[i] = (float)(rng.NextDouble() * 2.0 - 1.0);
+        float lp = 0f;
+        return Build("whoosh", 0.30f, (t, i) =>
+        {
+            float env = Mathf.Sin(Mathf.Clamp01(t / 0.30f) * Mathf.PI);
+            float n = noise[i % noise.Length];
+            lp += (n - lp) * 0.22f;
+            float air = lp * 0.8f + Mathf.Sin(2f * Mathf.PI * (420f + 900f * t) * t) * 0.15f;
+            return air * env * 0.7f;
         });
     }
 
