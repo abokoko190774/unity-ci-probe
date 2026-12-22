@@ -108,7 +108,9 @@ public class Hud : MonoBehaviour
                 if (t.phase == TouchPhase.Began) { down = true; pos = p; }
                 if (!g.started || g.paused) continue;
                 JoyTouch(t.fingerId, t.phase, p, w, h);
-                if (t.phase == TouchPhase.Began && !joyActive)
+                // A plate press must work with a second finger while the thumb is
+                // still on the joystick, so this only excludes the joystick's zone.
+                if (t.phase == TouchPhase.Began && !JoyZone(w, h).Contains(p))
                 {
                     int id = PlateAt(p, w, h);
                     if (id == PassBtn) { Controls.PassQueued = true; passFlash = 0.12f; }
@@ -126,7 +128,7 @@ public class Hud : MonoBehaviour
                 if (Input.GetMouseButtonDown(0)) JoyTouch(0, TouchPhase.Began, p, w, h);
                 else if (Input.GetMouseButton(0)) JoyTouch(0, TouchPhase.Moved, p, w, h);
                 else JoyTouch(0, TouchPhase.Ended, p, w, h);
-                if (Input.GetMouseButtonDown(0) && !joyActive)
+                if (Input.GetMouseButtonDown(0) && !JoyZone(w, h).Contains(p))
                 {
                     int id = PlateAt(p, w, h);
                     if (id == PassBtn) { Controls.PassQueued = true; passFlash = 0.12f; }
