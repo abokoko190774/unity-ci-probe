@@ -24,6 +24,7 @@ public class Bootstrap : MonoBehaviour
         MenuUI.Build();
         MenuUI.Show(true);
         Debug.Log("GAME_BOOT unity-m1 build=" + Application.version);
+        gameObject.AddComponent<UiRects>();
     }
 
     void BuildEnvironment()

@@ -5,7 +5,7 @@ using UnityEngine.UI;
 public class TouchUI : MonoBehaviour
 {
     static TouchUI inst;
-    static RectTransform fireRect, jumpRect;
+    public static RectTransform fireRect, jumpRect;
     static Vector2 stick;
     static bool fire;
     static float jumpQueued;

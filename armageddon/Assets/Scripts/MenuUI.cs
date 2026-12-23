@@ -9,6 +9,7 @@ public class MenuUI : MonoBehaviour
     static MenuUI inst;
     static Canvas canvas;
     static Font font;
+    public static RectTransform playRect;
 
     public static Font Font()
     {
@@ -92,6 +93,8 @@ public class MenuUI : MonoBehaviour
             Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
         inner.rectTransform.offsetMin = new Vector2(1f, 1f);
         inner.rectTransform.offsetMax = new Vector2(-1f, -1f);
+
+        if (label == "PLAY") playRect = img.rectTransform;
 
         var t = Hud.Txt(img.transform, "Label", label, 30, TextAnchor.MiddleCenter,
             Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);

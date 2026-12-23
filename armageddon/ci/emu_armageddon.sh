@@ -30,7 +30,7 @@ adb shell dumpsys package "$PKG" | grep -E "versionCode|versionName" | head -4 |
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || true
 
 BOOTED=0
-for i in $(seq 1 45); do
+for i in $(seq 1 60); do
   sleep 2
   if adb logcat -d | grep -q "GAME_BOOT"; then BOOTED=1; echo "BOOTED after $((i*2))s"; break; fi
   if [ $((i % 4)) -eq 0 ] && adb shell dumpsys window 2>/dev/null | grep -q "ImmersiveModeConfirmation"; then
@@ -39,21 +39,43 @@ for i in $(seq 1 45); do
 done
 [ "$BOOTED" = "0" ] && echo "NO_BOOT_LOG"
 adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN" | head -5
-adb exec-out screencap -p > frames/00_menu.png
 
-# PLAY sits in the bottom row, left plate: x ~26% width, y ~18% up from the bottom.
-adb shell input swipe 333 587 333 587 120
+# The menu needs a drawn frame, not just the boot log, before a tap means anything.
+MENU=0
+for i in $(seq 1 30); do
+  sleep 2
+  if adb logcat -d | grep -q "MENU_SHOWN open=True"; then MENU=1; echo "MENU_READY after $((i*2))s"; break; fi
+done
+[ "$MENU" = "0" ] && echo "NO_MENU_LOG"
+
+# Plate centres come from the game itself (UI_RECTS), so a layout change cannot
+# silently turn this test into taps on empty screen.
+RECTS=$(adb logcat -d | grep "UI_RECTS" | tail -1)
+echo "RECTS: $RECTS"
+PLAY=$(echo "$RECTS" | grep -o "play=[0-9]*,[0-9]*" | cut -d= -f2)
+FIRE=$(echo "$RECTS" | grep -o "fire=[0-9]*,[0-9]*" | cut -d= -f2)
+STICK=$(echo "$RECTS" | grep -o "stick=[0-9]*,[0-9]*" | cut -d= -f2)
+[ -z "$PLAY" ] && PLAY="333,587"
+[ -z "$FIRE" ] && FIRE="1145,605"
+[ -z "$STICK" ] && STICK="179,562"
+PX=${PLAY%,*}; PY=${PLAY#*,}
+FX=${FIRE%,*}; FY=${FIRE#*,}
+SX=${STICK%,*}; SY=${STICK#*,}
+echo "TAP play=$PX,$PY fire=$FX,$FY stick=$SX,$SY"
+
+adb exec-out screencap -p > frames/00_menu.png
+adb shell input tap "$PX" "$PY"
 sleep 4
 adb logcat -d | grep -q "PLAY_STARTED" && echo "PLAY_STARTED_OK" || echo "PLAY_DID_NOT_START"
 adb exec-out screencap -p > frames/01_after_play.png
 
-# walk forward: drag the left stick upward
-adb shell input swipe 200 520 200 400 700
+# walk forward: drag the left stick upward from its logged centre
+adb shell input swipe "$SX" "$SY" "$SX" "$((SY - 120))" 700
 sleep 2
 adb exec-out screencap -p > frames/02_walk.png
 
-# hold FIRE for a burst
-adb shell input swipe 1145 605 1145 605 900
+# hold FIRE for a burst (a hold, not a tap, so this one keeps its duration)
+adb shell input swipe "$FX" "$FY" "$FX" "$FY" 900
 sleep 1
 adb exec-out screencap -p > frames/03_fire.png
 
