@@ -739,6 +739,21 @@ public class GameBootstrap : MonoBehaviour
             Rb.SetVelocity(ball, v + escape * (squeeze - along) + Vector3.up * 0.30f);
         }
 
+        // Two players pressing the ball into a corner is the case the sideways
+        // push cannot solve: the wall is where it wants to send it. Add a push
+        // off the wall so the ball comes back into the pitch instead of sitting
+        // in the corner until someone jumps on it.
+        if (WallRoom(bp) < 0.9f)
+        {
+            Vector3 inward = InwardFromWall(bp);
+            Vector3 v2 = Rb.GetVelocity(ball);
+            Rb.SetVelocity(ball, v2 + inward * 2.4f + Vector3.up * 0.25f);
+            if (pinchLogTimer <= 0f)
+            {
+                Debug.Log("BALL_SQUEEZE_CORNER ball=" + Fmt(bp) + " inward=" + Fmt(inward));
+            }
+        }
+
         if (pinchLogTimer <= 0f)
         {
             pinchLogTimer = 0.4f;
@@ -782,11 +797,7 @@ public class GameBootstrap : MonoBehaviour
         Vector3 along = Vector3.Cross(Vector3.up, push).normalized;
         if (Vector3.Dot(along, push) < 0f) along = -along;
 
-        Vector3 inward = Vector3.zero;
-        if (GoalLineX - Mathf.Abs(bp.x) < FieldHalfWidth - Mathf.Abs(bp.z))
-            inward = new Vector3(-Mathf.Sign(bp.x), 0f, 0f);
-        else
-            inward = new Vector3(0f, 0f, -Mathf.Sign(bp.z));
+        Vector3 inward = InwardFromWall(bp);
 
         Vector3 v = Rb.GetVelocity(ball);
         if (Flat(v) < 1.2f)
@@ -799,6 +810,14 @@ public class GameBootstrap : MonoBehaviour
                 Debug.Log("CORNER_RELEASE ball=" + Fmt(bp) + " by=" + presser.name + " room=" + room.ToString("F2"));
             }
         }
+    }
+
+    // Which way is away from the nearest wall, along the axis it is closest to.
+    public static Vector3 InwardFromWall(Vector3 p)
+    {
+        if (GoalLineX - Mathf.Abs(p.x) < FieldHalfWidth - Mathf.Abs(p.z))
+            return new Vector3(-Mathf.Sign(p.x), 0f, 0f);
+        return new Vector3(0f, 0f, -Mathf.Sign(p.z));
     }
 
     // How far a point is from the nearest cage wall or goal line.

@@ -23,6 +23,7 @@ public class Robot : MonoBehaviour
     float ballStillTime;
     float shootCooldown;
     float pressClock;
+    bool pinchOpen;
     float skillCooldown;
     float summaryTimer;
     float runTime;
@@ -153,7 +154,8 @@ public class Robot : MonoBehaviour
                 }
                 if (close >= 2)
                 {
-                    pinchEvents++;
+                    if (!pinchOpen) pinchEvents++;
+                    pinchOpen = true;
                     Debug.Log("STUCK_BALL_PIN t=" + runTime.ToString("F1") + " ball=" + GameBootstrap.Fmt(bp) +
                               " speed=" + ballSpeed.ToString("F2") + " bodies=" + close + " who=" + names.Trim());
                 }
@@ -165,7 +167,11 @@ public class Robot : MonoBehaviour
                 ballStillTime = -4f;
             }
         }
-        else ballStillTime = 0f;
+        else
+        {
+            ballStillTime = 0f;
+            if (ballSpeed > 0.6f) pinchOpen = false;
+        }
 
         // players that cannot move, or that end up outside the cage
         for (int t = 0; t < 2; t++)
