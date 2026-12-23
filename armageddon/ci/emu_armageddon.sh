@@ -136,6 +136,8 @@ echo "--- DIAG ---"
 adb logcat -d | grep -E "DIAG t=" | tail -8
 echo "--- errors ---"
 adb logcat -d | grep -E "FATAL|AndroidRuntime|Unity.*Exception|E/Unity" | tail -20
+adb logcat -d | grep -c "SHOT mag=" | sed -e "s/^/SHOT_COUNT=/"
+adb logcat -d | grep "SHOT mag=" | head -6
 adb logcat -d > logcat.txt || true
 ls -l frames
 

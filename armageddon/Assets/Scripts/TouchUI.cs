@@ -68,7 +68,7 @@ public class TouchUI : MonoBehaviour
             }
         }
         tp.SetMove(stick);
-        tp.SetFiring(fire || Input.GetMouseButton(0));
+        tp.SetFiring(fire);
         if (wantJump) tp.Jump();
     }
 }

@@ -57,12 +57,14 @@ public class TouchPlayer : MonoBehaviour
             }
         }
 
+#if UNITY_EDITOR
         if (Input.GetMouseButton(1))
         {
             yaw += Input.GetAxis("Mouse X") * 3.2f;
             pitch -= Input.GetAxis("Mouse Y") * 3.2f;
             pitch = Mathf.Clamp(pitch, -70f, 70f);
         }
+#endif
         if (Input.GetKey(KeyCode.W)) { moveInput.y = 1f; moved = true; }
         if (Input.GetKey(KeyCode.S)) { moveInput.y = -1f; moved = true; }
         if (Input.GetKey(KeyCode.A)) { moveInput.x = -1f; moved = true; }
@@ -84,6 +86,13 @@ public class TouchPlayer : MonoBehaviour
         if (cc.isGrounded && vy < 0f) vy = -2f;
         cc.Move((dir * sp + Vector3.up * vy) * dt);
 
-        if ((firing || Input.GetMouseButton(0)) && weapon != null) weapon.TryFire();
+        // Fire comes from the FIRE plate only. Input.GetMouseButton(0) is true
+        // for ANY touch on Android, so using it here made the weapon fire itself
+        // during the walk swipe. Mouse fire is editor-only now.
+        bool wantsFire = firing;
+#if UNITY_EDITOR
+        wantsFire = wantsFire || Input.GetMouseButton(0);
+#endif
+        if (wantsFire && weapon != null) weapon.TryFire();
     }
 }

@@ -96,6 +96,7 @@ public class Weapon : MonoBehaviour
         if (mag <= 0) { Reload(); return; }
         nextShot = Time.time + 60f / rpm;
         mag--;
+        Debug.Log("SHOT mag=" + mag);
         recoilKick = Mathf.Min(recoilKick + 0.35f, 1.2f);
         flash.intensity = 2.4f;
 
