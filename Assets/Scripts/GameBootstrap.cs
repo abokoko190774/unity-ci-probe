@@ -718,6 +718,11 @@ public class GameBootstrap : MonoBehaviour
         if (Mathf.Abs(side) < 0.06f) side = AwayFromCrowd(mid, escape);
         if (side < 0f) escape = -escape;
 
+        // In a corner the perpendicular that a pinch in open play would use can
+        // point straight into the cage, which is how the ball stayed trapped by
+        // the away goal. Take the side with more room instead.
+        if (WallRoom(bp + escape * 1.2f) < WallRoom(bp - escape * 1.2f)) escape = -escape;
+
         Vector3 v = Rb.GetVelocity(ball);
         float squeeze = Mathf.Clamp(deepest * 16f, 2.8f, 6.0f);
         float along = Vector3.Dot(v, escape);
@@ -733,6 +738,14 @@ public class GameBootstrap : MonoBehaviour
                       " depth=" + deepest.ToString("F3") + " escape=" + Fmt(escape) +
                       " speed=" + Speed().ToString("F2"));
         }
+    }
+
+    // How far a point is from the nearest cage wall or goal line.
+    public static float WallRoom(Vector3 p)
+    {
+        float dx = GoalLineX - Mathf.Abs(p.x);
+        float dz = FieldHalfWidth - Mathf.Abs(p.z);
+        return Mathf.Min(dx, dz);
     }
 
     float AwayFromCrowd(Vector3 mid, Vector3 escape)
@@ -919,15 +932,16 @@ public class GameBootstrap : MonoBehaviour
         if (!wedgeStarted) StartWedgeTest();
         wedgeTimer += dt;
 
+        // Drive the two players in by position rather than by velocity. Asking
+        // for velocity depends on the movement code still running, which made
+        // the test depend on the state of the match instead of on the ball.
+        // Pressing them in by hand reproduces the geometry that matters: two
+        // capsules closing on the ball until there is no room left for it.
         if (wedgeTimer < 3.0f)
         {
-            if (wedgeA != null) Rb.SetVelocity(wedgeA.GetComponent<Rigidbody>(), new Vector3(4.2f, Rb.GetVelocity(wedgeA.GetComponent<Rigidbody>()).y, 0f));
-            if (wedgeB != null) Rb.SetVelocity(wedgeB.GetComponent<Rigidbody>(), new Vector3(-4.2f, Rb.GetVelocity(wedgeB.GetComponent<Rigidbody>()).y, 0f));
-        }
-        else
-        {
-            if (wedgeA != null) Rb.SetVelocity(wedgeA.GetComponent<Rigidbody>(), Vector3.zero);
-            if (wedgeB != null) Rb.SetVelocity(wedgeB.GetComponent<Rigidbody>(), Vector3.zero);
+            float u = Mathf.Clamp01(wedgeTimer / 1.2f);
+            if (wedgeA != null) wedgeA.ResetTo(new Vector3(Mathf.Lerp(-1.60f, -0.34f, u), 0.9f, 0f));
+            if (wedgeB != null) wedgeB.ResetTo(new Vector3(Mathf.Lerp(1.60f, 0.34f, u), 0.9f, 0f));
         }
 
         wedgeLogTimer -= dt;
@@ -935,7 +949,9 @@ public class GameBootstrap : MonoBehaviour
         {
             wedgeLogTimer = 0.25f;
             Debug.Log("WEDGE_TICK t=" + wedgeTimer.ToString("F2") + " ball=" + Fmt(ball.position) +
-                      " speed=" + Speed().ToString("F2") + " moved=" + Flat(ball.position - wedgeStartBallPos).ToString("F2"));
+                      " speed=" + Speed().ToString("F2") + " moved=" + Flat(ball.position - wedgeStartBallPos).ToString("F2") +
+                      " a=" + (wedgeA != null ? Fmt(wedgeA.transform.position) : "null") +
+                      " b=" + (wedgeB != null ? Fmt(wedgeB.transform.position) : "null"));
         }
 
         if (!wedgeEscaped && Flat(ball.position - wedgeStartBallPos) > 0.9f)
