@@ -104,7 +104,16 @@ public class GameBootstrap : MonoBehaviour
             Camera.main.gameObject.AddComponent<AudioListener>();
         }
         wedgeTest = IntentFlag("wedgetest");
+        bool robotMode = IntentFlag("robot");
+        bool noPinchFix = IntentFlag("nopinchfix");
+        Debug.Log("ROBOT_MODE=" + robotMode + " PINCH_FIX=" + (!noPinchFix));
         Debug.Log("WEDGE_TEST_MODE=" + wedgeTest);
+        if (robotMode)
+        {
+            Robot r = gameObject.AddComponent<Robot>();
+            StartCoroutine(BeginRobot(r, noPinchFix));
+        }
+
         Debug.Log("GAME_BOOT football-trial-3v3 device=" + SystemInfo.deviceModel +
                   " screen=" + Screen.width + "x" + Screen.height + " gfx=" + SystemInfo.graphicsDeviceType);
     }
@@ -596,6 +605,14 @@ public class GameBootstrap : MonoBehaviour
     }
 
 
+    System.Collections.IEnumerator BeginRobot(Robot r, bool noPinchFix)
+    {
+        yield return new WaitForSeconds(1.0f);
+        StartMatch();
+        yield return new WaitForSeconds(0.5f);
+        r.Begin(noPinchFix);
+    }
+
     // ---------- ball pinch ----------
 
     // Two players converging on the ball used to leave it wedged between their
@@ -615,6 +632,7 @@ public class GameBootstrap : MonoBehaviour
 
     void ResolveBallPinch(float dt)
     {
+        if (Robot.I != null && Robot.I.fixDisabled) return;
         if (ballCollider == null) ballCollider = ball.GetComponent<Collider>();
         if (ballCollider == null) return;
 

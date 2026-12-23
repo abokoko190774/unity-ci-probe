@@ -200,6 +200,30 @@ adb logcat -d | grep -E "WEDGE_" > frames/wedge.txt || true
 echo "-- wedge log --"
 cat frames/wedge.txt || true
 
+# The robot tester: it plays through the same Controls a thumb uses and watches
+# for the states that make a game feel broken. Run twice on the same APK, once
+# with the pinch fix and once without, so the watchdog has to catch the original
+# bug before the fix can be called proven.
+robot_run() {
+  local tag="$1"; shift
+  echo "== robot soak $tag"
+  adb shell am force-stop "$PKG" || true
+  sleep 2
+  adb logcat -c || true
+  adb shell am start -n "$ACT" "$@" || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+  for i in $(seq 1 15); do
+    if adb logcat -d | grep -q "ROBOT_START"; then echo "ROBOT_STARTED $tag after $((i * 2))s"; break; fi
+    sleep 2
+  done
+  sleep 160
+  adb logcat -d | grep -E "ROBOT_|STUCK_|PLAYER_OUT_OF_CAGE|BALL_OUT_OF_CAGE" > "frames/robot_$tag.txt" || true
+  echo "-- robot $tag --"
+  cat "frames/robot_$tag.txt" || true
+}
+
+robot_run on --ez robot true
+robot_run off --ez robot true --ez nopinchfix true
+
 echo "== rotation state"
 adb shell dumpsys input | grep -i "SurfaceOrientation" | head -3 || true
 adb logcat -d > logcat.txt

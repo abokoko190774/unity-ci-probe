@@ -1,0 +1,205 @@
+using UnityEngine;
+
+// A robot that plays the game through the same Controls a thumb would use, and a
+// watchdog that watches for the states that make a game feel broken: the ball
+// pinned between two bodies, a player stuck against geometry, the ball out of the
+// cage, or the ball resting where nobody can reach it.
+//
+// It is launched with an intent extra so the packaged APK can be tested without
+// touching the screen:
+//   --ez robot true          run the robot and the watchdog
+//   --ez nopinchfix true     also disable the pinch fix, to prove the watchdog
+//                            still catches the original bug
+public class Robot : MonoBehaviour
+{
+    public static Robot I;
+
+    public bool active;
+    bool fixDisabled;
+
+    GameBootstrap g;
+    Vector3[] lastPos;
+    float[] stillTime;
+    float ballStillTime;
+    float shootCooldown;
+    float skillCooldown;
+    float summaryTimer;
+    float runTime;
+    float runLimit = 150f;
+
+    int pinchEvents, stuckEvents, escapeEvents, unreachableEvents;
+    int goalsSeen;
+
+    void Awake() { I = this; }
+
+    public void Begin(bool disablePinchFix)
+    {
+        active = true;
+        fixDisabled = disablePinchFix;
+        g = GameBootstrap.I;
+        lastPos = new Vector3[6];
+        stillTime = new float[6];
+        runTime = 0f;
+        summaryTimer = 0f;
+        Debug.Log("ROBOT_START pinchFix=" + (!disablePinchFix) + " limit=" + runLimit);
+    }
+
+    void Update()
+    {
+        if (!active || g == null) return;
+        runTime += Time.deltaTime;
+        Drive();
+        Watch(Time.deltaTime);
+
+        summaryTimer -= Time.deltaTime;
+        if (summaryTimer <= 0f)
+        {
+            summaryTimer = 20f;
+            Debug.Log("ROBOT_SUMMARY t=" + runTime.ToString("F0") + " pinch=" + pinchEvents + " stuck=" + stuckEvents +
+                      " escaped=" + escapeEvents + " unreachable=" + unreachableEvents +
+                      " score=" + g.playerScore + "-" + g.opponentScore);
+        }
+
+        if (runTime >= runLimit)
+        {
+            Debug.Log("ROBOT_FINAL t=" + runTime.ToString("F0") + " pinch=" + pinchEvents + " stuck=" + stuckEvents +
+                      " escaped=" + escapeEvents + " unreachable=" + unreachableEvents +
+                      " goals=" + goalsSeen + " score=" + g.playerScore + "-" + g.opponentScore);
+            active = false;
+        }
+    }
+
+    // ---------- driving ----------
+
+    void Drive()
+    {
+        if (!g.started || g.paused || g.phase != "play") { Controls.Joy = Vector2.zero; return; }
+        PlayerController p = g.active;
+        if (p == null || g.ball == null) return;
+
+        Vector3 toBall = g.ball.position - p.transform.position;
+        toBall.y = 0f;
+        float gap = toBall.magnitude;
+        Vector3 dir = gap > 0.001f ? toBall / gap : Vector3.forward;
+
+        // Behind the ball means the goal side, so he can strike it forward.
+        bool behind = p.transform.position.x < g.ball.position.x - 0.1f;
+        if (gap < 1.5f && !behind)
+        {
+            // Wrong side: swing around the ball instead of pushing it backwards.
+            Vector3 around = Vector3.Cross(Vector3.up, dir);
+            dir = (around + dir * 0.2f).normalized;
+        }
+
+        Controls.Joy = new Vector2(dir.x, dir.z) * Mathf.Clamp01(gap / 2.5f + 0.45f);
+
+        shootCooldown -= Time.deltaTime;
+        skillCooldown -= Time.deltaTime;
+
+        if (gap < 1.55f && behind && shootCooldown <= 0f)
+        {
+            shootCooldown = 0.9f;
+            Controls.ShootQueued = true;
+        }
+        else if (gap > 3.5f && skillCooldown <= 0f && Random.value < 0.02f)
+        {
+            skillCooldown = 2.5f;
+            Controls.SkillQueued = true;
+        }
+    }
+
+    // ---------- watchdog ----------
+
+    void Watch(float dt)
+    {
+        if (g.ball == null || !g.started) return;
+
+        // ball pinned: still on the ground with two or more bodies on it
+        float ballSpeed = g.Speed();
+        Vector3 bp = g.ball.position;
+        bool inGoal = Mathf.Abs(bp.x) > GameBootstrap.GoalLineX;
+        if (ballSpeed < 0.30f && !inGoal)
+        {
+            ballStillTime += dt;
+            if (ballStillTime > 1.5f)
+            {
+                int close = 0;
+                string names = "";
+                for (int t = 0; t < 2; t++)
+                {
+                    PlayerController[] team = t == 0 ? g.home : g.away;
+                    for (int i = 0; i < team.Length; i++)
+                    {
+                        if (team[i] == null) continue;
+                        if (GameBootstrap.Flat(team[i].transform.position - bp) < 1.25f)
+                        {
+                            close++;
+                            names += team[i].name + " ";
+                        }
+                    }
+                }
+                if (close >= 2)
+                {
+                    pinchEvents++;
+                    Debug.Log("STUCK_BALL_PIN t=" + runTime.ToString("F1") + " ball=" + GameBootstrap.Fmt(bp) +
+                              " speed=" + ballSpeed.ToString("F2") + " bodies=" + close + " who=" + names.Trim());
+                }
+                else if (close == 0)
+                {
+                    unreachableEvents++;
+                    Debug.Log("STUCK_BALL_UNREACHABLE t=" + runTime.ToString("F1") + " ball=" + GameBootstrap.Fmt(bp));
+                }
+                ballStillTime = -4f;
+            }
+        }
+        else ballStillTime = 0f;
+
+        // players that cannot move, or that end up outside the cage
+        for (int t = 0; t < 2; t++)
+        {
+            PlayerController[] team = t == 0 ? g.home : g.away;
+            for (int i = 0; i < team.Length; i++)
+            {
+                PlayerController p = team[i];
+                if (p == null) continue;
+                int idx = t * 3 + i;
+                Vector3 pos = p.transform.position;
+                float moved = Vector3.Distance(pos, lastPos[idx]);
+                lastPos[idx] = pos;
+
+                bool trying = (p == g.active && Controls.Joy.sqrMagnitude > 0.2f);
+                if (moved < 0.02f && (trying || t == 1))
+                {
+                    stillTime[idx] += dt;
+                    if (stillTime[idx] > 2.0f && stillTime[idx] < 2.1f)
+                    {
+                        stuckEvents++;
+                        Debug.Log("STUCK_PLAYER t=" + runTime.ToString("F1") + " who=" + p.name +
+                                  " pos=" + GameBootstrap.Fmt(pos) + " trying=" + trying);
+                    }
+                }
+                else stillTime[idx] = 0f;
+
+                if (Mathf.Abs(pos.x) > GameBootstrap.FieldHalfLength + 0.6f ||
+                    Mathf.Abs(pos.z) > GameBootstrap.FieldHalfWidth + 0.6f ||
+                    pos.y < -0.4f || pos.y > 3.2f)
+                {
+                    if (stillTime[idx] >= 0f)
+                    {
+                        escapeEvents++;
+                        Debug.Log("PLAYER_OUT_OF_CAGE t=" + runTime.ToString("F1") + " who=" + p.name +
+                                  " pos=" + GameBootstrap.Fmt(pos));
+                        stillTime[idx] = -1f;
+                    }
+                }
+            }
+        }
+
+        if (Mathf.Abs(bp.x) > GameBootstrap.FieldHalfLength + 1.6f ||
+            Mathf.Abs(bp.z) > GameBootstrap.FieldHalfWidth + 1.6f || bp.y < -1f)
+        {
+            escapeEvents++;
+            Debug.Log("BALL_OUT_OF_CAGE t=" + runTime.ToString("F1") + " ball=" + GameBootstrap.Fmt(bp));
+        }
+    }
+}

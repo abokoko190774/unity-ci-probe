@@ -88,6 +88,7 @@ public class Hud : MonoBehaviour
     {
         GameBootstrap g = GameBootstrap.I;
         if (g == null) return;
+        if (Robot.I != null && Robot.I.active) return;
 
         float w = Screen.width;
         float h = Screen.height;
