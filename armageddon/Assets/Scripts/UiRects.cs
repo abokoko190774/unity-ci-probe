@@ -6,20 +6,30 @@ using UnityEngine;
 public class UiRects : MonoBehaviour
 {
     int frames;
+    bool done;
 
     void Update()
     {
+        if (done) return;
         frames++;
-        if (frames < 4) return;
-        enabled = false;
 
-        string play = Centre(MenuUI.playRect);
-        string fire = Centre(TouchUI.fireRect);
-        string jump = Centre(TouchUI.jumpRect);
+        // Wait for the plates to exist, not for a fixed number of frames: a
+        // null RectTransform would log 0,0 and turn the test into taps on the
+        // top-left corner. The frame cap only exists so a broken layout still
+        // produces one honest line instead of silence.
+        bool ready = MenuUI.playRect != null && TouchUI.fireRect != null && Screen.width > 0;
+        if (!ready && frames < 900) return;
+
+        done = true;
+        string play = ready ? Centre(MenuUI.playRect) : "0,0";
+        string fire = ready ? Centre(TouchUI.fireRect) : "0,0";
+        string jump = ready ? Centre(TouchUI.jumpRect) : "0,0";
         int sx = Mathf.RoundToInt(Screen.width * 0.14f);
         int sy = Mathf.RoundToInt(Screen.height * 0.78f);
         Debug.Log("UI_RECTS play=" + play + " fire=" + fire + " jump=" + jump +
-                  " stick=" + sx + "," + sy + " screen=" + Screen.width + "x" + Screen.height);
+                  " stick=" + sx + "," + sy + " screen=" + Screen.width + "x" + Screen.height +
+                  " ready=" + ready + " frames=" + frames);
+        enabled = false;
     }
 
     static string Centre(RectTransform rt)

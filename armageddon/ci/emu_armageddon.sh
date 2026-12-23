@@ -50,7 +50,16 @@ done
 
 # Plate centres come from the game itself (UI_RECTS), so a layout change cannot
 # silently turn this test into taps on empty screen.
-RECTS=$(adb logcat -d | grep "UI_RECTS" | tail -1)
+# Ignore any line whose plates were not actually drawn (0,0) and keep polling.
+RECTS=""
+for i in $(seq 1 20); do
+  LINE=$(adb logcat -d | grep "UI_RECTS" | tail -1)
+  case "$LINE" in
+    *"play=0,0"*) echo "RECTS_NOT_READY yet: $LINE"; sleep 2 ;;
+    *"play="*) RECTS="$LINE"; break ;;
+    *) echo "RECTS_MISSING yet"; sleep 2 ;;
+  esac
+done
 echo "RECTS: $RECTS"
 PLAY=$(echo "$RECTS" | grep -o "play=[0-9]*,[0-9]*" | cut -d= -f2)
 FIRE=$(echo "$RECTS" | grep -o "fire=[0-9]*,[0-9]*" | cut -d= -f2)
