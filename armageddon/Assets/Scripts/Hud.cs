@@ -57,8 +57,23 @@ public class Hud : MonoBehaviour
             new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(120f, 30f), new Vector2(46f, 84f));
     }
 
+    float diagT, fpsAcc;
+    int fpsFrames;
+
     void Update()
     {
+        fpsAcc += Time.unscaledDeltaTime;
+        fpsFrames++;
+        diagT += Time.unscaledDeltaTime;
+        if (diagT >= 2f)
+        {
+            float fps = fpsFrames / Mathf.Max(0.001f, fpsAcc);
+            Debug.Log("DIAG t=" + Time.time.ToString("F1") + " fps=" + fps.ToString("F0") +
+                      " hp=" + GameState.health.ToString("F0") +
+                      " enemies=" + Object.FindObjectsOfType<EnemyAI>().Length +
+                      " score=" + GameState.score);
+            diagT = 0f; fpsAcc = 0f; fpsFrames = 0;
+        }
         if (ammoText != null)
         {
             var w = FindWeapon();

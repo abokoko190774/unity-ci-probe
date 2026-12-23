@@ -110,8 +110,8 @@ public static class ArtPass
         if (sh == null)
         {
             // Never draw a missing shader. No dust is better than magenta dust.
-            var off = ps.emission;
-            off.rateOverTime = 0f;
+            var emOff = ps.emission;
+            emOff.rateOverTime = 0f;
             psr.enabled = false;
             return;
         }

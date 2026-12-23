@@ -97,7 +97,12 @@ public class MenuUI : MonoBehaviour
             Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
     }
 
-    static void OnPlay() { GameState.ResetRun(); Show(false); }
+    static void OnPlay()
+    {
+        GameState.ResetRun();
+        Show(false);
+        Debug.Log("PLAY_STARTED stage=" + GameState.stage);
+    }
     static void OnSettings() { }
     static void OnExit() { GameState.Save(); Application.Quit(); }
 
@@ -105,6 +110,7 @@ public class MenuUI : MonoBehaviour
     {
         IsOpen = open;
         if (canvas != null) canvas.enabled = open;
+        Debug.Log("MENU_SHOWN open=" + open);
         Time.timeScale = open ? 0f : 1f;
     }
 }

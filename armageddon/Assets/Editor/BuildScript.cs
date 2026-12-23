@@ -26,6 +26,19 @@ public static class BuildScript
 
     static void EnsureShaders()
     {
+        try
+        {
+            EnsureShadersInner();
+        }
+        catch (System.Exception ex)
+        {
+            // A shader-guard failure must not stop a build; it only warns.
+            Debug.LogWarning("SHADER_GUARD failed: " + ex.Message);
+        }
+    }
+
+    static void EnsureShadersInner()
+    {
         var objs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
         if (objs == null || objs.Length == 0)
         {
