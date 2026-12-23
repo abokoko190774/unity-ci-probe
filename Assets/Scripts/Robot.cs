@@ -22,6 +22,7 @@ public class Robot : MonoBehaviour
     float[] stillTime;
     float ballStillTime;
     float shootCooldown;
+    float pressClock;
     float skillCooldown;
     float summaryTimer;
     float runTime;
