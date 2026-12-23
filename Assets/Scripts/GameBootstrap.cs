@@ -66,6 +66,18 @@ public class GameBootstrap : MonoBehaviour
     bool wedgeEscaped;
     float wedgeEscapeTime;
 
+    // Corner test: the case the robot only hits by luck. Two players press the
+    // ball into the corner where the goal line meets the side wall, which is
+    // where a sideways pinch escape has nowhere to send it.
+    bool cornerTest;
+    bool cornerStarted;
+    float cornerTimer;
+    float cornerLogTimer;
+    bool cornerEscaped;
+    float cornerEscapeTime;
+    Vector3 cornerPoint;
+    PlayerController cornerA, cornerB;
+
     static readonly float[] KickoffHome = { -2.5f, -5.0f, -8.0f };
     static readonly float[] KickoffAway = { 2.5f, 5.0f, 8.0f };
     static readonly float[] HomeSlot = { -1.2f, -3.5f, -6.0f };
@@ -106,10 +118,12 @@ public class GameBootstrap : MonoBehaviour
             Camera.main.gameObject.AddComponent<AudioListener>();
         }
         wedgeTest = IntentFlag("wedgetest");
+        cornerTest = IntentFlag("cornertest");
         bool robotMode = IntentFlag("robot");
         bool noPinchFix = IntentFlag("nopinchfix");
         Debug.Log("ROBOT_MODE=" + robotMode + " PINCH_FIX=" + (!noPinchFix));
         Debug.Log("WEDGE_TEST_MODE=" + wedgeTest);
+        Debug.Log("CORNER_TEST_MODE=" + cornerTest);
         if (robotMode)
         {
             Robot r = gameObject.AddComponent<Robot>();
@@ -970,6 +984,89 @@ public class GameBootstrap : MonoBehaviour
         }
     }
 
+    void StartCornerTest()
+    {
+        cornerStarted = true;
+        started = true;
+        paused = false;
+        phase = "play";
+        Time.timeScale = 1f;
+        timeLeft = 60f;
+
+        for (int t = 0; t < 2; t++)
+        {
+            PlayerController[] team = t == 0 ? home : away;
+            for (int i = 0; i < team.Length; i++)
+            {
+                if (team[i] == null) continue;
+                team[i].enabled = false;
+                team[i].ResetTo(new Vector3(0f, 0.9f, (i - 1) * 3f + (t == 0 ? 6f : -6f)));
+            }
+        }
+
+        cornerPoint = new Vector3(-(GoalLineX - 0.2f), BallRadius + 0.02f, FieldHalfWidth - 0.2f);
+        Rb.SetVelocity(ball, Vector3.zero);
+        ball.position = cornerPoint;
+        ball.angularVelocity = Vector3.zero;
+
+        // Two players inside the pitch, pressing the ball into the corner.
+        cornerA = home[1];
+        cornerB = home[2];
+        cornerA.ResetTo(cornerPoint + new Vector3(1.5f, 0.69f, 0f));
+        cornerB.ResetTo(cornerPoint + new Vector3(0f, 0.69f, -1.5f));
+
+        cornerEscaped = false;
+        cornerEscapeTime = 0f;
+        cornerTimer = 0f;
+        cornerLogTimer = 0f;
+        Debug.Log("CORNER_TEST_START ball=" + Fmt(ball.position) +
+                  " a=" + Fmt(cornerA.transform.position) + " b=" + Fmt(cornerB.transform.position));
+    }
+
+    void RunCornerTest(float dt)
+    {
+        if (!cornerStarted) StartCornerTest();
+        cornerTimer += dt;
+
+        // Press them in until they are on the ball, then hold.
+        if (cornerTimer < 3.0f)
+        {
+            float u = Mathf.Clamp01(cornerTimer / 1.2f);
+            if (cornerA != null)
+                cornerA.ResetTo(cornerPoint + new Vector3(Mathf.Lerp(1.5f, 0.42f, u), 0.69f, 0f));
+            if (cornerB != null)
+                cornerB.ResetTo(cornerPoint + new Vector3(0f, 0.69f, Mathf.Lerp(-1.5f, -0.42f, u)));
+        }
+
+        cornerLogTimer -= dt;
+        if (cornerLogTimer <= 0f)
+        {
+            cornerLogTimer = 0.25f;
+            Debug.Log("CORNER_TICK t=" + cornerTimer.ToString("F2") + " ball=" + Fmt(ball.position) +
+                      " speed=" + Speed().ToString("F2") +
+                      " fromCorner=" + Flat(ball.position - cornerPoint).ToString("F2") +
+                      " room=" + WallRoom(ball.position).ToString("F2"));
+        }
+
+        // Out of the corner means clear of it by more than a ball's width.
+        if (!cornerEscaped && Flat(ball.position - cornerPoint) > 0.9f)
+        {
+            cornerEscaped = true;
+            cornerEscapeTime = cornerTimer;
+            Debug.Log("CORNER_ESCAPED at=" + cornerEscapeTime.ToString("F2") + " ball=" + Fmt(ball.position) +
+                      " room=" + WallRoom(ball.position).ToString("F2"));
+        }
+
+        if (cornerTimer > 5.0f)
+        {
+            Debug.Log("CORNER_TEST_RESULT escaped=" + cornerEscaped +
+                      " escapeTime=" + cornerEscapeTime.ToString("F2") +
+                      " ball=" + Fmt(ball.position) +
+                      " fromCorner=" + Flat(ball.position - cornerPoint).ToString("F2"));
+            cornerTest = false;
+        }
+    }
+
     void StartWedgeTest()
     {
         wedgeStarted = true;
@@ -1086,6 +1183,13 @@ public class GameBootstrap : MonoBehaviour
         float dt = Time.deltaTime;
 
         if (ball == null) return;
+
+        if (cornerTest)
+        {
+            RunCornerTest(dt);
+            FollowBall(dt);
+            return;
+        }
 
         if (wedgeTest)
         {

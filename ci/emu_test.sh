@@ -200,6 +200,28 @@ adb logcat -d | grep -E "WEDGE_" > frames/wedge.txt || true
 echo "-- wedge log --"
 cat frames/wedge.txt || true
 
+# The corner test: two players press the ball into the corner where the goal
+# line meets the side wall, the one place a sideways pinch escape cannot help.
+echo "== corner pinch test"
+adb shell am force-stop "$PKG" || true
+sleep 2
+adb logcat -c || true
+adb shell am start -n "$ACT" --ez cornertest true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+for i in $(seq 1 20); do
+  if adb logcat -d | grep -q "CORNER_TEST_START"; then echo "CORNER_STARTED after $((i * 2))s"; break; fi
+  sleep 2
+done
+sleep 1
+adb exec-out screencap -p > frames/09_corner_mid.png
+for i in $(seq 1 10); do
+  if adb logcat -d | grep -q "CORNER_TEST_RESULT"; then break; fi
+  sleep 1
+done
+adb exec-out screencap -p > frames/10_corner_end.png
+adb logcat -d | grep -E "CORNER_" > frames/corner.txt || true
+echo "-- corner log --"
+cat frames/corner.txt || true
+
 # The robot tester: it plays through the same Controls a thumb uses and watches
 # for the states that make a game feel broken. Run twice on the same APK, once
 # with the pinch fix and once without, so the watchdog has to catch the original
