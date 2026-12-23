@@ -15,6 +15,7 @@ public class Bootstrap : MonoBehaviour
 
         GameState.Load();
         BuildEnvironment();
+        ArtPass.Apply(Camera.main);
         var player = BuildPlayer();
         CityScatter.Build();
         EnemyAI.SpawnWave(10, player.transform);
@@ -59,7 +60,16 @@ public class Bootstrap : MonoBehaviour
         var tex = Resources.Load<Texture2D>("tex/asphalt_diff");
         if (tex != null) { mat.mainTexture = tex; mat.mainTextureScale = new Vector2(40f, 80f); }
         mat.color = tex != null ? Color.white : new Color(0.20f, 0.19f, 0.18f);
-        mat.SetFloat("_Glossiness", 0.12f);
+        var nrm = Resources.Load<Texture2D>("tex/asphalt_nor");
+        if (nrm != null)
+        {
+            mat.SetTexture("_BumpMap", nrm);
+            mat.SetTextureScale("_BumpMap", new Vector2(40f, 80f));
+            mat.EnableKeyword("_NORMALMAP");
+        }
+        var ao = Resources.Load<Texture2D>("tex/asphalt_ao");
+        if (ao != null) mat.SetTexture("_OcclusionMap", ao);
+        mat.SetFloat("_Glossiness", 0.10f);
         ground.GetComponent<Renderer>().sharedMaterial = mat;
     }
 

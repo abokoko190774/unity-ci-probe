@@ -6,7 +6,8 @@ public class Hud : MonoBehaviour
     static Hud inst;
     static Text ammoText, stageText, scoreText, healthText;
     static Image healthFill, hitMarker, damageVignette, crosshair;
-    static float hitT, dmgT;
+    static float hitT, dmgT, healthBarWidth;
+    static Weapon cachedWeapon;
 
     public static void Build()
     {
@@ -38,11 +39,13 @@ public class Hud : MonoBehaviour
             new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(360f, 26f), new Vector2(46f, 54f));
         healthFill = Img(barBg.transform, "HealthFill", new Color(0.78f, 0.16f, 0.12f, 1f),
             Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero);
-        healthFill.type = Image.Type.Filled;
-        healthFill.fillMethod = Image.FillMethod.Horizontal;
-        healthFill.fillAmount = 1f;
-        healthFill.rectTransform.offsetMin = new Vector2(3f, 3f);
-        healthFill.rectTransform.offsetMax = new Vector2(-3f, -3f);
+        var hrt = healthFill.rectTransform;
+        hrt.anchorMin = new Vector2(0f, 0f);
+        hrt.anchorMax = new Vector2(1f, 1f);
+        hrt.pivot = new Vector2(0f, 0.5f);
+        hrt.offsetMin = new Vector2(3f, 3f);
+        hrt.offsetMax = new Vector2(-3f, -3f);
+        healthBarWidth = 354f;
 
         ammoText = Txt(go.transform, "Ammo", "30 / 210", 34, TextAnchor.LowerRight,
             new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(420f, 60f), new Vector2(-46f, 44f));
@@ -61,7 +64,11 @@ public class Hud : MonoBehaviour
             var w = FindWeapon();
             if (w != null) ammoText.text = w.mag + " / " + w.reserve;
         }
-        if (healthFill != null) healthFill.fillAmount = Mathf.Clamp01(GameState.health / GameState.maxHealth);
+        if (healthFill != null)
+        {
+            var hrt = healthFill.rectTransform;
+            hrt.anchorMax = new Vector2(Mathf.Clamp01(GameState.health / GameState.maxHealth), 1f);
+        }
         if (healthText != null) healthText.text = Mathf.CeilToInt(GameState.health).ToString();
         if (stageText != null) stageText.text = "STAGE " + GameState.stage;
         if (scoreText != null) scoreText.text = GameState.score.ToString("000000");
@@ -74,8 +81,10 @@ public class Hud : MonoBehaviour
 
     static Weapon FindWeapon()
     {
+        if (cachedWeapon != null) return cachedWeapon;
         var p = GameObject.Find("Player");
-        return p != null ? p.GetComponentInChildren<Weapon>() : null;
+        if (p != null) cachedWeapon = p.GetComponentInChildren<Weapon>();
+        return cachedWeapon;
     }
 
     public static void HitMarker() { hitT = 1f; }

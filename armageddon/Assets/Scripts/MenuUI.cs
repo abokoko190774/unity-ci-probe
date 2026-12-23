@@ -33,13 +33,15 @@ public class MenuUI : MonoBehaviour
         go.AddComponent<GraphicRaycaster>();
         inst = go.AddComponent<MenuUI>();
 
-        var bgTex = Resources.Load<Texture2D>("tex/menu_bg");
-        var bg = Hud.Img(go.transform, "Plate", Color.white,
-            Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-        if (bgTex != null)
-            bg.sprite = Sprite.Create(bgTex, new Rect(0f, 0f, bgTex.width, bgTex.height), new Vector2(0.5f, 0.5f));
-        else
-            bg.color = new Color(0.05f, 0.07f, 0.10f);
+        var bgGo = new GameObject("Plate");
+        bgGo.transform.SetParent(go.transform, false);
+        var bg = bgGo.AddComponent<RawImage>();
+        bg.raycastTarget = false;
+        bg.texture = Resources.Load<Texture2D>("tex/menu_bg");
+        bg.color = bg.texture != null ? Color.white : new Color(0.05f, 0.07f, 0.10f);
+        var bgrt = bg.rectTransform;
+        bgrt.anchorMin = Vector2.zero; bgrt.anchorMax = Vector2.one;
+        bgrt.offsetMin = Vector2.zero; bgrt.offsetMax = Vector2.zero;
 
         var title = Hud.Txt(go.transform, "Title", "ARMAGEDDON", 96, TextAnchor.MiddleCenter,
             new Vector2(0.14f, 0.70f), new Vector2(0.86f, 0.90f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);

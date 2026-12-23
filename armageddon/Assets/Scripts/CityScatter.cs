@@ -72,6 +72,7 @@ public static class CityScatter
         }
 
         BuildWall(root.transform, mat);
+        BuildSkyline(root.transform);
     }
 
     // Bimodal skyline carried over from the Godot build: 30% low, 50% mid, 20% tall.
@@ -81,6 +82,28 @@ public static class CityScatter
         if (r < 0.30) return Mathf.Lerp(5.5f, 11f, (float)rng.NextDouble());
         if (r < 0.80) return Mathf.Lerp(12f, 26f, (float)rng.NextDouble());
         return Mathf.Lerp(28f, 44f, (float)rng.NextDouble());
+    }
+
+    // Distant silhouettes outside the wall so the horizon is not empty sky.
+    static void BuildSkyline(Transform parent)
+    {
+        var mat = new Material(Shader.Find("Standard"));
+        mat.color = new Color(0.085f, 0.095f, 0.11f);
+        var rng = new System.Random(771);
+        for (int i = 0; i < 70; i++)
+        {
+            float a = (float)(rng.NextDouble() * Mathf.PI * 2.0);
+            float r = 430f + (float)rng.NextDouble() * 170f;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.transform.SetParent(parent);
+            go.transform.position = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+            float h = 18f + (float)rng.NextDouble() * 62f;
+            go.transform.localScale = new Vector3(14f + (float)rng.NextDouble() * 26f, h, 14f + (float)rng.NextDouble() * 26f);
+            go.transform.position += Vector3.up * h * 0.5f;
+            go.transform.rotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 90.0), 0f);
+            var col = go.GetComponent<Collider>(); if (col != null) Object.Destroy(col);
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+        }
     }
 
     static void BuildWall(Transform parent, Material mat)

@@ -32,6 +32,11 @@ public class EnemyAI : MonoBehaviour
             var m = Instantiate(prefab, root.transform);
             m.transform.localPosition = Vector3.zero;
             foreach (var c in m.GetComponentsInChildren<Collider>()) Destroy(c);
+            foreach (var r in m.GetComponentsInChildren<Renderer>())
+            {
+                var mat = r.material;
+                if (mat.HasProperty("_Color")) mat.color = new Color(0.72f, 0.74f, 0.70f);
+            }
         }
         else
         {
@@ -46,8 +51,11 @@ public class EnemyAI : MonoBehaviour
         root.AddComponent<EnemyAI>();
     }
 
+    Transform body;
+
     void Start()
     {
+        body = transform.childCount > 0 ? transform.GetChild(0) : null;
         wanderTarget = transform.position;
         nextWander = 0f;
         lastPos = transform.position;
@@ -102,6 +110,14 @@ public class EnemyAI : MonoBehaviour
         flat.x = Mathf.Clamp(flat.x, -CityScatter.HalfW + 4f, CityScatter.HalfW - 4f);
         flat.z = Mathf.Clamp(flat.z, -CityScatter.HalfL + 4f, CityScatter.HalfL - 4f);
         transform.position = new Vector3(flat.x, 0f, flat.z);
+
+        if (body != null)
+        {
+            float spd = (sees ? run : walk);
+            float bob = Mathf.Sin(Time.time * (sees ? 9f : 5f)) * 0.045f * Mathf.Clamp01(spd / run);
+            body.localPosition = new Vector3(0f, Mathf.Abs(bob), 0f);
+            body.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 4.5f) * 1.6f);
+        }
 
         stuckT += dt;
         if (stuckT > 2f)
