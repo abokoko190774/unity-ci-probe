@@ -705,7 +705,15 @@ public class GameBootstrap : MonoBehaviour
         }
 
         pinchLogTimer -= dt;
-        if (hits < 2 || first == null || second == null) return;
+        if (hits < 2 || first == null || second == null)
+        {
+            // One player can also trap the ball by holding it against the cage,
+            // which the robot found in the corner by the away goal: two bodies
+            // are not needed when a wall does the second body's job. Roll the
+            // ball along the wall, away from whoever is pressing it.
+            ResolveWallTrap(dt);
+            return;
+        }
 
         Vector3 axis = second.transform.position - first.transform.position;
         axis.y = 0f;
@@ -737,6 +745,59 @@ public class GameBootstrap : MonoBehaviour
             Debug.Log("BALL_SQUEEZE a=" + first.name + " b=" + second.name +
                       " depth=" + deepest.ToString("F3") + " escape=" + Fmt(escape) +
                       " speed=" + Speed().ToString("F2"));
+        }
+    }
+
+    float wallTrapTimer;
+
+    void ResolveWallTrap(float dt)
+    {
+        if (ball == null) return;
+        Vector3 bp = ball.position;
+        // A ball inside the goal is not trapped, it has been scored.
+        if (Mathf.Abs(bp.x) > GoalLineX - 0.15f) return;
+        float room = WallRoom(bp);
+        if (room > 0.75f) return;
+
+        PlayerController presser = null;
+        float bestD = float.MaxValue;
+        for (int t = 0; t < 2; t++)
+        {
+            PlayerController[] team = t == 0 ? home : away;
+            for (int i = 0; i < team.Length; i++)
+            {
+                PlayerController p = team[i];
+                if (p == null) continue;
+                float d = Flat(bp - p.transform.position);
+                if (d < 0.85f && d < bestD) { bestD = d; presser = p; }
+            }
+        }
+        if (presser == null) return;
+
+        // Roll it along the wall, away from the presser, and a little inwards.
+        Vector3 away = bp - presser.transform.position;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.01f) away = Vector3.right;
+        away.Normalize();
+        Vector3 along = Vector3.Cross(Vector3.up, away).normalized;
+        if (Vector3.Dot(along, away) < 0f) along = -along;
+
+        Vector3 inward = Vector3.zero;
+        if (GoalLineX - Mathf.Abs(bp.x) < FieldHalfWidth - Mathf.Abs(bp.z))
+            inward = new Vector3(-Mathf.Sign(bp.x), 0f, 0f);
+        else
+            inward = new Vector3(0f, 0f, -Mathf.Sign(bp.z));
+
+        Vector3 v = Rb.GetVelocity(ball);
+        if (Flat(v) < 1.2f)
+        {
+            Rb.SetVelocity(ball, v + along * 2.6f + inward * 1.4f + Vector3.up * 0.2f);
+            wallTrapTimer -= dt;
+            if (wallTrapTimer <= 0f)
+            {
+                wallTrapTimer = 0.8f;
+                Debug.Log("CORNER_RELEASE ball=" + Fmt(bp) + " by=" + presser.name + " room=" + room.ToString("F2"));
+            }
         }
     }
 
@@ -954,12 +1015,20 @@ public class GameBootstrap : MonoBehaviour
                       " b=" + (wedgeB != null ? Fmt(wedgeB.transform.position) : "null"));
         }
 
-        if (!wedgeEscaped && Flat(ball.position - wedgeStartBallPos) > 0.9f)
+        // Escaped means the ball is out of the pocket: clear of both players and
+        // pushed off the line between them. A hard squeeze throws it metres, a
+        // patient one only rolls it clear, and both are the fix working.
+        bool clear = true;
+        if (wedgeA != null && Flat(ball.position - wedgeA.transform.position) < 0.52f) clear = false;
+        if (wedgeB != null && Flat(ball.position - wedgeB.transform.position) < 0.52f) clear = false;
+        if (!wedgeEscaped && clear && Flat(ball.position - wedgeStartBallPos) > 0.35f)
         {
             wedgeEscaped = true;
             wedgeEscapeTime = wedgeTimer;
             Debug.Log("WEDGE_ESCAPED at=" + wedgeEscapeTime.ToString("F2") + " ball=" + Fmt(ball.position) +
-                      " speed=" + Speed().ToString("F2"));
+                      " speed=" + Speed().ToString("F2") +
+                      " da=" + (wedgeA != null ? Flat(ball.position - wedgeA.transform.position).ToString("F2") : "-") +
+                      " db=" + (wedgeB != null ? Flat(ball.position - wedgeB.transform.position).ToString("F2") : "-"));
         }
 
         if (wedgeTimer > 4.0f)
