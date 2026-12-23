@@ -6,3 +6,12 @@ UserSettings/
 build/
 *.csproj
 *.sln
+
+# never commit signing material or licence files
+*.jks
+*.keystore
+*.p12
+*.pfx
+KEYSTORE_PASS
+licenses/
+*.entitlement
