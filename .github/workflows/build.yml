@@ -3,6 +3,15 @@ name: Unity Android build
 on:
   push:
     branches: [main]
+    # Only this game's own folders. Another project lives in this repository
+    # under armageddon/ and has its own workflow; a push there must not start a
+    # Unity build of this game.
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - 'ci/**'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
 
 jobs:
