@@ -168,7 +168,12 @@ public class Robot : MonoBehaviour
                 lastPos[idx] = pos;
 
                 bool trying = (p == g.active && Controls.Joy.sqrMagnitude > 0.2f);
-                if (moved < 0.02f && (trying || t == 1))
+                // An AI standing still is only a fault when the ball is close
+                // enough that he should be chasing it. A keeper on his line is
+                // not stuck, and counting him made this number useless.
+                bool shouldChase = p.IsAi && g.ball != null &&
+                                   Vector3.Distance(pos, g.ball.position) < 5f;
+                if (moved < 0.02f && (trying || shouldChase))
                 {
                     stillTime[idx] += dt;
                     if (stillTime[idx] > 2.0f && stillTime[idx] < 2.1f)

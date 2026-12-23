@@ -95,6 +95,7 @@ public class GameBootstrap : MonoBehaviour
         BuildActiveMarker();
         SetupCamera();
         gameObject.AddComponent<Hud>();
+        StartCoroutine(MaterialAudit());
 
         timeLeft = matchLength;
         phase = "menu";
@@ -116,6 +117,45 @@ public class GameBootstrap : MonoBehaviour
 
         Debug.Log("GAME_BOOT football-trial-3v3 device=" + SystemInfo.deviceModel +
                   " screen=" + Screen.width + "x" + Screen.height + " gfx=" + SystemInfo.graphicsDeviceType);
+    }
+
+    // A renderer with no shader draws magenta, which is how the character
+    // template showed up standing at the origin while it was still loading.
+    // This names anything in the scene that is in that state, so a magenta body
+    // is caught by the log instead of by eye in a screenshot.
+    System.Collections.IEnumerator MaterialAudit()
+    {
+        float[] when = { 4f, 12f, 40f };
+        float waited = 0f;
+        for (int k = 0; k < when.Length; k++)
+        {
+            yield return new WaitForSeconds(when[k] - waited);
+            waited = when[k];
+            Renderer[] rs = Object.FindObjectsOfType<Renderer>();
+            int bad = 0;
+            for (int i = 0; i < rs.Length; i++)
+            {
+                Material m = rs[i].sharedMaterial;
+                bool missing = m == null || m.shader == null || !m.shader.isSupported;
+                if (!missing) continue;
+                bad++;
+                Debug.Log("MAT_BAD at=" + when[k].ToString("F0") + " obj=" + PathOf(rs[i].transform) +
+                          " live=" + rs[i].gameObject.activeInHierarchy +
+                          " mat=" + (m == null ? "null" : m.name));
+            }
+            Debug.Log("MAT_AUDIT at=" + when[k].ToString("F0") + " renderers=" + rs.Length + " bad=" + bad);
+        }
+    }
+
+    static string PathOf(Transform t)
+    {
+        string s = t.name;
+        while (t.parent != null)
+        {
+            t = t.parent;
+            s = t.name + "/" + s;
+        }
+        return s;
     }
 
     // ---------- materials ----------
@@ -779,8 +819,11 @@ public class GameBootstrap : MonoBehaviour
             {
                 float u = x / (float)(size - 1);
                 float v = y / (float)(size - 1);
-                bool inside = Mathf.Abs(v - (0.30f + u * 0.55f)) < 0.11f ||
-                              Mathf.Abs(v - (0.30f + (1f - u) * 0.55f)) < 0.11f;
+                // A solid triangle pointing down at the player's head, not a
+                // cross: the two bands of a chevron read as an X from the camera.
+                float edge = Mathf.Abs(u - 0.5f) * 2f;
+                float bottom = 0.10f + edge * 0.66f;
+                bool inside = v > bottom && v < 0.92f;
                 t.SetPixel(x, y, inside ? new Color(1f, 1f, 1f, 1f) : new Color(1f, 1f, 1f, 0f));
             }
         }

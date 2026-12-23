@@ -131,7 +131,11 @@ public class PlayerVisual : MonoBehaviour
         }
         loading = true;
         string dir = Application.streamingAssetsPath;
+        // Build the template hidden. While it loads it holds the glTF importer's
+        // own materials, whose shader is not in the build, so a visible template
+        // draws as a magenta unscaled body standing at the world origin.
         GameObject root = new GameObject("CharacterTemplate");
+        root.SetActive(false);
 
         GltfImport body = new GltfImport();
         bool ok = await body.Load(Combine(dir, "body.glb"));
@@ -154,6 +158,7 @@ public class PlayerVisual : MonoBehaviour
                 continue;
             }
             GameObject temp = new GameObject(Clothing[i]);
+            temp.SetActive(false);
             if (await cloth.InstantiateMainSceneAsync(temp.transform)) AttachClothing(root, temp, Clothing[i]);
             else Object.Destroy(temp);
         }

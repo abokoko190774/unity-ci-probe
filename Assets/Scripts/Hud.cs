@@ -517,7 +517,7 @@ public class Hud : MonoBehaviour
         st.fontSize = Mathf.RoundToInt(h * 0.024f);
         st.fontStyle = FontStyle.Bold;
         st.normal.textColor = new Color(0.80f, 0.86f, 0.95f, 0.95f);
-        GUI.Label(new Rect(pad.x + 2f, pad.y + pad.height + 2f, pad.width, h * 0.04f), "CAGE 3V3  \u00b7  STREET", st);
+        GUI.Label(new Rect(pad.x + 2f, pad.y + pad.height + 2f, pad.width * 2.4f, h * 0.04f), "CAGE 3V3  \u00b7  STREET", st);
     }
 
     static Vector2 MapPoint(Vector3 world, Rect box)
