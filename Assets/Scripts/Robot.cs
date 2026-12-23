@@ -15,7 +15,7 @@ public class Robot : MonoBehaviour
     public static Robot I;
 
     public bool active;
-    bool fixDisabled;
+    public bool fixDisabled;
 
     GameBootstrap g;
     Vector3[] lastPos;

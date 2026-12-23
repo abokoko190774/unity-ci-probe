@@ -252,7 +252,7 @@ public class PlayerController : MonoBehaviour
         JustKicked = true;
         passCooldown = ai ? 1.4f : 0.45f;
         kickCooldown = ai ? 1.4f : 0.45f;
-        if (Sfx.I != null) Sfx.I.Kick(power);
+        if (Sfx.I != null) Sfx.I.Kick(4.8f);
         Debug.Log("PASS by=" + (ai ? "opponent" : "player") + " to=" + (mate != null ? ("slot" + mate.Slot) : "space") +
                   " ballPos=" + GameBootstrap.Fmt(bp) + " dir=" + GameBootstrap.Fmt(dir));
     }
