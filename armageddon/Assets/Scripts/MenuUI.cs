@@ -103,6 +103,9 @@ public class MenuUI : MonoBehaviour
     static void OnPlay()
     {
         GameState.ResetRun();
+        // Do not rely on the click handler alone to unpause: if any path into
+        // play leaves timeScale at 0 the game looks frozen with no error.
+        Time.timeScale = 1f;
         Show(false);
         Debug.Log("PLAY_STARTED stage=" + GameState.stage);
     }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 // M1 scene assembly. Builds the world at runtime so the repo stays small and
 // the build script only has to create one empty scene with this component.
@@ -19,12 +20,27 @@ public class Bootstrap : MonoBehaviour
         var player = BuildPlayer();
         CityScatter.Build();
         EnemyAI.SpawnWave(10, player.transform);
+        EnsureEventSystem();
         Hud.Build();
         TouchUI.Build();
         MenuUI.Build();
         MenuUI.Show(true);
         Debug.Log("GAME_BOOT unity-m1 build=" + Application.version);
         gameObject.AddComponent<UiRects>();
+    }
+
+    // uGUI buttons route nothing without an EventSystem in the scene: the menu
+    // draws, Time.timeScale stays 0, and PLAY can never be clicked. This project
+    // uses the legacy input manager (no com.unity.inputsystem in the manifest),
+    // so the module is StandaloneInputModule; if the project ever moves to the
+    // new input system this has to become InputSystemUIInputModule.
+    void EnsureEventSystem()
+    {
+        if (EventSystem.current != null) return;
+        var go = new GameObject("EventSystem");
+        go.AddComponent<EventSystem>();
+        var module = go.AddComponent<StandaloneInputModule>();
+        Debug.Log("EVENTSYSTEM_READY module=" + module.GetType().Name + " backend=legacy");
     }
 
     void BuildEnvironment()
