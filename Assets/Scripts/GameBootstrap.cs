@@ -47,6 +47,25 @@ public class GameBootstrap : MonoBehaviour
     float diagTimer;
     bool restLogged;
 
+    // ball pinch resolution
+    Collider ballCollider;
+    float pinchLogTimer;
+
+    // active player marker
+    GameObject activeMarker;
+    Transform markerRing, markerChevron;
+    Material markerRingMat, markerChevronMat;
+
+    // repeatable ball-pinch test, launched with an intent extra
+    bool wedgeTest;
+    bool wedgeStarted;
+    float wedgeTimer;
+    float wedgeLogTimer;
+    PlayerController wedgeA, wedgeB;
+    Vector3 wedgeStartBallPos;
+    bool wedgeEscaped;
+    float wedgeEscapeTime;
+
     static readonly float[] KickoffHome = { -2.5f, -5.0f, -8.0f };
     static readonly float[] KickoffAway = { 2.5f, 5.0f, 8.0f };
     static readonly float[] HomeSlot = { -1.2f, -3.5f, -6.0f };
@@ -73,6 +92,7 @@ public class GameBootstrap : MonoBehaviour
         BuildGoal(-1f);
         BuildBall();
         BuildPlayers();
+        BuildActiveMarker();
         SetupCamera();
         gameObject.AddComponent<Hud>();
 
@@ -83,6 +103,8 @@ public class GameBootstrap : MonoBehaviour
         {
             Camera.main.gameObject.AddComponent<AudioListener>();
         }
+        wedgeTest = IntentFlag("wedgetest");
+        Debug.Log("WEDGE_TEST_MODE=" + wedgeTest);
         Debug.Log("GAME_BOOT football-trial-3v3 device=" + SystemInfo.deviceModel +
                   " screen=" + Screen.width + "x" + Screen.height + " gfx=" + SystemInfo.graphicsDeviceType);
     }
@@ -573,7 +595,305 @@ public class GameBootstrap : MonoBehaviour
         cam.transform.LookAt(new Vector3(0f, 0.5f, 0f));
     }
 
+
+    // ---------- ball pinch ----------
+
+    // Two players converging on the ball used to leave it wedged between their
+    // capsules until one of them jumped. The player capsule is 0.29 m across at
+    // ball height, so two players standing 0.6 m apart present a pocket about
+    // 0.02 m wide for a 0.42 m ball: PhysX has no valid separation, pushes the
+    // ball out of one capsule straight into the other, and it settles there
+    // jittering. A real ball squirts out sideways, along the axis neither body
+    // covers, so that is what the ball is told to do here.
+    void FixedUpdate()
+    {
+        if (ball == null) return;
+        if (!started || paused) return;
+        if (phase != "play") return;
+        ResolveBallPinch(Time.fixedDeltaTime);
+    }
+
+    void ResolveBallPinch(float dt)
+    {
+        if (ballCollider == null) ballCollider = ball.GetComponent<Collider>();
+        if (ballCollider == null) return;
+
+        Vector3 bp = ball.position;
+        Quaternion br = ball.rotation;
+
+        int hits = 0;
+        PlayerController first = null, second = null;
+        float deepest = 0f;
+
+        for (int t = 0; t < 2; t++)
+        {
+            PlayerController[] team = t == 0 ? home : away;
+            for (int i = 0; i < team.Length; i++)
+            {
+                PlayerController p = team[i];
+                if (p == null) continue;
+                Collider pc = p.GetComponent<Collider>();
+                if (pc == null) continue;
+                Vector3 dir;
+                float dist;
+                if (!Physics.ComputePenetration(ballCollider, bp, br, pc, p.transform.position, p.transform.rotation, out dir, out dist)) continue;
+                if (dist < 0.012f) continue;
+                hits++;
+                if (first == null) first = p;
+                else if (second == null) second = p;
+                if (dist > deepest) deepest = dist;
+            }
+        }
+
+        pinchLogTimer -= dt;
+        if (hits < 2 || first == null || second == null) return;
+
+        Vector3 axis = second.transform.position - first.transform.position;
+        axis.y = 0f;
+        if (axis.sqrMagnitude < 0.01f) axis = Vector3.right;
+        axis.Normalize();
+        Vector3 escape = Vector3.Cross(axis, Vector3.up).normalized;
+
+        Vector3 mid = (first.transform.position + second.transform.position) * 0.5f;
+        float side = Vector3.Dot(bp - mid, escape);
+        if (Mathf.Abs(side) < 0.06f) side = AwayFromCrowd(mid, escape);
+        if (side < 0f) escape = -escape;
+
+        Vector3 v = Rb.GetVelocity(ball);
+        float squeeze = Mathf.Clamp(deepest * 16f, 2.8f, 6.0f);
+        float along = Vector3.Dot(v, escape);
+        if (along < squeeze)
+        {
+            Rb.SetVelocity(ball, v + escape * (squeeze - along) + Vector3.up * 0.30f);
+        }
+
+        if (pinchLogTimer <= 0f)
+        {
+            pinchLogTimer = 0.4f;
+            Debug.Log("BALL_SQUEEZE a=" + first.name + " b=" + second.name +
+                      " depth=" + deepest.ToString("F3") + " escape=" + Fmt(escape) +
+                      " speed=" + Speed().ToString("F2"));
+        }
+    }
+
+    float AwayFromCrowd(Vector3 mid, Vector3 escape)
+    {
+        Vector3 sum = Vector3.zero;
+        int n = 0;
+        for (int t = 0; t < 2; t++)
+        {
+            PlayerController[] team = t == 0 ? home : away;
+            for (int i = 0; i < team.Length; i++)
+            {
+                if (team[i] == null) continue;
+                Vector3 d = team[i].transform.position - mid;
+                if (d.sqrMagnitude < 0.04f) continue;
+                sum += team[i].transform.position;
+                n++;
+            }
+        }
+        if (n == 0) return 1f;
+        Vector3 avg = sum / n;
+        return Vector3.Dot(avg - mid, escape) > 0f ? -1f : 1f;
+    }
+
+    // ---------- active player marker ----------
+
+    void BuildActiveMarker()
+    {
+        Shader sh = Shader.Find("Sprites/Default");
+        if (sh == null) sh = Shader.Find("Unlit/Transparent");
+        if (sh == null) sh = Shader.Find("Legacy Shaders/Diffuse");
+        if (sh == null) return;
+
+        activeMarker = new GameObject("ActiveMarker");
+
+        markerRingMat = new Material(sh);
+        markerRingMat.mainTexture = RingTexture(96);
+        markerRingMat.color = new Color(1f, 0.90f, 0.20f, 1f);
+        GameObject ring = Prim(PrimitiveType.Quad, "Ring", Vector3.zero,
+            new Vector3(1.55f, 1.55f, 1f), Quaternion.Euler(90f, 0f, 0f), markerRingMat, false);
+        ring.transform.SetParent(activeMarker.transform, false);
+        ring.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+        markerRing = ring.transform;
+
+        markerChevronMat = new Material(sh);
+        markerChevronMat.mainTexture = ChevronTexture(64);
+        markerChevronMat.color = new Color(1f, 0.90f, 0.20f, 1f);
+        GameObject chev = Prim(PrimitiveType.Quad, "Chevron", Vector3.zero,
+            new Vector3(0.34f, 0.34f, 1f), Quaternion.identity, markerChevronMat, false);
+        chev.transform.SetParent(activeMarker.transform, false);
+        markerChevron = chev.transform;
+
+        activeMarker.SetActive(false);
+        Debug.Log("ACTIVE_MARKER_BUILT");
+    }
+
+    static Texture2D RingTexture(int size)
+    {
+        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        t.wrapMode = TextureWrapMode.Clamp;
+        t.filterMode = FilterMode.Bilinear;
+        float c = (size - 1) * 0.5f;
+        float outer = size * 0.47f;
+        float inner = size * 0.33f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
+                float a = Mathf.Clamp01(Mathf.Min(outer - d, d - inner) + 1f);
+                t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        }
+        t.Apply();
+        return t;
+    }
+
+    static Texture2D ChevronTexture(int size)
+    {
+        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        t.wrapMode = TextureWrapMode.Clamp;
+        t.filterMode = FilterMode.Bilinear;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float u = x / (float)(size - 1);
+                float v = y / (float)(size - 1);
+                bool inside = Mathf.Abs(v - (0.30f + u * 0.55f)) < 0.11f ||
+                              Mathf.Abs(v - (0.30f + (1f - u) * 0.55f)) < 0.11f;
+                t.SetPixel(x, y, inside ? new Color(1f, 1f, 1f, 1f) : new Color(1f, 1f, 1f, 0f));
+            }
+        }
+        t.Apply();
+        return t;
+    }
+
+    void UpdateActiveMarker(float dt)
+    {
+        if (activeMarker == null) return;
+        if (active == null || !started || phase == "fulltime")
+        {
+            if (activeMarker.activeSelf) activeMarker.SetActive(false);
+            return;
+        }
+        if (!activeMarker.activeSelf) activeMarker.SetActive(true);
+
+        Vector3 p = active.transform.position;
+        activeMarker.transform.position = new Vector3(p.x, 0f, p.z);
+        if (markerRing != null)
+        {
+            float pulse = 1f + Mathf.Sin(Time.time * 5f) * 0.05f;
+            markerRing.localScale = new Vector3(1.55f * pulse, 1.55f * pulse, 1f);
+            markerRing.localPosition = new Vector3(0f, 0.03f, 0f);
+        }
+        if (markerChevron != null && cam != null)
+        {
+            Vector3 head = new Vector3(p.x, p.y + 1.02f + Mathf.Sin(Time.time * 4f) * 0.03f, p.z);
+            markerChevron.position = head;
+            markerChevron.rotation = Quaternion.LookRotation(head - cam.transform.position, Vector3.up);
+        }
+    }
+
+    // ---------- ball pinch test ----------
+
+    static bool IntentFlag(string name)
+    {
+        try
+        {
+            using (AndroidJavaClass up = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (AndroidJavaObject activity = up.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (AndroidJavaObject intent = activity.Call<AndroidJavaObject>("getIntent"))
+            {
+                return intent != null && intent.Call<bool>("getBooleanExtra", name, false);
+            }
+        }
+        catch (System.Exception)
+        {
+            return false;
+        }
+    }
+
+    void StartWedgeTest()
+    {
+        wedgeStarted = true;
+        started = true;
+        paused = false;
+        phase = "play";
+        Time.timeScale = 1f;
+        timeLeft = 60f;
+
+        for (int t = 0; t < 2; t++)
+        {
+            PlayerController[] team = t == 0 ? home : away;
+            for (int i = 0; i < team.Length; i++)
+            {
+                if (team[i] == null) continue;
+                team[i].enabled = false;
+                team[i].ResetTo(new Vector3(0f, 0.9f, (i - 1) * 3f + (t == 0 ? 9f : -9f)));
+            }
+        }
+
+        Rb.SetVelocity(ball, Vector3.zero);
+        ball.position = new Vector3(0f, BallRadius + 0.02f, 0f);
+        ball.angularVelocity = Vector3.zero;
+
+        wedgeA = home[1];
+        wedgeB = away[1];
+        wedgeA.ResetTo(new Vector3(-1.25f, 0.9f, 0f));
+        wedgeB.ResetTo(new Vector3(1.25f, 0.9f, 0f));
+
+        wedgeStartBallPos = ball.position;
+        wedgeEscaped = false;
+        wedgeEscapeTime = 0f;
+        wedgeTimer = 0f;
+        wedgeLogTimer = 0f;
+        Debug.Log("WEDGE_TEST_START ball=" + Fmt(ball.position) + " a=" + Fmt(wedgeA.transform.position) + " b=" + Fmt(wedgeB.transform.position));
+    }
+
+    void RunWedgeTest(float dt)
+    {
+        if (!wedgeStarted) StartWedgeTest();
+        wedgeTimer += dt;
+
+        if (wedgeTimer < 3.0f)
+        {
+            if (wedgeA != null) Rb.SetVelocity(wedgeA.GetComponent<Rigidbody>(), new Vector3(4.2f, Rb.GetVelocity(wedgeA.GetComponent<Rigidbody>()).y, 0f));
+            if (wedgeB != null) Rb.SetVelocity(wedgeB.GetComponent<Rigidbody>(), new Vector3(-4.2f, Rb.GetVelocity(wedgeB.GetComponent<Rigidbody>()).y, 0f));
+        }
+        else
+        {
+            if (wedgeA != null) Rb.SetVelocity(wedgeA.GetComponent<Rigidbody>(), Vector3.zero);
+            if (wedgeB != null) Rb.SetVelocity(wedgeB.GetComponent<Rigidbody>(), Vector3.zero);
+        }
+
+        wedgeLogTimer -= dt;
+        if (wedgeLogTimer <= 0f)
+        {
+            wedgeLogTimer = 0.25f;
+            Debug.Log("WEDGE_TICK t=" + wedgeTimer.ToString("F2") + " ball=" + Fmt(ball.position) +
+                      " speed=" + Speed().ToString("F2") + " moved=" + Flat(ball.position - wedgeStartBallPos).ToString("F2"));
+        }
+
+        if (!wedgeEscaped && Flat(ball.position - wedgeStartBallPos) > 0.9f)
+        {
+            wedgeEscaped = true;
+            wedgeEscapeTime = wedgeTimer;
+            Debug.Log("WEDGE_ESCAPED at=" + wedgeEscapeTime.ToString("F2") + " ball=" + Fmt(ball.position) +
+                      " speed=" + Speed().ToString("F2"));
+        }
+
+        if (wedgeTimer > 4.0f)
+        {
+            Debug.Log("WEDGE_TEST_RESULT escaped=" + wedgeEscaped + " escapeTime=" + wedgeEscapeTime.ToString("F2") +
+                      " ball=" + Fmt(ball.position) + " moved=" + Flat(ball.position - wedgeStartBallPos).ToString("F2"));
+            wedgeTest = false;
+        }
+    }
+
     // ---------- match flow ----------
+
 
     public void StartMatch()
     {
@@ -600,6 +920,17 @@ public class GameBootstrap : MonoBehaviour
         float dt = Time.deltaTime;
 
         if (ball == null) return;
+
+        if (wedgeTest)
+        {
+            RunWedgeTest(dt);
+            UpdateActiveMarker(dt);
+            FollowBall(dt);
+            if (ballShadow != null) ballShadow.position = new Vector3(ball.position.x, 0.015f, ball.position.z);
+            return;
+        }
+
+        UpdateActiveMarker(dt);
 
         if (!started)
         {

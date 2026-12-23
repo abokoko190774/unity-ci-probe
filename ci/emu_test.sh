@@ -179,6 +179,27 @@ if adb logcat -d | grep -q "GOAL scorer=player"; then SCORED=1; fi
 echo "== final frames"
 adb exec-out screencap -p > frames/06_final.png
 
+# The ball-pinch test: two men driven straight at the ball from opposite sides,
+# which is the situation that used to leave it wedged between them.
+echo "== ball pinch test"
+adb shell am force-stop "$PKG" || true
+sleep 2
+ACT=$(adb shell cmd package resolve-activity --brief "$PKG" | tail -1 | tr -d '\r')
+echo "activity: $ACT"
+adb logcat -c || true
+adb shell am start -n "$ACT" --ez wedgetest true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+for i in $(seq 1 20); do
+  if adb logcat -d | grep -q "WEDGE_TEST_START"; then echo "WEDGE_STARTED after $((i * 2))s"; break; fi
+  sleep 2
+done
+sleep 1
+adb exec-out screencap -p > frames/07_wedge_mid.png
+sleep 5
+adb exec-out screencap -p > frames/08_wedge_end.png
+adb logcat -d | grep -E "WEDGE_" > frames/wedge.txt || true
+echo "-- wedge log --"
+cat frames/wedge.txt || true
+
 echo "== rotation state"
 adb shell dumpsys input | grep -i "SurfaceOrientation" | head -3 || true
 adb logcat -d > logcat.txt
