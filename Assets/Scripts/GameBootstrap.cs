@@ -40,8 +40,8 @@ public class GameBootstrap : MonoBehaviour
     public string phase = "play";
     public float phaseTimer;
 
-    Material grassMat, lineMat, postMat, ballMat, netMat, homeMat, awayMat, skinMat, wallMat, courtMat, shadowMat;
-    Material courtMat2, fenceMat, fenceTopMat, baseMat;
+    Material grassMat, lineMat, postMat, ballMat, netMat, homeMat, awayMat, skinMat, shadowMat;
+    public Material wallMat, courtMat, courtMat2, fenceMat, fenceTopMat, baseMat;
     PhysicsMaterial ballPhys, groundPhys, netPhys, wallPhys;
 
     float diagTimer;
@@ -96,6 +96,7 @@ public class GameBootstrap : MonoBehaviour
         SetupCamera();
         gameObject.AddComponent<Hud>();
         StartCoroutine(MaterialAudit());
+        gameObject.AddComponent<Env>().Init(this);
 
         timeLeft = matchLength;
         phase = "menu";

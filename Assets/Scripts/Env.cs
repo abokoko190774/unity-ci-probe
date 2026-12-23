@@ -1,0 +1,156 @@
+using System.Collections;
+using GLTFast;
+using UnityEngine;
+using UnityEngine.Networking;
+
+// The pitch surface and the world around the cage. Both come from files that
+// ship in StreamingAssets: two CC0 concrete/asphalt photographs from ambientCG
+// for the surface, and a stadium model for the backdrop behind the cage walls.
+// Every runtime-loaded model gets its materials replaced, because the glTF
+// importer's own shader is not in the build and would draw magenta.
+public class Env : MonoBehaviour
+{
+    public static Env I;
+
+    GameBootstrap g;
+    Texture2D asphalt;
+    Texture2D concrete;
+
+    public void Init(GameBootstrap boot)
+    {
+        I = this;
+        g = boot;
+        StartCoroutine(LoadTextures());
+        StartCoroutine(LoadStadium());
+    }
+
+    static string Url(string rel)
+    {
+        return Application.streamingAssetsPath + "/" + rel;
+    }
+
+    IEnumerator LoadTextures()
+    {
+        yield return LoadOne("tex/asphalt.jpg", delegate (Texture2D t) { asphalt = t; });
+        yield return LoadOne("tex/concrete.jpg", delegate (Texture2D t) { concrete = t; });
+
+        if (asphalt != null)
+        {
+            // The panels are about three metres by fourteen; four repeats each
+            // way puts the grain at roughly a hand's width, which is what makes
+            // a surface read as a surface instead of a colour.
+            Apply(g.courtMat, asphalt, new Vector2(4f, 3f));
+            Apply(g.courtMat2, asphalt, new Vector2(4f, 3f));
+            Apply(g.baseMat, asphalt, new Vector2(6f, 6f));
+        }
+        if (concrete != null)
+        {
+            Apply(g.wallMat, concrete, new Vector2(4f, 2f));
+            Apply(g.fenceMat, concrete, new Vector2(6f, 2f));
+        }
+        Debug.Log("ENV_TEX asphalt=" + (asphalt != null) + " concrete=" + (concrete != null));
+    }
+
+    IEnumerator LoadOne(string rel, System.Action<Texture2D> done)
+    {
+        using (UnityWebRequest req = UnityWebRequest.Get(Url(rel)))
+        {
+            yield return req.SendWebRequest();
+            if (req.result != UnityWebRequest.Result.Success)
+            {
+                Debug.Log("ENV_TEX_FAILED " + rel + " " + req.error);
+                yield break;
+            }
+            byte[] data = req.downloadHandler.data;
+            Texture2D t = new Texture2D(2, 2, TextureFormat.RGB24, true);
+            if (!t.LoadImage(data))
+            {
+                Debug.Log("ENV_TEX_DECODE_FAILED " + rel);
+                yield break;
+            }
+            t.wrapMode = TextureWrapMode.Repeat;
+            t.filterMode = FilterMode.Bilinear;
+            t.Apply(true);
+            Debug.Log("ENV_TEX_OK " + rel + " " + t.width + "x" + t.height + " bytes=" + data.Length);
+            done(t);
+        }
+    }
+
+    static void Apply(Material m, Texture2D t, Vector2 tiling)
+    {
+        if (m == null || t == null) return;
+        m.mainTexture = t;
+        m.mainTextureScale = tiling;
+        m.mainTextureOffset = Vector2.zero;
+    }
+
+    async void LoadStadium()
+    {
+        GameObject root = new GameObject("Stadium");
+        root.SetActive(false);
+        root.transform.SetParent(transform, false);
+
+        GltfImport imp = new GltfImport();
+        bool ok = await imp.Load(Url("env/stadium.glb"));
+        if (ok) ok = await imp.InstantiateMainSceneAsync(root.transform);
+        if (!ok || root == null)
+        {
+            Debug.Log("ENV_STADIUM_FAILED");
+            if (root != null) Object.Destroy(root);
+            return;
+        }
+
+        Renderer[] rs = root.GetComponentsInChildren<Renderer>(true);
+        if (rs.Length == 0)
+        {
+            Debug.Log("ENV_STADIUM_EMPTY");
+            return;
+        }
+
+        Bounds b = rs[0].bounds;
+        for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+
+        // The model arrives with its own origin somewhere off in a corner, so
+        // fit it by its bounds: centre it on the pitch and size it so the stands
+        // sit just outside the cage.
+        float targetWidth = GameBootstrap.FieldHalfLength * 2f * 2.3f;
+        float scale = targetWidth / Mathf.Max(0.01f, b.size.x);
+        root.transform.localScale = Vector3.one * scale;
+
+        Vector3 centre = b.center;
+        root.transform.position = new Vector3(-centre.x * scale, -b.min.y * scale - 1.2f, -centre.z * scale);
+
+        Color[] palette = {
+            new Color(0.16f, 0.22f, 0.36f), new Color(0.09f, 0.10f, 0.12f),
+            new Color(0.62f, 0.62f, 0.60f), new Color(0.22f, 0.34f, 0.18f),
+            new Color(0.20f, 0.21f, 0.23f), new Color(0.42f, 0.43f, 0.45f)
+        };
+        Shader sh = Shader.Find("Legacy Shaders/Diffuse");
+        if (sh == null) sh = Shader.Find("Diffuse");
+        if (sh == null) sh = Shader.Find("Standard");
+        if (sh == null)
+        {
+            Debug.Log("ENV_STADIUM_NO_SHADER");
+            return;
+        }
+        for (int i = 0; i < rs.Length; i++)
+        {
+            Color c = palette[i % palette.Length];
+            Material src = rs[i].sharedMaterial;
+            if (src != null && src.HasProperty("_Color"))
+            {
+                Color own = src.GetColor("_Color");
+                if (own.r + own.g + own.b > 0.25f && Mathf.Max(own.r, Mathf.Max(own.g, own.b)) < 0.99f) c = own;
+            }
+            Material m = new Material(sh);
+            m.color = c;
+            rs[i].material = m;
+            if (i < 8) Debug.Log("ENV_STADIUM_MAT " + i + " " + rs[i].name + " -> " + c);
+        }
+
+        root.SetActive(true);
+        Debug.Log("ENV_STADIUM_FIT size=" + b.size.x.ToString("F1") + "x" + b.size.y.ToString("F1") +
+                  "x" + b.size.z.ToString("F1") + " scale=" + scale.ToString("F2") +
+                  " renderers=" + rs.Length);
+    }
+}
