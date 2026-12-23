@@ -119,7 +119,8 @@ jobs:
           APKSIGNER=$(ls ${ANDROID_HOME:-$HOME/android-sdk}/build-tools/*/apksigner 2>/dev/null | tail -1)
           echo "apksigner: $APKSIGNER"
           if [ -n "$APKSIGNER" ] && [ -f "$APK" ]; then
-            "$APKSIGNER" verify --print-certs "$APK" | grep -iE "Signer #1 certificate (DN|SHA-256)" || echo "SIGNATURE_UNREADABLE"
+            OUT=$("$APKSIGNER" verify --print-certs "$APK" 2>&1)
+            echo "$OUT" | grep -iE "Signer #1 certificate|SHA-256" || { echo "SIGNATURE_UNREADABLE"; echo "$OUT" | tail -20; }
           else
             echo "NO_APKSIGNER_OR_APK"
           fi
