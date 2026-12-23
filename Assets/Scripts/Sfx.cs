@@ -2,29 +2,41 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.Networking;
 
-// Every sound in the trial is a real recording loaded from StreamingAssets/sfx,
-// all released CC0. The clips are trimmed so the transient lands at the start,
-// which is what makes a kick sound like it belongs to the shot.
+// Every sound here is a real recording, loaded from StreamingAssets/sfx.
 //
-// Source and licence for each file (all CC0 1.0, public domain):
-//   kick.ogg     "Ball Kicked"            Joseph SARDIN  https://bigsoundbank.com/ball-kicked-s1044.html
-//   bounce.ogg   "Ball Rebounds"          Joseph SARDIN  https://bigsoundbank.com/ball-rebounds-s1045.html
-//   net.ogg      "Ball Rebounds" (low-passed) Joseph SARDIN https://bigsoundbank.com/ball-rebounds-s1045.html
-//   whistle.ogg  "Plastic Whistle"        Joseph SARDIN  https://bigsoundbank.com/plastic-whistle-s1017.html
-//   cheer.ogg    "Applause 600 People"    Joseph SARDIN  https://bigsoundbank.com/applause-600-people-s0021.html
-//   crowd.ogg    "School Playground Football" Francois TJP https://bigsoundbank.com/school-playground-football-s1072.html
+// Pack: "football game sound pack", all CC0 1.0 (public domain dedication), no
+// attribution required. Per-file source and licence lines are in the pack's
+// manifest and LICENCES files, and repeated here so the record travels with the
+// code:
+//   ball_kick_soft/medium/hard  BigSoundBank #1044 "Ball Kicked"      Joseph SARDIN  CC0 1.0
+//   boot_grass_01               Freesound #670305 wet field steps     bruno.auzet    CC0 1.0
+//   whistle_short/long          BigSoundBank #1105 "Whistle plastic 2" Joseph SARDIN CC0 1.0
+//   ball_net                    Freesound #816989 soccer net          Luisa_Sanchez  CC0 1.0
+//   crowd_goal_roar             Freesound #113698 goalloop            huubjeroen     CC0 1.0
+//   crowd_near_miss             Freesound #494362 stadium "oehh"      Sandermotions  CC0 1.0
+//   crowd_ambience_12s          Freesound #206003 stadium ambience    habbis92       CC0 1.0
+//     (cut from 0-12 s of the pack's 30 s loop, because the section around 21 s
+//      carries a loud bright burst consistent with a PA announcement)
+//
+// Mixing: the whistle is a continuous tone and measures -6 LUFS at full scale, so
+// it is played 10 dB under the kick bus, as the pack's notes ask.
 public class Sfx : MonoBehaviour
 {
     public static Sfx I;
 
-    AudioSource oneShot;
-    AudioSource crowd;
-    AudioSource netSource;
-    AudioClip kickClip, bounceClip, netClip, whistleClip, cheerClip, crowdClip;
-    float crowdLevel = 0.10f;
-    float crowdTarget = 0.10f;
+    AudioSource oneShot;   // kicks, net, whistle, boot
+    AudioSource crowdOne;  // goal roar, near miss
+    AudioSource crowd;     // ambience bed
+
+    AudioClip kickSoft, kickMedium, kickHard, bootClip, whistleShort, whistleLong, netClip, goalClip, nearMissClip, ambienceClip;
+
+    float crowdLevel = 0.16f;
+    float crowdTarget = 0.16f;
     float crowdBoost;
     bool loaded;
+
+    const float WhistleGain = 0.32f;   // about -10 dB under the kick bus
+    const float KickGain = 1f;
 
     void Awake()
     {
@@ -33,9 +45,9 @@ public class Sfx : MonoBehaviour
         oneShot.playOnAwake = false;
         oneShot.spatialBlend = 0f;
 
-        netSource = gameObject.AddComponent<AudioSource>();
-        netSource.playOnAwake = false;
-        netSource.spatialBlend = 0f;
+        crowdOne = gameObject.AddComponent<AudioSource>();
+        crowdOne.playOnAwake = false;
+        crowdOne.spatialBlend = 0f;
 
         crowd = gameObject.AddComponent<AudioSource>();
         crowd.playOnAwake = false;
@@ -49,27 +61,33 @@ public class Sfx : MonoBehaviour
     IEnumerator LoadAll()
     {
         string dir = Application.streamingAssetsPath + "/sfx/";
-        yield return Load(dir + "kick.ogg", c => kickClip = c);
-        yield return Load(dir + "bounce.ogg", c => bounceClip = c);
-        yield return Load(dir + "net.ogg", c => netClip = c);
-        yield return Load(dir + "whistle.ogg", c => whistleClip = c);
-        yield return Load(dir + "cheer.ogg", c => cheerClip = c);
-        yield return Load(dir + "crowd.ogg", c => crowdClip = c);
+        yield return Load(dir + "ball_kick_soft.wav", AudioType.WAV, c => kickSoft = c);
+        yield return Load(dir + "ball_kick_medium.wav", AudioType.WAV, c => kickMedium = c);
+        yield return Load(dir + "ball_kick_hard.wav", AudioType.WAV, c => kickHard = c);
+        yield return Load(dir + "boot_grass_01.wav", AudioType.WAV, c => bootClip = c);
+        yield return Load(dir + "whistle_short.wav", AudioType.WAV, c => whistleShort = c);
+        yield return Load(dir + "whistle_long.wav", AudioType.WAV, c => whistleLong = c);
+        yield return Load(dir + "ball_net.wav", AudioType.WAV, c => netClip = c);
+        yield return Load(dir + "crowd_goal_roar.ogg", AudioType.OGGVORBIS, c => goalClip = c);
+        yield return Load(dir + "crowd_near_miss.ogg", AudioType.OGGVORBIS, c => nearMissClip = c);
+        yield return Load(dir + "crowd_ambience_12s.ogg", AudioType.OGGVORBIS, c => ambienceClip = c);
+
         loaded = true;
-        if (crowdClip != null)
+        if (ambienceClip != null)
         {
-            crowd.clip = crowdClip;
+            crowd.clip = ambienceClip;
             crowd.volume = crowdLevel;
             crowd.Play();
         }
-        Debug.Log("SFX_LOADED kick=" + (kickClip != null) + " bounce=" + (bounceClip != null) +
-                  " net=" + (netClip != null) + " whistle=" + (whistleClip != null) +
-                  " cheer=" + (cheerClip != null) + " crowd=" + (crowdClip != null));
+        Debug.Log("SFX_LOADED kick=" + (kickMedium != null) + " net=" + (netClip != null) +
+                  " whistle=" + (whistleShort != null) + " goal=" + (goalClip != null) +
+                  " nearMiss=" + (nearMissClip != null) + " ambience=" + (ambienceClip != null) +
+                  " boot=" + (bootClip != null));
     }
 
-    IEnumerator Load(string path, System.Action<AudioClip> assign)
+    IEnumerator Load(string path, AudioType type, System.Action<AudioClip> assign)
     {
-        using (UnityWebRequest req = UnityWebRequestMultimedia.GetAudioClip(path, AudioType.OGGVORBIS))
+        using (UnityWebRequest req = UnityWebRequestMultimedia.GetAudioClip(path, type))
         {
             yield return req.SendWebRequest();
             if (req.result != UnityWebRequest.Result.Success)
@@ -84,49 +102,58 @@ public class Sfx : MonoBehaviour
 
     void Update()
     {
-        // A goal makes the crowd swell and then settle, instead of the bed just
-        // looping at one level through the whole match.
+        // The bed swells on a goal and settles back, instead of looping flat.
         if (crowdBoost > 0f) crowdBoost = Mathf.Max(0f, crowdBoost - Time.unscaledDeltaTime * 0.22f);
-        float target = Mathf.Clamp(crowdTarget + crowdBoost, 0.06f, 0.75f);
+        float target = Mathf.Clamp(crowdTarget + crowdBoost, 0.10f, 0.70f);
         crowdLevel = Mathf.MoveTowards(crowdLevel, target, Time.unscaledDeltaTime * 0.6f);
         if (crowd != null) crowd.volume = crowdLevel;
     }
 
     public bool Loaded { get { return loaded; } }
 
-    public void Kick() { Play(kickClip, 0.85f); }
-    public void Bounce() { Play(bounceClip, 0.35f); }
-    public void Whistle() { Play(whistleClip, 0.55f); }
-
-    // A step-over is a light touch on the ball, so it is the same recording at a
-    // higher pitch and a lower level rather than a new synthesised sound.
-    public void Skill()
+    // Power is the impulse the kick was struck with, so a tap and a shot do not
+    // sound the same.
+    public void Kick(float power)
     {
-        if (oneShot == null || kickClip == null) return;
-        oneShot.pitch = 1.22f;
-        oneShot.PlayOneShot(kickClip, 0.32f);
-        oneShot.pitch = 1f;
+        AudioClip clip = power < 4.6f ? kickSoft : (power < 5.6f ? kickMedium : kickHard);
+        Play(clip, KickGain);
     }
 
     public void Net()
     {
-        if (netSource == null || netClip == null) return;
-        netSource.pitch = Random.Range(0.94f, 1.06f);
-        netSource.PlayOneShot(netClip, 0.8f);
+        if (netSourceReady()) Play(netClip, 0.9f);
     }
+
+    public void Whistle(bool longBlast)
+    {
+        Play(longBlast ? whistleLong : whistleShort, WhistleGain);
+    }
+
+    public void Step() { Play(bootClip, 0.45f); }
 
     public void Goal()
     {
-        Play(cheerClip, 0.95f);
-        crowdBoost = 0.45f;
+        if (crowdOne != null && goalClip != null)
+        {
+            crowdOne.pitch = 1f;
+            crowdOne.PlayOneShot(goalClip, 0.95f);
+        }
+        crowdBoost = 0.40f;
     }
 
-    public void SetCrowd(float level) { crowdTarget = Mathf.Clamp(level, 0.06f, 0.40f); }
+    public void NearMiss()
+    {
+        if (crowdOne != null && nearMissClip != null) crowdOne.PlayOneShot(nearMissClip, 0.55f);
+    }
+
+    public void SetCrowd(float level) { crowdTarget = Mathf.Clamp(level, 0.10f, 0.34f); }
+
+    bool netSourceReady() { return oneShot != null && netClip != null; }
 
     void Play(AudioClip c, float volume)
     {
         if (oneShot == null || c == null) return;
-        oneShot.pitch = Random.Range(0.95f, 1.05f);
+        oneShot.pitch = Random.Range(0.97f, 1.04f);
         oneShot.PlayOneShot(c, volume);
     }
 }

@@ -203,7 +203,7 @@ public class PlayerController : MonoBehaviour
             dashDir = d;
             dashTimer = 0.32f;
             dashCooldown = 1.1f;
-            if (Sfx.I != null) Sfx.I.Skill();
+            if (Sfx.I != null) Sfx.I.Step();
             Debug.Log("SKILL dash dir=" + GameBootstrap.Fmt(dashDir));
         }
         if (dashTimer > 0f)
@@ -252,7 +252,7 @@ public class PlayerController : MonoBehaviour
         JustKicked = true;
         passCooldown = ai ? 1.4f : 0.45f;
         kickCooldown = ai ? 1.4f : 0.45f;
-        if (Sfx.I != null) Sfx.I.Kick();
+        if (Sfx.I != null) Sfx.I.Kick(power);
         Debug.Log("PASS by=" + (ai ? "opponent" : "player") + " to=" + (mate != null ? ("slot" + mate.Slot) : "space") +
                   " ballPos=" + GameBootstrap.Fmt(bp) + " dir=" + GameBootstrap.Fmt(dir));
     }
@@ -301,7 +301,7 @@ public class PlayerController : MonoBehaviour
         game.ball.AddForce(impulse, ForceMode.Impulse);
         game.lastTouchPlayer = !ai;
         JustKicked = true;
-        if (Sfx.I != null) Sfx.I.Kick();
+        if (Sfx.I != null) Sfx.I.Kick(power);
         kickCooldown = ai ? 2.2f : 0.5f;
         Debug.Log("SHOT by=" + (ai ? "opponent" : "player") + " impulse=" + GameBootstrap.Fmt(impulse) +
                   " ballPos=" + GameBootstrap.Fmt(bp) + " ballSpeedBefore=" + game.Speed().ToString("F2"));

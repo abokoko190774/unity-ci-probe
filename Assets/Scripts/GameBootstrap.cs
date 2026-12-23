@@ -984,6 +984,7 @@ public class GameBootstrap : MonoBehaviour
                 timeLeft = 0f;
                 phase = "fulltime";
                 phaseTimer = 6f;
+                if (Sfx.I != null) Sfx.I.Whistle(true);
                 Debug.Log("MATCH_FULLTIME player=" + playerScore + " opponent=" + opponentScore);
             }
         }
@@ -1244,7 +1245,7 @@ public class GameBootstrap : MonoBehaviour
         {
             phase = "play";
         }
-        if (Sfx.I != null) Sfx.I.Whistle();
+        if (Sfx.I != null) Sfx.I.Whistle(false);
         Debug.Log("KICKOFF phase=" + phase + " ballPos=" + Fmt(ball.position));
     }
 
