@@ -32,9 +32,9 @@ public class EnemyAI : MonoBehaviour
             var m = Instantiate(prefab, root.transform);
             m.transform.localPosition = Vector3.zero;
             foreach (var c in m.GetComponentsInChildren<Collider>()) Destroy(c);
-            foreach (var r in m.GetComponentsInChildren<Renderer>())
+            foreach (var rend in m.GetComponentsInChildren<Renderer>())
             {
-                var mat = r.material;
+                var mat = rend.material;
                 if (mat.HasProperty("_Color")) mat.color = new Color(0.72f, 0.74f, 0.70f);
             }
         }
