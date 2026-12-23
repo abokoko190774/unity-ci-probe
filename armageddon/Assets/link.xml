@@ -1,0 +1,9 @@
+<!-- The ground is a CreatePrimitive(Plane) built at runtime, and IL2CPP strips
+     MeshCollider because nothing in the assemblies names it: the built APK then
+     logs "Can't add component because class 'MeshCollider' doesn't exist!" and
+     the ground has no collider. Keep the physics module so colliders survive
+     stripping. No gameplay values live here. -->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule" preserve="all" />
+  <assembly fullname="UnityEngine.Physics2DModule" preserve="all" />
+</linker>

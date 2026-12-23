@@ -22,10 +22,34 @@ adb shell settings put global transition_animation_scale 0 || true
 adb shell settings put global animator_duration_scale 0 || true
 adb shell settings put secure immersive_mode_confirmations confirmed || true
 
+# wm size/density/rotation make Android reconfigure the display a second or two
+# later, which destroys the activity of whatever is in front. Wait until the
+# display config stops changing, so the app is never launched into that.
+PREV=""
+for i in $(seq 1 20); do
+  CUR=$(adb shell dumpsys window displays 2>/dev/null | grep -m1 -E 'init=|cur=' || true)
+  if [ -n "$CUR" ] && [ "$CUR" = "$PREV" ]; then echo "DISPLAY_STABLE after $((i*2))s"; break; fi
+  PREV="$CUR"
+  sleep 2
+done
+sleep 3
+
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -r -g "$APK" || { echo "INSTALL_FAILED"; exit 1; }
 adb logcat -c || true
 adb shell dumpsys package "$PKG" | grep -E "versionCode|versionName" | head -4 || true
+
+ensure_alive() {
+  adb shell pidof "$PKG" >/dev/null 2>&1 && return 0
+  echo "APP_NOT_RUNNING relaunching"
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  for i in $(seq 1 20); do
+    sleep 1
+    adb shell pidof "$PKG" >/dev/null 2>&1 && { echo "RELAUNCHED after ${i}s"; return 0; }
+  done
+  echo "RELAUNCH_FAILED"
+  return 1
+}
 
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || true
 
@@ -38,7 +62,9 @@ for i in $(seq 1 60); do
   fi
 done
 [ "$BOOTED" = "0" ] && echo "NO_BOOT_LOG"
-adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN" | head -5
+adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN|EVENTSYSTEM_READY" | head -5
+ensure_alive || echo "APP_DIED_ON_START"
+adb logcat -d | grep -c "APP_CMD_DESTROY" | sed -e "s/^/APP_CMD_DESTROY_COUNT=/"
 
 # The menu needs a drawn frame, not just the boot log, before a tap means anything.
 MENU=0
@@ -72,10 +98,18 @@ FX=${FIRE%,*}; FY=${FIRE#*,}
 SX=${STICK%,*}; SY=${STICK#*,}
 echo "TAP play=$PX,$PY fire=$FX,$FY stick=$SX,$SY"
 
+ensure_alive || true
 adb exec-out screencap -p > frames/00_menu.png
 adb shell input tap "$PX" "$PY"
 sleep 4
-adb logcat -d | grep -q "PLAY_STARTED" && echo "PLAY_STARTED_OK" || echo "PLAY_DID_NOT_START"
+if adb logcat -d | grep -q "PLAY_STARTED"; then
+  echo "PLAY_STARTED_OK"
+elif adb shell pidof "$PKG" >/dev/null 2>&1; then
+  echo "PLAY_DID_NOT_START"
+else
+  echo "PLAY_DID_NOT_START_APP_DEAD"
+fi
+adb logcat -d | grep -c "APP_CMD_DESTROY" | sed -e "s/^/APP_CMD_DESTROY_COUNT_AFTER_TAP=/"
 adb exec-out screencap -p > frames/01_after_play.png
 
 # walk forward: drag the left stick upward from its logged centre
@@ -90,6 +124,7 @@ adb exec-out screencap -p > frames/03_fire.png
 
 # soak, then final frame
 sleep 15
+adb shell pidof "$PKG" >/dev/null 2>&1 && echo "ALIVE_AFTER_SOAK" || echo "DEAD_AFTER_SOAK"
 adb exec-out screencap -p > frames/04_after_15s.png
 
 echo "--- DIAG ---"
