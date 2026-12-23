@@ -77,7 +77,7 @@ jobs:
           if [ "$RC" -ne 0 ]; then echo "PACKAGE RESOLUTION FAILED"; exit 1; fi
 
       - name: Build APK
-        timeout-minutes: 45
+        timeout-minutes: 75
         env:
           BUILD_VERSION_CODE: ${{ github.run_number }}${{ github.run_attempt }}
           BUILD_VERSION_NAME: 0.1.${{ github.run_number }}
