@@ -11,6 +11,9 @@ public class EnemyAI : MonoBehaviour
 
     Vector3 wanderTarget;
     float nextWander, nextShot, stuckT;
+    float noticeT;      // time the player first came into view
+    float reactDelay = 1f;
+    bool noticed;
     Vector3 lastPos;
 
     public static void SpawnWave(int count, Transform target)
@@ -87,19 +90,36 @@ public class EnemyAI : MonoBehaviour
         }
         bool sees = dist < sight && los;
 
-        if (sees && dist < fireRange)
+        // Notice, then react, then shoot, and only then with range-dependent
+        // accuracy. Ten enemies landing hits the instant you spawn is a broken
+        // first impression, not difficulty.
+        if (!noticed && sees)
+        {
+            noticed = true;
+            noticeT = Time.time;
+            reactDelay = Random.Range(0.9f, 1.8f);
+        }
+        if (!sees) { noticed = false; }
+        bool ready = noticed && (Time.time - noticeT) > reactDelay;
+        bool graceOver = (Time.time - GameState.playStart) > 4f;
+
+        if (sees && dist < fireRange && ready && graceOver)
         {
             nextShot -= dt;
             if (nextShot <= 0f)
             {
-                nextShot = Random.Range(0.9f, 1.9f);
+                nextShot = Random.Range(1.7f, 3.4f);
+                LoadClips();
+                if (enemyShotClip != null) AudioSource.PlayClipAtPoint(enemyShotClip, transform.position, 0.35f);
+
+                // Poor at range, better up close, never a guaranteed hit.
+                float acc = Mathf.Clamp01(1f - dist / fireRange) * 0.5f + 0.08f;
+                if (Random.value < acc)
                 {
-                    LoadClips();
-                    if (enemyShotClip != null) AudioSource.PlayClipAtPoint(enemyShotClip, transform.position, 0.35f);
                     if (playerHurtClip != null) AudioSource.PlayClipAtPoint(playerHurtClip, transform.position, 0.3f);
-                    GameState.Damage(Random.Range(4f, 9f));
+                    GameState.Damage(Random.Range(4f, 8f));
+                    Hud.DamageFlash();
                 }
-                Hud.DamageFlash();
             }
             transform.position += toP.normalized * run * 0.15f * dt;
         }

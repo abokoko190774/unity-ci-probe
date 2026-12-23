@@ -25,9 +25,12 @@ public static class GameState
         PlayerPrefs.Save();
     }
 
+    public static float playStart = -999f;
+
     public static void ResetRun()
     {
         stage = 1; score = 0; kills = 0; health = maxHealth;
+        playStart = Time.time;
     }
 
     public static void Damage(float d)

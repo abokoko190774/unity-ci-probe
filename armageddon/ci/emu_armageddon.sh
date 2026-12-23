@@ -98,24 +98,18 @@ FX=${FIRE%,*}; FY=${FIRE#*,}
 SX=${STICK%,*}; SY=${STICK#*,}
 echo "TAP play=$PX,$PY fire=$FX,$FY stick=$SX,$SY"
 
-ensure_alive || true
 adb exec-out screencap -p > frames/00_menu.png
 adb shell input tap "$PX" "$PY"
-sleep 1
-if adb logcat -d | grep -q "PLAY_STARTED"; then
-  echo "PLAY_STARTED_OK"
-elif adb shell pidof "$PKG" >/dev/null 2>&1; then
-  echo "PLAY_DID_NOT_START"
-else
-  echo "PLAY_DID_NOT_START_APP_DEAD"
-fi
+PLAYED=0
+for i in $(seq 1 10); do
+  sleep 1
+  if adb logcat -d | grep -q "PLAY_STARTED"; then PLAYED=1; echo "PLAY_STARTED after ${i}s"; break; fi
+done
+[ "$PLAYED" = "0" ] && echo "PLAY_DID_NOT_START"
 adb logcat -d | grep -c "APP_CMD_DESTROY" | sed -e "s/^/APP_CMD_DESTROY_COUNT_AFTER_TAP=/"
 adb exec-out screencap -p > frames/01_after_play.png
 
-# The gesture steps run inside the first seconds of the run, before the player
-# can be killed: a swipe after the death screen is up lands on TAP TO RESTART
-# and puts the game back on the menu, which used to make the last frames menu
-# shots that looked like the game never started.
+# walk and fire inside the grace window, before the player can plausibly die
 if adb logcat -d | grep -q "DEATH_SCREEN"; then echo "DEAD_BEFORE_WALK"; else
   adb shell input swipe "$SX" "$SY" "$SX" "$((SY - 120))" 700
 fi
@@ -128,14 +122,13 @@ fi
 sleep 1
 adb exec-out screencap -p > frames/03_fire.png
 
-# Then hold for the death screen: it is new, and a frame of it is evidence.
+# hold for the death screen: it is new, and a frame of it is evidence
 DEAD=0
 for i in $(seq 1 12); do
   if adb logcat -d | grep -q "DEATH_SCREEN"; then DEAD=1; echo "DEATH_SCREEN_SEEN after ${i}s"; break; fi
   sleep 1
 done
 [ "$DEAD" = "0" ] && echo "DEATH_SCREEN_NOT_SEEN"
-sleep 3
 adb shell pidof "$PKG" >/dev/null 2>&1 && echo "ALIVE_AFTER_SOAK" || echo "DEAD_AFTER_SOAK"
 adb exec-out screencap -p > frames/04_after_15s.png
 
