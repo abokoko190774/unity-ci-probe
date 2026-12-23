@@ -16,12 +16,15 @@ public class Env : MonoBehaviour
     Texture2D asphalt;
     Texture2D concrete;
 
-    public void Init(GameBootstrap boot)
+    public void Init(GameBootstrap boot, bool withStadium)
     {
         I = this;
         g = boot;
         StartCoroutine(LoadTextures());
-        LoadStadium();
+        // The stadium model wraps the pitch in its own green field and its
+        // stands sit between the camera and the cage, so it is off by default
+        // and only loads with --ez stadium true while it is being fitted.
+        if (withStadium) LoadStadium();
     }
 
     static string Url(string rel)

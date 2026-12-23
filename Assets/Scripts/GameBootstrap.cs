@@ -96,7 +96,7 @@ public class GameBootstrap : MonoBehaviour
         SetupCamera();
         gameObject.AddComponent<Hud>();
         StartCoroutine(MaterialAudit());
-        gameObject.AddComponent<Env>().Init(this);
+        gameObject.AddComponent<Env>().Init(this, IntentFlag("stadium"));
 
         timeLeft = matchLength;
         phase = "menu";
