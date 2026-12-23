@@ -62,7 +62,7 @@ for i in $(seq 1 60); do
   fi
 done
 [ "$BOOTED" = "0" ] && echo "NO_BOOT_LOG"
-adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN|EVENTSYSTEM_READY" | head -5
+adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN|EVENTSYSTEM_READY|CITY " | head -6
 ensure_alive || echo "APP_DIED_ON_START"
 adb logcat -d | grep -c "APP_CMD_DESTROY" | sed -e "s/^/APP_CMD_DESTROY_COUNT=/"
 
@@ -133,3 +133,33 @@ echo "--- errors ---"
 adb logcat -d | grep -E "FATAL|AndroidRuntime|Unity.*Exception|E/Unity" | tail -20
 adb logcat -d > logcat.txt || true
 ls -l frames
+
+# A test that can pass without exercising the game is not evidence, so the run
+# states what it actually proved. Any FAIL here means the frames prove nothing.
+echo "=== CHECKS ==="
+FAILS=0
+check() { if [ "$1" = "1" ]; then echo "PASS $2"; else echo "FAIL $2"; FAILS=$((FAILS+1)); fi; }
+grep -q "GAME_BOOT" logcat.txt && B=1 || B=0
+grep -q "MENU_SHOWN open=True" logcat.txt && M=1 || M=0
+grep -q "PLAY_STARTED" logcat.txt && P=1 || P=0
+FIRST=$(grep "DIAG t=" logcat.txt | head -1)
+LAST=$(grep "DIAG t=" logcat.txt | tail -1)
+echo "first DIAG: $FIRST"
+echo "last DIAG:  $LAST"
+ENEMIES=$(echo "$LAST" | grep -o "enemies=[0-9]*" | cut -d= -f2)
+FPS=$(echo "$LAST" | grep -o "fps=[0-9]*" | cut -d= -f2)
+A0=$(echo "$FIRST" | grep -o "ammo=[0-9-]*" | cut -d= -f2)
+A1=$(echo "$LAST" | grep -o "ammo=[0-9-]*" | cut -d= -f2)
+PLAYING=$(echo "$LAST" | grep -o "playing=[A-Za-z]*" | cut -d= -f2)
+[ -n "$ENEMIES" ] && [ "$ENEMIES" -gt 0 ] && E=1 || E=0
+[ -n "$FPS" ] && [ "$FPS" -gt 0 ] && F=1 || F=0
+[ -n "$A0" ] && [ -n "$A1" ] && [ "$A1" != "$A0" ] && A=1 || A=0
+[ "$PLAYING" = "True" ] && PG=1 || PG=0
+check "$B" "game booted"
+check "$M" "menu was drawn"
+check "$P" "PLAY actually started the game"
+check "$PG" "game was still in play mode at the end"
+check "$E" "enemies were alive (enemies=$ENEMIES)"
+check "$F" "frame loop ran (fps=$FPS)"
+check "$A" "firing consumed ammo ($A0 -> $A1)"
+echo "CHECKS_FAILED=$FAILS"

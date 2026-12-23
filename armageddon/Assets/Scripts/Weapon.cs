@@ -15,6 +15,7 @@ public class Weapon : MonoBehaviour
     float nextShot;
     float recoilKick;
     AudioSource audioSrc;
+    AudioClip shotClip, reloadClip;
 
     public static Weapon Build(Transform owner, Transform cam)
     {
@@ -22,7 +23,7 @@ public class Weapon : MonoBehaviour
         var w = root.AddComponent<Weapon>();
         w.camT = cam;
         root.transform.SetParent(cam, false);
-        root.transform.localPosition = new Vector3(0.20f, -0.19f, 0.42f);
+        root.transform.localPosition = new Vector3(0.17f, -0.15f, 0.33f);
         root.transform.localRotation = Quaternion.Euler(0f, -3f, 0f);
 
         var prefab = Resources.Load<GameObject>("models/rifle");
@@ -31,9 +32,34 @@ public class Weapon : MonoBehaviour
             var m = Instantiate(prefab, root.transform);
             m.transform.localPosition = Vector3.zero;
             m.transform.localRotation = Quaternion.identity;
-            m.transform.localScale = Vector3.one * 0.9f;
+            m.transform.localScale = Vector3.one;
             w.model = m.transform;
             foreach (var c in m.GetComponentsInChildren<Collider>()) Destroy(c);
+
+            // Fit by real bounds instead of a guessed scale. A glTF rifle can
+            // import at any size, and a guessed scale put it across half the
+            // screen. Target length is 62 cm, sitting in the lower right.
+            var rends = m.GetComponentsInChildren<Renderer>();
+            if (rends.Length > 0)
+            {
+                var b = rends[0].bounds;
+                for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+                float len = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+                float k = len > 0.0001f ? 0.62f / len : 1f;
+                m.transform.localScale = Vector3.one * k;
+
+                var tex = Resources.Load<Texture2D>("tex/vm_rifle");
+                foreach (var r in rends)
+                {
+                    var mat = new Material(Shader.Find("Standard"));
+                    if (tex != null) { mat.mainTexture = tex; mat.color = Color.white; }
+                    else { mat.color = new Color(0.09f, 0.09f, 0.10f); mat.SetFloat("_Metallic", 0.55f); }
+                    mat.SetFloat("_Glossiness", 0.45f);
+                    r.sharedMaterial = mat;
+                }
+                Debug.Log("WEAPON_FIT len=" + len.ToString("F3") + " scale=" + k.ToString("F4") +
+                          " tex=" + (tex != null));
+            }
         }
         else
         {
@@ -56,7 +82,9 @@ public class Weapon : MonoBehaviour
 
         w.audioSrc = root.AddComponent<AudioSource>();
         w.audioSrc.spatialBlend = 0f;
-        w.audioSrc.volume = 0.5f;
+        w.audioSrc.volume = 0.45f;
+        w.shotClip = Resources.Load<AudioClip>("audio/shot");
+        w.reloadClip = Resources.Load<AudioClip>("audio/reload");
         return w;
     }
 
@@ -69,6 +97,8 @@ public class Weapon : MonoBehaviour
         recoilKick = Mathf.Min(recoilKick + 0.35f, 1.2f);
         flash.intensity = 2.4f;
 
+        if (audioSrc != null && shotClip != null) audioSrc.PlayOneShot(shotClip, 0.9f);
+
         var hit = Physics.Raycast(camT.position, camT.forward, out RaycastHit h, 400f);
         if (hit)
         {
@@ -80,6 +110,7 @@ public class Weapon : MonoBehaviour
 
     public void Reload()
     {
+        if (audioSrc != null && reloadClip != null) audioSrc.PlayOneShot(reloadClip, 0.8f);
         int need = magSize - mag;
         int take = Mathf.Min(need, reserve);
         mag += take; reserve -= take;

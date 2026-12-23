@@ -23,8 +23,8 @@ public class EnemyAI : MonoBehaviour
     {
         var root = new GameObject("Enemy" + i);
         float a = Random.Range(0f, 360f);
-        float r = Random.Range(30f, 120f);
-        root.transform.position = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r + 40f);
+        float r = Random.Range(18f, 60f);
+        root.transform.position = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r - 6f);
 
         var prefab = Resources.Load<GameObject>("models/character_male_a");
         if (prefab != null)
@@ -68,7 +68,24 @@ public class EnemyAI : MonoBehaviour
         Vector3 toP = player.position - transform.position;
         toP.y = 0f;
         float dist = toP.magnitude;
-        bool sees = dist < sight;
+        // Only "see" through clear ground. Without this they shoot through
+        // walls from across the map and the player dies to nothing visible.
+        bool los = false;
+        if (dist < sight && dist > 0.1f)
+        {
+            Vector3 eye = transform.position + Vector3.up * 1.45f;
+            Vector3 aim = player.position + Vector3.up * 1.1f;
+            Vector3 d = aim - eye;
+            if (Physics.Raycast(eye, d.normalized, out RaycastHit lh, d.magnitude - 0.25f))
+            {
+                los = lh.collider.GetComponentInParent<TouchPlayer>() != null;
+            }
+            else
+            {
+                los = true;
+            }
+        }
+        bool sees = dist < sight && los;
 
         if (sees && dist < fireRange)
         {
@@ -76,8 +93,12 @@ public class EnemyAI : MonoBehaviour
             if (nextShot <= 0f)
             {
                 nextShot = Random.Range(0.9f, 1.9f);
-                if (Physics.Raycast(transform.position + Vector3.up * 1.4f, toP.normalized, dist))
+                {
+                    LoadClips();
+                    if (enemyShotClip != null) AudioSource.PlayClipAtPoint(enemyShotClip, transform.position, 0.35f);
+                    if (playerHurtClip != null) AudioSource.PlayClipAtPoint(playerHurtClip, transform.position, 0.3f);
                     GameState.Damage(Random.Range(4f, 9f));
+                }
                 Hud.DamageFlash();
             }
             transform.position += toP.normalized * run * 0.15f * dt;
@@ -131,11 +152,25 @@ public class EnemyAI : MonoBehaviour
         }
     }
 
+    static AudioClip hitClip, deathClip, enemyShotClip, playerHurtClip;
+
+    static void LoadClips()
+    {
+        if (hitClip != null) return;
+        hitClip = Resources.Load<AudioClip>("audio/hit");
+        deathClip = Resources.Load<AudioClip>("audio/death");
+        enemyShotClip = Resources.Load<AudioClip>("audio/shot");
+        playerHurtClip = Resources.Load<AudioClip>("audio/hurt");
+    }
+
     public void Hurt(float dmg, Vector3 point)
     {
+        LoadClips();
+        if (hitClip != null) AudioSource.PlayClipAtPoint(hitClip, transform.position, 0.6f);
         health -= dmg;
         if (health <= 0f)
         {
+            if (deathClip != null) AudioSource.PlayClipAtPoint(deathClip, transform.position, 0.7f);
             GameState.score += 100;
             GameState.kills++;
             Hud.PopDamage(point, 100);

@@ -11,6 +11,8 @@ public class Hud : MonoBehaviour
 
     public static void Build()
     {
+        cachedWeapon = null;
+
         var go = new GameObject("HUD");
         var canvas = go.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -68,10 +70,13 @@ public class Hud : MonoBehaviour
         if (diagT >= 2f)
         {
             float fps = fpsFrames / Mathf.Max(0.001f, fpsAcc);
+            var wq = FindWeapon();
             Debug.Log("DIAG t=" + Time.time.ToString("F1") + " fps=" + fps.ToString("F0") +
                       " hp=" + GameState.health.ToString("F0") +
                       " enemies=" + Object.FindObjectsOfType<EnemyAI>().Length +
-                      " score=" + GameState.score);
+                      " score=" + GameState.score +
+                      " ammo=" + (wq != null ? wq.mag : -1) +
+                      " playing=" + (!MenuUI.IsOpen));
             diagT = 0f; fpsAcc = 0f; fpsFrames = 0;
         }
         if (ammoText != null)
@@ -85,6 +90,7 @@ public class Hud : MonoBehaviour
             hrt.anchorMax = new Vector2(Mathf.Clamp01(GameState.health / GameState.maxHealth), 1f);
         }
         if (healthText != null) healthText.text = Mathf.CeilToInt(GameState.health).ToString();
+        if (GameState.health <= 0f) DeathScreen.Show();
         if (stageText != null) stageText.text = "STAGE " + GameState.stage;
         if (scoreText != null) scoreText.text = GameState.score.ToString("000000");
 

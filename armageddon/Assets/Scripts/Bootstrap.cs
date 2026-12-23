@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 // M1 scene assembly. Builds the world at runtime so the repo stays small and
 // the build script only has to create one empty scene with this component.
@@ -14,33 +13,33 @@ public class Bootstrap : MonoBehaviour
         Application.targetFrameRate = 60;
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
+        Time.timeScale = 1f;
+        DeathScreen.ResetShown();
         GameState.Load();
         BuildEnvironment();
         ArtPass.Apply(Camera.main);
         var player = BuildPlayer();
         CityScatter.Build();
         EnemyAI.SpawnWave(10, player.transform);
-        EnsureEventSystem();
         Hud.Build();
         TouchUI.Build();
         MenuUI.Build();
+
+        // uGUI buttons need an EventSystem to receive clicks. Nothing in the
+        // project created one, so the menu was unclickable and Time.time never
+        // advanced past 0. Create it here so the scene always has one.
+        if (Object.FindObjectOfType<UnityEngine.EventSystems.EventSystem>() == null)
+        {
+            var es = new GameObject("EventSystem");
+            es.AddComponent<UnityEngine.EventSystems.EventSystem>();
+            es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+            Debug.Log("EVENTSYSTEM_READY bootstrap");
+        }
+
         MenuUI.Show(true);
+        BuildAudio();
         Debug.Log("GAME_BOOT unity-m1 build=" + Application.version);
         gameObject.AddComponent<UiRects>();
-    }
-
-    // uGUI buttons route nothing without an EventSystem in the scene: the menu
-    // draws, Time.timeScale stays 0, and PLAY can never be clicked. This project
-    // uses the legacy input manager (no com.unity.inputsystem in the manifest),
-    // so the module is StandaloneInputModule; if the project ever moves to the
-    // new input system this has to become InputSystemUIInputModule.
-    void EnsureEventSystem()
-    {
-        if (EventSystem.current != null) return;
-        var go = new GameObject("EventSystem");
-        go.AddComponent<EventSystem>();
-        var module = go.AddComponent<StandaloneInputModule>();
-        Debug.Log("EVENTSYSTEM_READY module=" + module.GetType().Name + " backend=legacy");
     }
 
     void BuildEnvironment()
@@ -89,6 +88,32 @@ public class Bootstrap : MonoBehaviour
         if (ao != null) mat.SetTexture("_OcclusionMap", ao);
         mat.SetFloat("_Glossiness", 0.10f);
         ground.GetComponent<Renderer>().sharedMaterial = mat;
+    }
+
+    void BuildAudio()
+    {
+        var wind = Resources.Load<AudioClip>("audio/wind");
+        if (wind != null)
+        {
+            var src = gameObject.AddComponent<AudioSource>();
+            src.clip = wind;
+            src.loop = true;
+            src.volume = 0.18f;
+            src.spatialBlend = 0f;
+            src.Play();
+            Debug.Log("AUDIO wind loop");
+        }
+        var music = Resources.Load<AudioClip>("audio/music");
+        if (music != null)
+        {
+            var src = gameObject.AddComponent<AudioSource>();
+            src.clip = music;
+            src.loop = true;
+            src.volume = 0.12f;
+            src.spatialBlend = 0f;
+            src.Play();
+            Debug.Log("AUDIO music loop");
+        }
     }
 
     GameObject BuildPlayer()

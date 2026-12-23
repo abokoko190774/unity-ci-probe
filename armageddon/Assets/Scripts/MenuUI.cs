@@ -10,6 +10,8 @@ public class MenuUI : MonoBehaviour
     static Canvas canvas;
     static Font font;
     public static RectTransform playRect;
+    static readonly System.Collections.Generic.List<RectTransform> plateRects = new System.Collections.Generic.List<RectTransform>();
+    static readonly System.Collections.Generic.List<UnityEngine.Events.UnityAction> plateActions = new System.Collections.Generic.List<UnityEngine.Events.UnityAction>();
 
     public static Font Font()
     {
@@ -23,6 +25,10 @@ public class MenuUI : MonoBehaviour
 
     public static void Build()
     {
+        plateRects.Clear();
+        plateActions.Clear();
+        playRect = null;
+
         var go = new GameObject("Menu");
         canvas = go.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -95,6 +101,8 @@ public class MenuUI : MonoBehaviour
         inner.rectTransform.offsetMax = new Vector2(-1f, -1f);
 
         if (label == "PLAY") playRect = img.rectTransform;
+        plateRects.Add(img.rectTransform);
+        plateActions.Add(action);
 
         var t = Hud.Txt(img.transform, "Label", label, 30, TextAnchor.MiddleCenter,
             Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -103,11 +111,30 @@ public class MenuUI : MonoBehaviour
     static void OnPlay()
     {
         GameState.ResetRun();
-        // Do not rely on the click handler alone to unpause: if any path into
-        // play leaves timeScale at 0 the game looks frozen with no error.
         Time.timeScale = 1f;
         Show(false);
         Debug.Log("PLAY_STARTED stage=" + GameState.stage);
+    }
+
+    // Fallback input path. If the EventSystem is missing or misconfigured, the
+    // uGUI Button never fires and the menu becomes a picture. Hit-testing the
+    // plates directly means a tap on PLAY always starts the game.
+    void Update()
+    {
+        if (!IsOpen) return;
+        if (Input.touchCount == 0 && !Input.GetMouseButtonDown(0)) return;
+        Vector2 pos = Input.touchCount > 0 ? Input.GetTouch(0).position : (Vector2)Input.mousePosition;
+        if (Input.touchCount > 0 && Input.GetTouch(0).phase != TouchPhase.Began) return;
+        for (int i = 0; i < plateRects.Count; i++)
+        {
+            if (plateRects[i] == null) continue;
+            if (RectTransformUtility.RectangleContainsScreenPoint(plateRects[i], pos, null))
+            {
+                Debug.Log("MENU_TAP_FALLBACK " + i);
+                plateActions[i].Invoke();
+                return;
+            }
+        }
     }
     static void OnSettings() { }
     static void OnExit() { GameState.Save(); Application.Quit(); }
