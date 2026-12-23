@@ -11,6 +11,7 @@ public class Hud : MonoBehaviour
     const int PassBtn = 0;
     const int ShootBtn = 1;
     const int SkillBtn = 2;
+    const int PressBtn = 3;
 
     static Texture2D roundTex, shadowTex, triLeft, triRight, triUp, ballIcon, barTex, cardTex;
     static Texture2D discTex, boltTex, chevTex;
@@ -23,7 +24,7 @@ public class Hud : MonoBehaviour
     Vector2 joyBase, joyKnob;
     float joyRadius;
 
-    float passFlash, shootFlash, skillFlash;
+    float passFlash, shootFlash, skillFlash, pressFlash;
     float goalFlash;
 
     // ---------- layout ----------
@@ -53,6 +54,7 @@ public class Hud : MonoBehaviour
     public static Rect PassRect(float w, float h) { return Plate(0.750f, 0.665f, 0.090f, w, h); }
     public static Rect ShootRect(float w, float h) { return Plate(0.885f, 0.800f, 0.120f, w, h); }
     public static Rect SkillRect(float w, float h) { return Plate(0.752f, 0.868f, 0.090f, w, h); }
+    public static Rect PressRect(float w, float h) { return Plate(0.626f, 0.760f, 0.085f, w, h); }
 
     static Rect PauseRect(float w, float h)
     {
@@ -72,7 +74,7 @@ public class Hud : MonoBehaviour
 
     static int PlateAt(Vector2 p, float w, float h)
     {
-        Rect[] rs = { PassRect(w, h), ShootRect(w, h), SkillRect(w, h) };
+        Rect[] rs = { PassRect(w, h), ShootRect(w, h), SkillRect(w, h), PressRect(w, h) };
         for (int i = 0; i < rs.Length; i++)
         {
             float pad = rs[i].width * 0.14f;
@@ -98,6 +100,7 @@ public class Hud : MonoBehaviour
         passFlash = Mathf.Max(0f, passFlash - Time.unscaledDeltaTime);
         shootFlash = Mathf.Max(0f, shootFlash - Time.unscaledDeltaTime);
         skillFlash = Mathf.Max(0f, skillFlash - Time.unscaledDeltaTime);
+        pressFlash = Mathf.Max(0f, pressFlash - Time.unscaledDeltaTime);
 
         int n = Input.touchCount;
         if (n > 0)
@@ -117,6 +120,7 @@ public class Hud : MonoBehaviour
                     if (id == PassBtn) { Controls.PassQueued = true; passFlash = 0.12f; }
                     else if (id == ShootBtn) { Controls.ShootQueued = true; shootFlash = 0.12f; }
                     else if (id == SkillBtn) { Controls.SkillQueued = true; skillFlash = 0.12f; }
+                    else if (id == PressBtn) { Controls.PressQueued = true; pressFlash = 0.12f; }
                 }
             }
         }
@@ -135,6 +139,7 @@ public class Hud : MonoBehaviour
                     if (id == PassBtn) { Controls.PassQueued = true; passFlash = 0.12f; }
                     else if (id == ShootBtn) { Controls.ShootQueued = true; shootFlash = 0.12f; }
                     else if (id == SkillBtn) { Controls.SkillQueued = true; skillFlash = 0.12f; }
+                    else if (id == PressBtn) { Controls.PressQueued = true; pressFlash = 0.12f; }
                 }
             }
         }
@@ -426,6 +431,7 @@ public class Hud : MonoBehaviour
         DrawPlate(PassRect(w, h), chevTex, "PASS", passFlash > 0f, 0.60f);
         DrawPlate(ShootRect(w, h), ballIcon, "SHOOT", shootFlash > 0f, 1.00f);
         DrawPlate(SkillRect(w, h), boltTex, "SKILL", skillFlash > 0f, 0.86f);
+        DrawPlate(PressRect(w, h), discTex, "PRESS", pressFlash > 0f, 0.55f);
 
         // pause button
         Rect pr = PauseRect(w, h);

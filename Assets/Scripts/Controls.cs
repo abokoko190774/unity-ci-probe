@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// What the on-screen controls feed the player: a joystick direction plus three
+// What the on-screen controls feed the player: a joystick direction plus four
 // one-shot action buttons.
 public static class Controls
 {
@@ -8,4 +8,5 @@ public static class Controls
     public static bool PassQueued;
     public static bool ShootQueued;
     public static bool SkillQueued;
+    public static bool PressQueued;  // send the other outfield player at the ball
 }

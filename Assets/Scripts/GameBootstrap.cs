@@ -11,7 +11,7 @@ public class GameBootstrap : MonoBehaviour
     public const float HumanHeight = 1.8f;
     public const float BallRadius = 0.21f;
     public const float FieldHalfLength = 12f;
-    public const float FieldHalfWidth = 7f;
+    public const float FieldHalfWidth = 9f;
     public const float GoalLineX = 12f;
     public const float GoalHalfWidth = 1.5f;
     public const float GoalHeight = 1.2f;
@@ -71,8 +71,8 @@ public class GameBootstrap : MonoBehaviour
     static readonly float[] HomeSlot = { -1.2f, -3.5f, -6.0f };
     static readonly float[] AwaySlot = { 1.2f, 3.5f, 6.0f };
     // Lanes across the width: a real 3v3 shape instead of one line down the middle.
-    static readonly float[] HomeLane = { 0f, -2.6f, 2.6f };
-    static readonly float[] AwayLane = { 0f, 2.6f, -2.6f };
+    static readonly float[] HomeLane = { 0f, -3.6f, 3.6f };
+    static readonly float[] AwayLane = { 0f, 3.6f, -3.6f };
 
     void Awake()
     {
@@ -630,7 +630,7 @@ public class GameBootstrap : MonoBehaviour
 
     // The court fits the frame, so the camera never moves: no chasing, nothing
     // can leave the view.
-    static readonly Vector3 CameraPos = new Vector3(0f, 9.0f, -15.2f);
+    static readonly Vector3 CameraPos = new Vector3(0f, 10.5f, -17.5f);
 
     void FollowBall(float dt)
     {
@@ -1095,6 +1095,27 @@ public class GameBootstrap : MonoBehaviour
     public static float Flat(Vector3 v)
     {
         return Mathf.Sqrt(v.x * v.x + v.z * v.z);
+    }
+
+    // The PRESS button: hand the ball to the outfield player nearest it. He runs
+    // at it for a moment and then goes back to his lane, so one tap either
+    // presses the man on the ball or sends a teammate to a loose ball.
+    public void PressTeammate()
+    {
+        if (ball == null) return;
+        PlayerController best = null;
+        float bestD = float.MaxValue;
+        for (int i = 0; i < home.Length; i++)
+        {
+            PlayerController p = home[i];
+            if (p == null || p == active || IsKeeperSlot(i)) continue;
+            float d = Flat(p.transform.position - ball.position);
+            if (d < bestD) { bestD = d; best = p; }
+        }
+        if (best == null) return;
+        best.PressFor(1.6f);
+        Debug.Log("PRESS who=" + best.name + " gap=" + bestD.ToString("F2") +
+                  " ball=" + Fmt(ball.position));
     }
 
     public float HomeSlotZ(int slot) { return HomeLane[slot]; }

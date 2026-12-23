@@ -113,6 +113,18 @@ public class Robot : MonoBehaviour
     void Watch(float dt)
     {
         if (g.ball == null || !g.started) return;
+        // Exercise the PRESS button the way a thumb would: when the ball is out
+        // of the controlled player's reach, send the other man at it.
+        pressClock += Time.fixedDeltaTime;
+        if (pressClock > 9f && g.active != null)
+        {
+            float gap = GameBootstrap.Flat(g.ball.position - g.active.transform.position);
+            if (gap > 8f)
+            {
+                Controls.PressQueued = true;
+                pressClock = 0f;
+            }
+        }
 
         // ball pinned: still on the ground with two or more bodies on it
         float ballSpeed = g.Speed();

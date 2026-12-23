@@ -20,8 +20,18 @@ public class PlayerController : MonoBehaviour
     float dashCooldown;
     Vector3 dashDir = Vector3.forward;
     float passCooldown;
+    float pressTimer;
 
     public bool Dashing { get { return dashTimer > 0f; } }
+
+    // The PRESS button hands this player the ball for a moment: he runs straight
+    // at it instead of holding his lane. Tapping it when an opponent has the ball
+    // therefore presses the man, and tapping it when the ball is loose and far
+    // away sends him to collect it.
+    public void PressFor(float seconds)
+    {
+        pressTimer = seconds;
+    }
 
     public void Init(GameBootstrap g, Rigidbody body, bool isAi, int playerSlot)
     {
@@ -120,7 +130,7 @@ public class PlayerController : MonoBehaviour
                 {
                     // Support run: push up ahead of the ball on the far side.
                     target = Mathf.Clamp(game.ball.position.x - 4.5f, -GameBootstrap.GoalLineX + 1f, GameBootstrap.GoalLineX - 1f);
-                    tz = game.ball.position.z > 0f ? -3.2f : 3.2f;
+                    tz = game.ball.position.z > 0f ? -4.2f : 4.2f;
                 }
                 float dx = target - transform.position.x;
                 if (Mathf.Abs(dx) > 0.25f) vx = Mathf.Sign(dx) * AiSpeed;
@@ -155,6 +165,7 @@ public class PlayerController : MonoBehaviour
             if (Controls.ShootQueued) { Controls.ShootQueued = false; wantKick = true; }
             if (Controls.PassQueued) { Controls.PassQueued = false; wantPass = true; }
             if (Controls.SkillQueued) { Controls.SkillQueued = false; wantSkill = true; }
+            if (Controls.PressQueued) { Controls.PressQueued = false; game.PressTeammate(); }
 
             // Close control: slow down as you reach the ball, so you can kick it
             // instead of running straight past it.
@@ -166,7 +177,17 @@ public class PlayerController : MonoBehaviour
         }
         else
         {
-            if (game.phase == "play")
+            if (pressTimer > 0f)
+            {
+                pressTimer -= dt;
+                float px = Mathf.Clamp(game.ball.position.x, -GameBootstrap.GoalLineX + 1f, GameBootstrap.GoalLineX - 1f);
+                float pz = Mathf.Clamp(game.ball.position.z, -GameBootstrap.FieldHalfWidth + 0.8f, GameBootstrap.FieldHalfWidth - 0.8f);
+                float pdx = px - transform.position.x;
+                if (Mathf.Abs(pdx) > 0.2f) vx = Mathf.Sign(pdx) * AiSpeed * 1.25f;
+                float pdz = pz - transform.position.z;
+                if (Mathf.Abs(pdz) > 0.2f) vz = Mathf.Sign(pdz) * AiSpeed * 1.25f;
+            }
+            else if (game.phase == "play")
             {
                 float target;
                 float tz;
@@ -183,7 +204,7 @@ public class PlayerController : MonoBehaviour
                 else
                 {
                     target = Mathf.Clamp(game.ball.position.x + 4.5f, -GameBootstrap.GoalLineX + 1f, GameBootstrap.GoalLineX - 1f);
-                    tz = game.ball.position.z > 0f ? -3.2f : 3.2f;
+                    tz = game.ball.position.z > 0f ? -4.2f : 4.2f;
                 }
                 float dx = target - transform.position.x;
                 if (Mathf.Abs(dx) > 0.35f) vx = Mathf.Sign(dx) * AiSpeed * 0.9f;
