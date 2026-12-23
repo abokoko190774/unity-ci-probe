@@ -12,8 +12,56 @@ public static class BuildScript
     const string SceneDir = "Assets/Scenes";
     const string ScenePath = "Assets/Scenes/Main.unity";
 
+    // Materials are created at runtime with Shader.Find, and a shader that is not
+    // in the build renders magenta. Push every shader we ask for into the always
+    // included list before building, so the APK can never draw a missing shader.
+    static readonly string[] RuntimeShaders =
+    {
+        "Standard",
+        "Particles/Standard Unlit",
+        "Skybox/Procedural",
+        "Sprites/Default",
+        "UI/Default"
+    };
+
+    static void EnsureShaders()
+    {
+        var objs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+        if (objs == null || objs.Length == 0)
+        {
+            Debug.LogWarning("SHADER_GUARD graphics settings not found");
+            return;
+        }
+        var so = new SerializedObject(objs[0]);
+        var arr = so.FindProperty("m_AlwaysIncludedShaders");
+        if (arr == null)
+        {
+            Debug.LogWarning("SHADER_GUARD always-included list not found");
+            return;
+        }
+        foreach (var name in RuntimeShaders)
+        {
+            var sh = Shader.Find(name);
+            if (sh == null) { Debug.LogWarning("SHADER_GUARD missing " + name); continue; }
+            bool found = false;
+            for (int i = 0; i < arr.arraySize; i++)
+            {
+                if (arr.GetArrayElementAtIndex(i).objectReferenceValue == sh) { found = true; break; }
+            }
+            if (!found)
+            {
+                arr.InsertArrayElementAtIndex(arr.arraySize);
+                arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh;
+                Debug.Log("SHADER_GUARD added " + name);
+            }
+        }
+        so.ApplyModifiedProperties();
+        AssetDatabase.SaveAssets();
+    }
+
     public static void Build()
     {
+        EnsureShaders();
         MakeScene();
 
         string vc = System.Environment.GetEnvironmentVariable("BUILD_VERSION_CODE");

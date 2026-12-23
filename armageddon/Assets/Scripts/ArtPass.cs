@@ -104,9 +104,18 @@ public static class ArtPass
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Box;
         shape.scale = new Vector3(40f, 10f, 40f);
-        var renderer = go.GetComponent<ParticleSystemRenderer>();
-        renderer.renderMode = ParticleSystemRenderMode.Billboard;
-        var mat = new Material(Shader.Find("Particles/Standard Unlit"));
-        renderer.material = mat;
+        var psr = go.GetComponent<ParticleSystemRenderer>();
+        psr.renderMode = ParticleSystemRenderMode.Billboard;
+        var sh = Shader.Find("Particles/Standard Unlit");
+        if (sh == null)
+        {
+            // Never draw a missing shader. No dust is better than magenta dust.
+            ps.emission.rateOverTime = 0f;
+            psr.enabled = false;
+            return;
+        }
+        var mat = new Material(sh);
+        mat.SetColor("_Color", new Color(1f, 1f, 1f, 0.25f));
+        psr.material = mat;
     }
 }
