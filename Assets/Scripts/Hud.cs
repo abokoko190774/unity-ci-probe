@@ -418,6 +418,8 @@ public class Hud : MonoBehaviour
         }
 
         DrawScoreAndClock(g, w, h, big, mid);
+        DrawMinimap(g, w, h);
+        DrawContextHint(g, w, h);
 
         DrawJoystick(w, h);
         DrawPlate(PassRect(w, h), chevTex, "PASS", passFlash > 0f, 0.60f);
@@ -457,6 +459,97 @@ public class Hud : MonoBehaviour
         {
             DrawFullTime(g, w, h);
         }
+    }
+
+
+    // A small top-down map of the cage: your men, theirs, and the ball. Reads at
+    // a glance which way the play is going, which a score line cannot.
+    void DrawMinimap(GameBootstrap g, float w, float h)
+    {
+        if (g.ball == null) return;
+        float mapW = h * 0.215f;
+        float mapH = mapW * (GameBootstrap.FieldHalfWidth / GameBootstrap.FieldHalfLength);
+        Rect box = new Rect(w * 0.022f, h * 0.022f, mapW, mapH);
+        Rect pad = new Rect(box.x - h * 0.012f, box.y - h * 0.012f, box.width + h * 0.024f, box.height + h * 0.024f);
+
+        GUI.color = new Color(0f, 0f, 0f, 0.40f);
+        GUI.DrawTexture(new Rect(pad.x + 2f, pad.y + 4f, pad.width, pad.height), cardTex);
+        GUI.color = new Color(0.05f, 0.07f, 0.11f, 0.80f);
+        GUI.DrawTexture(pad, cardTex);
+        GUI.color = new Color(0.55f, 0.62f, 0.72f, 0.35f);
+        GUI.DrawTexture(new Rect(box.x, box.y, box.width, 1.5f), barTex);
+        GUI.DrawTexture(new Rect(box.x, box.y + box.height - 1.5f, box.width, 1.5f), barTex);
+        GUI.DrawTexture(new Rect(box.x, box.y, 1.5f, box.height), barTex);
+        GUI.DrawTexture(new Rect(box.x + box.width - 1.5f, box.y, 1.5f, box.height), barTex);
+        GUI.color = new Color(1f, 1f, 1f, 0.10f);
+        GUI.DrawTexture(new Rect(box.x + box.width * 0.5f - 0.75f, box.y, 1.5f, box.height), barTex);
+        GUI.color = Color.white;
+
+        float dot = h * 0.014f;
+        for (int t = 0; t < 2; t++)
+        {
+            PlayerController[] team = t == 0 ? g.home : g.away;
+            for (int i = 0; i < team.Length; i++)
+            {
+                PlayerController p = team[i];
+                if (p == null) continue;
+                Vector2 m = MapPoint(p.transform.position, box);
+                GUI.color = t == 0 ? new Color(0.95f, 0.30f, 0.32f, 1f) : new Color(0.35f, 0.60f, 1f, 1f);
+                GUI.DrawTexture(new Rect(m.x - dot * 0.5f, m.y - dot * 0.5f, dot, dot), discTex);
+            }
+        }
+        if (g.active != null)
+        {
+            Vector2 m = MapPoint(g.active.transform.position, box);
+            GUI.color = new Color(1f, 0.90f, 0.20f, 1f);
+            GUI.DrawTexture(new Rect(m.x - dot * 0.9f, m.y - dot * 0.9f, dot * 1.8f, dot * 1.8f), discTex);
+            GUI.color = new Color(0.05f, 0.07f, 0.11f, 1f);
+            GUI.DrawTexture(new Rect(m.x - dot * 0.42f, m.y - dot * 0.42f, dot * 0.84f, dot * 0.84f), discTex);
+        }
+        Vector2 b = MapPoint(g.ball.position, box);
+        GUI.color = Color.white;
+        GUI.DrawTexture(new Rect(b.x - dot * 0.45f, b.y - dot * 0.45f, dot * 0.9f, dot * 0.9f), discTex);
+        GUI.color = Color.white;
+
+        GUIStyle st = new GUIStyle(GUI.skin.label);
+        st.alignment = TextAnchor.UpperLeft;
+        st.fontSize = Mathf.RoundToInt(h * 0.024f);
+        st.fontStyle = FontStyle.Bold;
+        st.normal.textColor = new Color(0.80f, 0.86f, 0.95f, 0.95f);
+        GUI.Label(new Rect(pad.x + 2f, pad.y + pad.height + 2f, pad.width, h * 0.04f), "CAGE 3V3  \u00b7  STREET", st);
+    }
+
+    static Vector2 MapPoint(Vector3 world, Rect box)
+    {
+        float u = Mathf.Clamp01((world.x + GameBootstrap.FieldHalfLength) / (GameBootstrap.FieldHalfLength * 2f));
+        float v = Mathf.Clamp01((world.z + GameBootstrap.FieldHalfWidth) / (GameBootstrap.FieldHalfWidth * 2f));
+        return new Vector2(box.x + u * box.width, box.y + (1f - v) * box.height);
+    }
+
+    // One line of plain advice that changes with the situation, instead of a
+    // static control legend.
+    void DrawContextHint(GameBootstrap g, float w, float h)
+    {
+        if (g.phase == "goal" || g.phase == "fulltime") return;
+        string hint = null;
+        if (g.active != null && g.ball != null)
+        {
+            float gap = GameBootstrap.Flat(g.ball.position - g.active.transform.position);
+            bool behind = g.active.transform.position.x < g.ball.position.x;
+            if (gap < 1.6f && behind) hint = "SHOOT or PASS";
+            else if (gap < 1.6f && !behind) hint = "step behind the ball";
+            else if (g.ball.position.x > 4f) hint = "close him down";
+            else hint = "get to the ball";
+        }
+        if (hint == null) return;
+
+        GUIStyle st = new GUIStyle(GUI.skin.label);
+        st.alignment = TextAnchor.MiddleCenter;
+        st.fontSize = Mathf.RoundToInt(h * 0.028f);
+        st.normal.textColor = new Color(0f, 0f, 0f, 0.45f);
+        GUI.Label(new Rect(2f, h * 0.905f + 2f, w, h * 0.05f), hint, st);
+        st.normal.textColor = new Color(0.90f, 0.94f, 1f, 0.85f);
+        GUI.Label(new Rect(0f, h * 0.905f, w, h * 0.05f), hint, st);
     }
 
     void DrawJoystick(float w, float h)
