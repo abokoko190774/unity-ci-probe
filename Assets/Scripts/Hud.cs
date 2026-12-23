@@ -507,26 +507,72 @@ public class Hud : MonoBehaviour
 
     void DrawScoreAndClock(GameBootstrap g, float w, float h, int big, int mid)
     {
+        // One scoreboard bar: team colour chips either side of the score, with the
+        // clock in its own pill underneath and a bar that drains with the match.
+        float barW = w * 0.34f;
+        float barH = h * 0.098f;
+        Rect bar = new Rect((w - barW) * 0.5f, h * 0.014f, barW, barH);
+
+        GUI.color = new Color(0f, 0f, 0f, 0.45f);
+        GUI.DrawTexture(new Rect(bar.x + 3f, bar.y + 5f, bar.width, bar.height), cardTex);
+        GUI.color = new Color(0.05f, 0.07f, 0.11f, 0.92f);
+        GUI.DrawTexture(bar, cardTex);
+        GUI.color = new Color(1f, 1f, 1f, 0.10f);
+        GUI.DrawTexture(new Rect(bar.x + bar.width * 0.04f, bar.y + 2f, bar.width * 0.92f, 2f), barTex);
+        GUI.color = Color.white;
+
+        float chipW = bar.width * 0.17f;
+        float chipH = bar.height * 0.56f;
+        float chipY = bar.y + (bar.height - chipH) * 0.5f;
+
+        GUI.color = new Color(0.82f, 0.16f, 0.18f, 1f);
+        GUI.DrawTexture(new Rect(bar.x + bar.width * 0.045f, chipY, chipW, chipH), cardTex);
+        GUI.color = new Color(0.16f, 0.42f, 0.86f, 1f);
+        GUI.DrawTexture(new Rect(bar.x + bar.width - bar.width * 0.045f - chipW, chipY, chipW, chipH), cardTex);
+        GUI.color = Color.white;
+
+        GUIStyle chip = new GUIStyle(GUI.skin.label);
+        chip.alignment = TextAnchor.MiddleCenter;
+        chip.fontSize = Mathf.RoundToInt(chipH * 0.52f);
+        chip.fontStyle = FontStyle.Bold;
+        chip.normal.textColor = Color.white;
+        GUI.Label(new Rect(bar.x + bar.width * 0.045f, chipY, chipW, chipH), "YOU", chip);
+        GUI.Label(new Rect(bar.x + bar.width - bar.width * 0.045f - chipW, chipY, chipW, chipH), "CPU", chip);
+
         GUIStyle score = new GUIStyle(GUI.skin.label);
         score.alignment = TextAnchor.MiddleCenter;
-        score.fontSize = big;
+        score.fontSize = Mathf.RoundToInt(bar.height * 0.62f);
         score.fontStyle = FontStyle.Bold;
-        string line = "YOU " + g.playerScore + "  -  " + g.opponentScore + "  CPU";
-        score.normal.textColor = new Color(0f, 0f, 0f, 0.65f);
-        GUI.Label(new Rect(2f, h * 0.018f + 2f, w, h * 0.1f), line, score);
+        score.normal.textColor = new Color(0f, 0f, 0f, 0.55f);
+        string line = g.playerScore + "  -  " + g.opponentScore;
+        GUI.Label(new Rect(2f, 2f, w, bar.height), line, score);
         score.normal.textColor = Color.white;
-        GUI.Label(new Rect(0f, h * 0.018f, w, h * 0.1f), line, score);
+        GUI.Label(new Rect(0f, 0f, w, bar.height), line, score);
+
+        // clock pill under the bar
+        float pillW = barW * 0.34f;
+        float pillH = h * 0.052f;
+        Rect pill = new Rect((w - pillW) * 0.5f, bar.y + bar.height + h * 0.008f, pillW, pillH);
+        GUI.color = new Color(0.05f, 0.07f, 0.11f, 0.86f);
+        GUI.DrawTexture(pill, cardTex);
+        GUI.color = Color.white;
 
         GUIStyle clock = new GUIStyle(GUI.skin.label);
-        clock.alignment = TextAnchor.MiddleLeft;
-        clock.fontSize = mid;
+        clock.alignment = TextAnchor.MiddleCenter;
+        clock.fontSize = Mathf.RoundToInt(pillH * 0.72f);
         clock.fontStyle = FontStyle.Bold;
         int total = Mathf.Max(0, Mathf.CeilToInt(g.timeLeft));
         string tm = (total / 60).ToString("00") + ":" + (total % 60).ToString("00");
-        clock.normal.textColor = new Color(0f, 0f, 0f, 0.65f);
-        GUI.Label(new Rect(h * 0.03f + 2f, h * 0.03f + 2f, h * 0.4f, h * 0.08f), tm, clock);
-        clock.normal.textColor = Color.white;
-        GUI.Label(new Rect(h * 0.03f, h * 0.03f, h * 0.4f, h * 0.08f), tm, clock);
+        clock.normal.textColor = total <= 10 ? new Color(1f, 0.55f, 0.35f) : Color.white;
+        GUI.Label(pill, tm, clock);
+
+        float frac = Mathf.Clamp01(g.timeLeft / Mathf.Max(1f, g.matchLength));
+        Rect track = new Rect(pill.x, pill.y + pill.height + 2f, pill.width, h * 0.008f);
+        GUI.color = new Color(1f, 1f, 1f, 0.16f);
+        GUI.DrawTexture(track, barTex);
+        GUI.color = total <= 10 ? new Color(1f, 0.55f, 0.35f, 0.95f) : new Color(0.35f, 0.78f, 0.45f, 0.95f);
+        GUI.DrawTexture(new Rect(track.x, track.y, track.width * frac, track.height), barTex);
+        GUI.color = Color.white;
     }
 
     void DrawStartScreen(GameBootstrap g, float w, float h)
@@ -598,14 +644,42 @@ public class Hud : MonoBehaviour
         GUI.DrawTexture(new Rect(0, 0, w, h), barTex);
         GUI.color = Color.white;
 
-        Rect card = new Rect(w * 0.28f, h * 0.14f, w * 0.44f, h * 0.70f);
-        DrawCard(card, new Color(0.04f, 0.07f, 0.12f, 0.94f));
+        Rect card = new Rect(w * 0.29f, h * 0.12f, w * 0.42f, h * 0.74f);
+        DrawCard(card, new Color(0.04f, 0.07f, 0.12f, 0.95f));
 
-        Label(new Rect(0f, h * 0.20f, w, h * 0.14f), "PAUSED", h * 0.090f, Color.white, true);
+        Label(new Rect(0f, h * 0.16f, w, h * 0.10f), "PAUSED", h * 0.072f, Color.white, true);
+
+        GUI.color = new Color(1f, 1f, 1f, 0.14f);
+        GUI.DrawTexture(new Rect(card.x + card.width * 0.10f, h * 0.275f, card.width * 0.80f, 2f), barTex);
+        GUI.color = Color.white;
+
         GameBootstrap g = GameBootstrap.I;
         if (g != null)
-            Label(new Rect(0f, h * 0.35f, w, h * 0.08f), "YOU " + g.playerScore + " - " + g.opponentScore + " CPU",
-                  h * 0.042f, new Color(0.80f, 0.86f, 0.96f), true);
+        {
+            float chipH = h * 0.062f;
+            float chipY = h * 0.305f;
+            float chipW = card.width * 0.24f;
+            GUI.color = new Color(0.82f, 0.16f, 0.18f, 1f);
+            GUI.DrawTexture(new Rect(card.x + card.width * 0.07f, chipY, chipW, chipH), cardTex);
+            GUI.color = new Color(0.16f, 0.42f, 0.86f, 1f);
+            GUI.DrawTexture(new Rect(card.x + card.width - card.width * 0.07f - chipW, chipY, chipW, chipH), cardTex);
+            GUI.color = Color.white;
+
+            GUIStyle chip = new GUIStyle(GUI.skin.label);
+            chip.alignment = TextAnchor.MiddleCenter;
+            chip.fontSize = Mathf.RoundToInt(chipH * 0.50f);
+            chip.fontStyle = FontStyle.Bold;
+            chip.normal.textColor = Color.white;
+            GUI.Label(new Rect(card.x + card.width * 0.07f, chipY, chipW, chipH), "YOU", chip);
+            GUI.Label(new Rect(card.x + card.width - card.width * 0.07f - chipW, chipY, chipW, chipH), "CPU", chip);
+
+            GUIStyle sc = new GUIStyle(GUI.skin.label);
+            sc.alignment = TextAnchor.MiddleCenter;
+            sc.fontSize = Mathf.RoundToInt(chipH * 0.78f);
+            sc.fontStyle = FontStyle.Bold;
+            sc.normal.textColor = Color.white;
+            GUI.Label(new Rect(0f, chipY, w, chipH), g.playerScore + "  -  " + g.opponentScore, sc);
+        }
 
         DrawMenuButton(ResumeRect(w, h), "RESUME", true);
         DrawMenuButton(RestartRect(w, h), "RESTART", false);

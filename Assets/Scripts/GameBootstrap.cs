@@ -1152,6 +1152,7 @@ public class GameBootstrap : MonoBehaviour
         phase = "goal";
         phaseTimer = 4.0f;
         restLogged = false;
+        netSounded = false;
         diagTimer = 0f;
         shake = 0.22f;
         celebrating = true;
@@ -1176,12 +1177,20 @@ public class GameBootstrap : MonoBehaviour
         Rb.SetVelocity(ball, Rb.GetVelocity(ball) * Mathf.Clamp01(1f - 9f * dt));
     }
 
+    bool netSounded;
+
     void TrackBallInNet()
     {
         Vector3 p = ball.position;
         float sp = Speed();
         bool inRight = p.x > GoalLineX && p.x < GoalLineX + GoalDepth + 0.4f && Mathf.Abs(p.z) < GoalHalfWidth + 0.4f && p.y < GoalHeight + 0.4f;
         bool inLeft = p.x < -GoalLineX && p.x > -GoalLineX - GoalDepth - 0.4f && Mathf.Abs(p.z) < GoalHalfWidth + 0.4f && p.y < GoalHeight + 0.4f;
+
+        if (!netSounded && (inRight || inLeft) && sp > 0.6f)
+        {
+            netSounded = true;
+            if (Sfx.I != null) Sfx.I.Net();
+        }
 
         diagTimer -= Time.deltaTime;
         if (diagTimer <= 0f)
