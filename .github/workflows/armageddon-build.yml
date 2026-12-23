@@ -1,0 +1,101 @@
+name: ARMAGEDDON build
+
+on:
+  push:
+    branches: [main]
+    # Only this project's own folder. The football game lives at the repo root
+    # and has its own workflow; a push here must not start its build.
+    paths:
+      - 'armageddon/**'
+      - '.github/workflows/armageddon-build.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space and install editor runtime deps
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache /usr/share/swift \
+            /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/emulator /usr/local/lib/android/sdk/system-images \
+            /opt/microsoft /opt/az /usr/local/aws-cli /usr/local/share/powershell /usr/local/lib/node_modules \
+            /opt/google/chrome /opt/google/chrome-beta /usr/lib/mono /usr/share/java /usr/local/go 2>/dev/null || true
+          docker image prune -af 2>/dev/null || true
+          sudo apt-get clean
+          sudo apt-get update -qq
+          sudo apt-get install -y libxml2 libgl1 libgconf-2-4 libnss3 2>/dev/null || true
+          df -h /
+
+      - name: Install Unity CLI
+        run: |
+          curl -fsSL https://public-cdn.cloud.unity3d.com/hub/prod/cli/install.sh | UNITY_CLI_HOME="$HOME/.unity" bash
+          echo "$HOME/.unity/bin" >> "$GITHUB_PATH"
+          "$HOME/.unity/bin/unity" --version
+
+      - name: Install Unity 6000.0.64f1 with Android support
+        run: |
+          unity install 6000.0.64f1 --yes --accept-eula --module android --child-modules
+          df -h /
+          find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' || true
+
+      - name: Licence A - licence file, then username/password
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set +e
+          unity license status || true
+          if [ -f licenses/UnityEntitlementLicense.xml ]; then
+            unity license activate --file licenses/UnityEntitlementLicense.xml --json || true
+          fi
+          LC=$(find "$HOME/.config/unityhub/external-modules/licensingClient" -maxdepth 1 -type f -name 'Unity.Licensing.Client' | head -1)
+          echo "licensing client: $LC"
+          if [ -n "$LC" ]; then chmod +x "$LC"; "$LC" --showEntitlements 2>&1 | head -40 || true; fi
+          if [ -n "$UNITY_PASSWORD" ] && [ -n "$LC" ]; then
+            "$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" --debug > /tmp/lic.log 2>&1 || true
+            tail -40 /tmp/lic.log
+            "$LC" --showEntitlements 2>&1 | head -40 || true
+            unity license status || true
+          else
+            echo "no UNITY_PASSWORD secret set - skipping"
+          fi
+
+      - name: Resolve packages
+        timeout-minutes: 12
+        run: |
+          set +e
+          EDITOR=$(find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' | head -1)
+          chmod +x "$EDITOR"
+          timeout 600 "$EDITOR" -batchmode -nographics -quit -projectPath "$PWD/armageddon" -logFile /tmp/upm.log
+          RC=$?
+          echo "resolve exit: $RC"
+          grep -iE "package|gltfast|error" /tmp/upm.log | tail -60
+          tail -20 /tmp/upm.log
+          if [ "$RC" -ne 0 ]; then echo "PACKAGE RESOLUTION FAILED"; exit 1; fi
+
+      - name: Build APK
+        timeout-minutes: 45
+        env:
+          BUILD_VERSION_CODE: ${{ github.run_number }}${{ github.run_attempt }}
+          BUILD_VERSION_NAME: 0.1.${{ github.run_number }}
+        run: |
+          set +e
+          EDITOR=$(find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' | head -1)
+          echo "editor: $EDITOR"
+          if [ -z "$EDITOR" ]; then echo "NO EDITOR FOUND"; exit 1; fi
+          chmod +x "$EDITOR"
+          "$EDITOR" -batchmode -nographics -quit -projectPath "$PWD/armageddon" -executeMethod BuildScript.Build -logFile - 2>&1 | tee /tmp/unity.log
+          echo "editor exit: ${PIPESTATUS[0]}"
+          echo "--- errors ---"
+          grep -nE "error CS|Exception|Aborting|Error building" /tmp/unity.log | tail -60
+          ls -la armageddon/build/ || true
+          test -s armageddon/build/armageddon.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: armageddon-apk
+          path: armageddon/build/

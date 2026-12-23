@@ -1,0 +1,130 @@
+using UnityEngine;
+
+public class EnemyAI : MonoBehaviour
+{
+    static Transform player;
+    public float health = 100f;
+    public float walk = 2.1f;
+    public float run = 4.6f;
+    public float sight = 55f;
+    public float fireRange = 30f;
+
+    Vector3 wanderTarget;
+    float nextWander, nextShot, stuckT;
+    Vector3 lastPos;
+
+    public static void SpawnWave(int count, Transform target)
+    {
+        player = target;
+        for (int i = 0; i < count; i++) Spawn(i);
+    }
+
+    public static void Spawn(int i)
+    {
+        var root = new GameObject("Enemy" + i);
+        float a = Random.Range(0f, 360f);
+        float r = Random.Range(30f, 120f);
+        root.transform.position = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r + 40f);
+
+        var prefab = Resources.Load<GameObject>("models/character_male_a");
+        if (prefab != null)
+        {
+            var m = Instantiate(prefab, root.transform);
+            m.transform.localPosition = Vector3.zero;
+            foreach (var c in m.GetComponentsInChildren<Collider>()) Destroy(c);
+        }
+        else
+        {
+            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            body.transform.SetParent(root.transform, false);
+            body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+            Destroy(body.GetComponent<Collider>());
+        }
+
+        var col = root.AddComponent<CapsuleCollider>();
+        col.height = 1.8f; col.radius = 0.35f; col.center = new Vector3(0f, 0.9f, 0f);
+        root.AddComponent<EnemyAI>();
+    }
+
+    void Start()
+    {
+        wanderTarget = transform.position;
+        nextWander = 0f;
+        lastPos = transform.position;
+    }
+
+    void Update()
+    {
+        if (MenuUI.IsOpen || player == null) return;
+        float dt = Time.deltaTime;
+        Vector3 toP = player.position - transform.position;
+        toP.y = 0f;
+        float dist = toP.magnitude;
+        bool sees = dist < sight;
+
+        if (sees && dist < fireRange)
+        {
+            nextShot -= dt;
+            if (nextShot <= 0f)
+            {
+                nextShot = Random.Range(0.9f, 1.9f);
+                if (Physics.Raycast(transform.position + Vector3.up * 1.4f, toP.normalized, dist))
+                    GameState.Damage(Random.Range(4f, 9f));
+                Hud.DamageFlash();
+            }
+            transform.position += toP.normalized * run * 0.15f * dt;
+        }
+        else if (sees)
+        {
+            transform.position += toP.normalized * run * dt;
+        }
+        else
+        {
+            if (Time.time > nextWander)
+            {
+                nextWander = Time.time + Random.Range(3f, 7f);
+                wanderTarget = transform.position + new Vector3(Random.Range(-25f, 25f), 0f, Random.Range(-25f, 25f));
+            }
+            Vector3 w = wanderTarget - transform.position; w.y = 0f;
+            if (w.magnitude > 1.5f) transform.position += w.normalized * walk * dt;
+        }
+
+        if (toP.sqrMagnitude > 0.01f && (sees || (wanderTarget - transform.position).sqrMagnitude > 1.5f))
+        {
+            Vector3 dir = sees ? toP : wanderTarget - transform.position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.01f)
+                transform.rotation = Quaternion.Slerp(transform.rotation,
+                    Quaternion.LookRotation(dir.normalized), dt * 6f);
+        }
+
+        Vector3 flat = transform.position; flat.y = 0f;
+        flat.x = Mathf.Clamp(flat.x, -CityScatter.HalfW + 4f, CityScatter.HalfW - 4f);
+        flat.z = Mathf.Clamp(flat.z, -CityScatter.HalfL + 4f, CityScatter.HalfL - 4f);
+        transform.position = new Vector3(flat.x, 0f, flat.z);
+
+        stuckT += dt;
+        if (stuckT > 2f)
+        {
+            stuckT = 0f;
+            if ((transform.position - lastPos).sqrMagnitude < 0.05f)
+            {
+                wanderTarget = transform.position + new Vector3(Random.Range(-18f, 18f), 0f, Random.Range(-18f, 18f));
+            }
+            lastPos = transform.position;
+        }
+    }
+
+    public void Hurt(float dmg, Vector3 point)
+    {
+        health -= dmg;
+        if (health <= 0f)
+        {
+            GameState.score += 100;
+            GameState.kills++;
+            Hud.PopDamage(point, 100);
+            Destroy(gameObject);
+            Spawn(Random.Range(0, 999));
+        }
+    }
+}

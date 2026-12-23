@@ -1,0 +1,82 @@
+using UnityEngine;
+
+// M1 scene assembly. Builds the world at runtime so the repo stays small and
+// the build script only has to create one empty scene with this component.
+public class Bootstrap : MonoBehaviour
+{
+    public static Bootstrap I;
+
+    void Awake()
+    {
+        I = this;
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = 60;
+        Screen.sleepTimeout = SleepTimeout.NeverSleep;
+
+        GameState.Load();
+        BuildEnvironment();
+        var player = BuildPlayer();
+        CityScatter.Build();
+        EnemyAI.SpawnWave(10, player.transform);
+        Hud.Build();
+        TouchUI.Build();
+        MenuUI.Build();
+        MenuUI.Show(true);
+    }
+
+    void BuildEnvironment()
+    {
+        var cam = new GameObject("MainCamera").AddComponent<Camera>();
+        cam.tag = "MainCamera";
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.055f, 0.075f, 0.105f);
+        cam.fieldOfView = 74f;
+        cam.nearClipPlane = 0.04f;
+        cam.farClipPlane = 900f;
+        cam.transform.position = new Vector3(0f, 1.75f, 0f);
+
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.Exponential;
+        RenderSettings.fogDensity = 0.006f;
+        RenderSettings.fogColor = new Color(0.10f, 0.13f, 0.17f);
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.26f, 0.32f, 0.42f);
+        RenderSettings.ambientEquatorColor = new Color(0.16f, 0.18f, 0.21f);
+        RenderSettings.ambientGroundColor = new Color(0.08f, 0.08f, 0.08f);
+
+        var sun = new GameObject("Sun").AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.intensity = 0.95f;
+        sun.color = new Color(0.68f, 0.78f, 1.0f);
+        sun.shadows = LightShadows.Soft;
+        sun.shadowStrength = 0.85f;
+        sun.transform.rotation = Quaternion.Euler(42f, -48f, 0f);
+
+        var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        ground.name = "Ground";
+        ground.transform.localScale = new Vector3(40f, 1f, 80f);
+        var mat = new Material(Shader.Find("Standard"));
+        var tex = Resources.Load<Texture2D>("tex/asphalt_diff");
+        if (tex != null) { mat.mainTexture = tex; mat.mainTextureScale = new Vector2(40f, 80f); }
+        mat.color = tex != null ? Color.white : new Color(0.20f, 0.19f, 0.18f);
+        mat.SetFloat("_Glossiness", 0.12f);
+        ground.GetComponent<Renderer>().sharedMaterial = mat;
+    }
+
+    GameObject BuildPlayer()
+    {
+        var p = new GameObject("Player");
+        p.transform.position = new Vector3(0f, 1.2f, -6f);
+        var cc = p.AddComponent<CharacterController>();
+        cc.height = 1.8f; cc.radius = 0.34f; cc.center = new Vector3(0f, 0.9f, 0f);
+        var pl = p.AddComponent<TouchPlayer>();
+        var cam = Camera.main.transform;
+        cam.SetParent(p.transform, false);
+        cam.localPosition = new Vector3(0f, 1.62f, 0.05f);
+        cam.localRotation = Quaternion.identity;
+        pl.cam = Camera.main;
+        var gun = Weapon.Build(p.transform, cam);
+        pl.weapon = gun;
+        return p;
+    }
+}

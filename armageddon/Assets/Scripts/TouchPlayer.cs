@@ -1,0 +1,89 @@
+using UnityEngine;
+
+public class TouchPlayer : MonoBehaviour
+{
+    public Camera cam;
+    public Weapon weapon;
+
+    public float speed = 5.4f;
+    public float sprint = 8.2f;
+    public float lookSpeed = 0.11f;
+    public float gravity = -22f;
+    public float jumpSpeed = 6.2f;
+
+    CharacterController cc;
+    float yaw, pitch, vy;
+    bool firing;
+    int lookFinger = -1;
+    Vector2 lookStart;
+    Vector2 moveInput;
+
+    void Start()
+    {
+        cc = GetComponent<CharacterController>();
+        yaw = transform.eulerAngles.y;
+    }
+
+    public void SetMove(Vector2 v) { moveInput = v; }
+    public void SetFiring(bool f) { firing = f; }
+    public void Jump() { if (cc.isGrounded) vy = jumpSpeed; }
+
+    void Update()
+    {
+        if (MenuUI.IsOpen) return;
+
+        float dt = Time.deltaTime;
+        bool moved = false;
+
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            var t = Input.GetTouch(i);
+            bool right = t.position.x > Screen.width * 0.45f;
+            if (t.phase == TouchPhase.Began && right && lookFinger < 0)
+            {
+                lookFinger = t.fingerId;
+                lookStart = t.position;
+            }
+            else if (lookFinger == t.fingerId)
+            {
+                if (t.phase == TouchPhase.Moved || t.phase == TouchPhase.Stationary)
+                {
+                    yaw += t.deltaPosition.x * lookSpeed;
+                    pitch -= t.deltaPosition.y * lookSpeed;
+                    pitch = Mathf.Clamp(pitch, -70f, 70f);
+                }
+                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
+                    lookFinger = -1;
+            }
+        }
+
+        if (Input.GetMouseButton(1))
+        {
+            yaw += Input.GetAxis("Mouse X") * 3.2f;
+            pitch -= Input.GetAxis("Mouse Y") * 3.2f;
+            pitch = Mathf.Clamp(pitch, -70f, 70f);
+        }
+        if (Input.GetKey(KeyCode.W)) { moveInput.y = 1f; moved = true; }
+        if (Input.GetKey(KeyCode.S)) { moveInput.y = -1f; moved = true; }
+        if (Input.GetKey(KeyCode.A)) { moveInput.x = -1f; moved = true; }
+        if (Input.GetKey(KeyCode.D)) { moveInput.x = 1f; moved = true; }
+        if (!moved && Input.GetKey(KeyCode.W) == false && Input.GetKey(KeyCode.S) == false &&
+            Input.GetKey(KeyCode.A) == false && Input.GetKey(KeyCode.D) == false)
+            moveInput = Vector2.Lerp(moveInput, Vector2.zero, Time.deltaTime * 6f);
+        if (Input.GetKeyDown(KeyCode.Space)) Jump();
+
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        if (cam != null) cam.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+
+        Vector3 dir = transform.forward * moveInput.y + transform.right * moveInput.x;
+        if (dir.sqrMagnitude > 1f) dir.Normalize();
+        float sp = Mathf.Clamp01(moveInput.magnitude) * speed;
+        if (Input.GetKey(KeyCode.LeftShift)) sp = sprint;
+
+        vy += gravity * dt;
+        if (cc.isGrounded && vy < 0f) vy = -2f;
+        cc.Move((dir * sp + Vector3.up * vy) * dt);
+
+        if ((firing || Input.GetMouseButton(0)) && weapon != null) weapon.TryFire();
+    }
+}

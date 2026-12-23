@@ -1,0 +1,115 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+public class Hud : MonoBehaviour
+{
+    static Hud inst;
+    static Text ammoText, stageText, scoreText, healthText;
+    static Image healthFill, hitMarker, damageVignette, crosshair;
+    static float hitT, dmgT;
+
+    public static void Build()
+    {
+        var go = new GameObject("HUD");
+        var canvas = go.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 10;
+        var scaler = go.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1600f, 720f);
+        scaler.matchWidthOrHeight = 0.5f;
+        go.AddComponent<GraphicRaycaster>();
+        inst = go.AddComponent<Hud>();
+
+        var font = MenuUI.Font();
+
+        crosshair = Img(go.transform, "Crosshair", new Color(1f, 1f, 1f, 0.85f),
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(4f, 18f), Vector2.zero);
+        Img(go.transform, "CrosshairH", new Color(1f, 1f, 1f, 0.85f),
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(18f, 4f), Vector2.zero);
+
+        hitMarker = Img(go.transform, "HitMarker", new Color(1f, 0.35f, 0.25f, 0f),
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(26f, 26f), Vector2.zero);
+
+        damageVignette = Img(go.transform, "Damage", new Color(0.6f, 0.05f, 0.03f, 0f),
+            Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+
+        var barBg = Img(go.transform, "HealthBg", new Color(0.05f, 0.06f, 0.07f, 0.75f),
+            new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(360f, 26f), new Vector2(46f, 54f));
+        healthFill = Img(barBg.transform, "HealthFill", new Color(0.78f, 0.16f, 0.12f, 1f),
+            Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero);
+        healthFill.type = Image.Type.Filled;
+        healthFill.fillMethod = Image.FillMethod.Horizontal;
+        healthFill.fillAmount = 1f;
+        healthFill.rectTransform.offsetMin = new Vector2(3f, 3f);
+        healthFill.rectTransform.offsetMax = new Vector2(-3f, -3f);
+
+        ammoText = Txt(go.transform, "Ammo", "30 / 210", 34, TextAnchor.LowerRight,
+            new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(420f, 60f), new Vector2(-46f, 44f));
+        stageText = Txt(go.transform, "Stage", "STAGE 1", 26, TextAnchor.UpperLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(320f, 40f), new Vector2(46f, -34f));
+        scoreText = Txt(go.transform, "Score", "000000", 26, TextAnchor.UpperRight,
+            new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(320f, 40f), new Vector2(-46f, -34f));
+        healthText = Txt(go.transform, "Health", "100", 20, TextAnchor.LowerLeft,
+            new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(120f, 30f), new Vector2(46f, 84f));
+    }
+
+    void Update()
+    {
+        if (ammoText != null)
+        {
+            var w = FindWeapon();
+            if (w != null) ammoText.text = w.mag + " / " + w.reserve;
+        }
+        if (healthFill != null) healthFill.fillAmount = Mathf.Clamp01(GameState.health / GameState.maxHealth);
+        if (healthText != null) healthText.text = Mathf.CeilToInt(GameState.health).ToString();
+        if (stageText != null) stageText.text = "STAGE " + GameState.stage;
+        if (scoreText != null) scoreText.text = GameState.score.ToString("000000");
+
+        hitT = Mathf.Max(0f, hitT - Time.deltaTime * 3f);
+        dmgT = Mathf.Max(0f, dmgT - Time.deltaTime * 1.6f);
+        if (hitMarker != null) hitMarker.color = new Color(1f, 0.35f, 0.25f, hitT);
+        if (damageVignette != null) damageVignette.color = new Color(0.6f, 0.05f, 0.03f, dmgT * 0.45f);
+    }
+
+    static Weapon FindWeapon()
+    {
+        var p = GameObject.Find("Player");
+        return p != null ? p.GetComponentInChildren<Weapon>() : null;
+    }
+
+    public static void HitMarker() { hitT = 1f; }
+    public static void DamageFlash() { dmgT = 1f; }
+    public static void PopDamage(Vector3 world, int amount) { }
+
+    public static Image Img(Transform parent, string name, Color col, Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 size, Vector2 pos)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var img = go.AddComponent<Image>();
+        img.color = col;
+        img.raycastTarget = false;
+        var rt = img.rectTransform;
+        rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = pivot;
+        rt.sizeDelta = size; rt.anchoredPosition = pos;
+        return img;
+    }
+
+    public static Text Txt(Transform parent, string name, string text, int size, TextAnchor anchor,
+        Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 box, Vector2 pos)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var t = go.AddComponent<Text>();
+        t.font = MenuUI.Font();
+        t.text = text;
+        t.fontSize = size;
+        t.alignment = anchor;
+        t.color = new Color(0.96f, 0.97f, 0.98f);
+        t.raycastTarget = false;
+        var rt = t.rectTransform;
+        rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = pivot;
+        rt.sizeDelta = box; rt.anchoredPosition = pos;
+        return t;
+    }
+}
