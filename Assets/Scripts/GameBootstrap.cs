@@ -775,12 +775,12 @@ public class GameBootstrap : MonoBehaviour
         if (presser == null) return;
 
         // Roll it along the wall, away from the presser, and a little inwards.
-        Vector3 away = bp - presser.transform.position;
-        away.y = 0f;
-        if (away.sqrMagnitude < 0.01f) away = Vector3.right;
-        away.Normalize();
-        Vector3 along = Vector3.Cross(Vector3.up, away).normalized;
-        if (Vector3.Dot(along, away) < 0f) along = -along;
+        Vector3 push = bp - presser.transform.position;
+        push.y = 0f;
+        if (push.sqrMagnitude < 0.01f) push = Vector3.right;
+        push.Normalize();
+        Vector3 along = Vector3.Cross(Vector3.up, push).normalized;
+        if (Vector3.Dot(along, push) < 0f) along = -along;
 
         Vector3 inward = Vector3.zero;
         if (GoalLineX - Mathf.Abs(bp.x) < FieldHalfWidth - Mathf.Abs(bp.z))
