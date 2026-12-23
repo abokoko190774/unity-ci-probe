@@ -113,6 +113,17 @@ jobs:
           df -h /
           test -s build/football.apk
 
+      - name: State the signing certificate in the log
+        run: |
+          APK=build/football.apk
+          APKSIGNER=$(ls ${ANDROID_HOME:-$HOME/android-sdk}/build-tools/*/apksigner 2>/dev/null | tail -1)
+          echo "apksigner: $APKSIGNER"
+          if [ -n "$APKSIGNER" ] && [ -f "$APK" ]; then
+            "$APKSIGNER" verify --print-certs "$APK" | grep -iE "Signer #1 certificate (DN|SHA-256)" || echo "SIGNATURE_UNREADABLE"
+          else
+            echo "NO_APKSIGNER_OR_APK"
+          fi
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
