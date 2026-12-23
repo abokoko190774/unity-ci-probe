@@ -21,7 +21,7 @@ public class Env : MonoBehaviour
         I = this;
         g = boot;
         StartCoroutine(LoadTextures());
-        StartCoroutine(LoadStadium());
+        LoadStadium();
     }
 
     static string Url(string rel)
