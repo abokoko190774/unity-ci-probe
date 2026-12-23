@@ -845,7 +845,7 @@ public class GameBootstrap : MonoBehaviour
         markerRingMat.mainTexture = RingTexture(96);
         markerRingMat.color = new Color(1f, 0.90f, 0.20f, 1f);
         GameObject ring = Prim(PrimitiveType.Quad, "Ring", Vector3.zero,
-            new Vector3(1.55f, 1.55f, 1f), Quaternion.Euler(90f, 0f, 0f), markerRingMat, false);
+            new Vector3(1.75f, 1.75f, 1f), Quaternion.Euler(90f, 0f, 0f), markerRingMat, false);
         ring.transform.SetParent(activeMarker.transform, false);
         ring.transform.localPosition = new Vector3(0f, 0.03f, 0f);
         markerRing = ring.transform;
@@ -854,7 +854,7 @@ public class GameBootstrap : MonoBehaviour
         markerChevronMat.mainTexture = ChevronTexture(64);
         markerChevronMat.color = new Color(1f, 0.90f, 0.20f, 1f);
         GameObject chev = Prim(PrimitiveType.Quad, "Chevron", Vector3.zero,
-            new Vector3(0.34f, 0.34f, 1f), Quaternion.identity, markerChevronMat, false);
+            new Vector3(0.50f, 0.50f, 1f), Quaternion.identity, markerChevronMat, false);
         chev.transform.SetParent(activeMarker.transform, false);
         markerChevron = chev.transform;
 

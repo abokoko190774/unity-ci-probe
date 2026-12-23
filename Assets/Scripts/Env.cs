@@ -42,9 +42,13 @@ public class Env : MonoBehaviour
             // The panels are about three metres by fourteen; four repeats each
             // way puts the grain at roughly a hand's width, which is what makes
             // a surface read as a surface instead of a colour.
+            // The asphalt photograph is dark; lifting the tint keeps the grain
+            // but stops the pitch reading as a black hole on a phone screen.
             Apply(g.courtMat, asphalt, new Vector2(4f, 3f));
             Apply(g.courtMat2, asphalt, new Vector2(4f, 3f));
             Apply(g.baseMat, asphalt, new Vector2(6f, 6f));
+            g.courtMat.color = new Color(0.86f, 0.89f, 0.95f);
+            g.courtMat2.color = new Color(0.92f, 0.95f, 1f);
         }
         if (concrete != null)
         {
