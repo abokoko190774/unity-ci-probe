@@ -15,9 +15,11 @@ public static class BuildScript
     // Materials are created at runtime with Shader.Find, and a shader that is not
     // in the build renders magenta. Push every shader we ask for into the always
     // included list before building, so the APK can never draw a missing shader.
+    // Standard is deliberately NOT here. Putting it in Always Included compiles
+    // the whole Standard variant set and turned a 20 minute build into a 45+
+    // minute timeout. It is pulled in by a reference material instead.
     static readonly string[] RuntimeShaders =
     {
-        "Standard",
         "Particles/Standard Unlit",
         "Skybox/Procedural",
         "Sprites/Default",
@@ -72,9 +74,53 @@ public static class BuildScript
         AssetDatabase.SaveAssets();
     }
 
+    // Pulls the Standard shader into the build through a real material asset,
+    // which compiles only the variants that material uses. Cheaper than the
+    // always-included list by an order of magnitude.
+    static void EnsureMaterials()
+    {
+        try
+        {
+            var std = Shader.Find("Standard");
+            if (std == null)
+            {
+                Debug.LogWarning("MAT_GUARD standard shader not found");
+                return;
+            }
+            System.IO.Directory.CreateDirectory("Assets/Resources/mat");
+            MakeRef(std, "Assets/Resources/mat/ref_standard.mat", false);
+            MakeRef(std, "Assets/Resources/mat/ref_standard_normal.mat", true);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogWarning("MAT_GUARD failed: " + ex.Message);
+        }
+    }
+
+    static void MakeRef(Shader std, string path, bool withNormal)
+    {
+        if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return;
+        var m = new Material(std);
+        m.name = System.IO.Path.GetFileNameWithoutExtension(path);
+        if (withNormal)
+        {
+            var n = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/tex/asphalt_nor.jpg");
+            if (n != null)
+            {
+                m.SetTexture("_BumpMap", n);
+                m.EnableKeyword("_NORMALMAP");
+            }
+        }
+        AssetDatabase.CreateAsset(m, path);
+        Debug.Log("MAT_GUARD created " + path + " normal=" + withNormal);
+    }
+
     public static void Build()
     {
         EnsureShaders();
+        EnsureMaterials();
         MakeScene();
 
         string vc = System.Environment.GetEnvironmentVariable("BUILD_VERSION_CODE");
