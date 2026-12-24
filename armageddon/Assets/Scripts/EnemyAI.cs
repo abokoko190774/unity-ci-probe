@@ -42,7 +42,7 @@ public class EnemyAI : MonoBehaviour
             if (mr.Length > 0)
             {
                 var b = mr[0].bounds;
-                for (int i = 1; i < mr.Length; i++) b.Encapsulate(mr[i].bounds);
+                for (int mi = 1; mi < mr.Length; mi++) b.Encapsulate(mr[mi].bounds);
                 float k = b.size.y > 0.01f ? 1.8f / b.size.y : 1f;
                 m.transform.localScale = Vector3.one * k;
             }
@@ -98,7 +98,7 @@ public class EnemyAI : MonoBehaviour
                 if (gr.Length > 0)
                 {
                     var gb = gr[0].bounds;
-                    for (int i = 1; i < gr.Length; i++) gb.Encapsulate(gr[i].bounds);
+                    for (int gi = 1; gi < gr.Length; gi++) gb.Encapsulate(gr[gi].bounds);
                     float glen = Mathf.Max(gb.size.x, Mathf.Max(gb.size.y, gb.size.z));
                     if (glen > 0.01f) gun.transform.localScale = Vector3.one * (0.62f / glen);
                     foreach (var g in gr) g.sharedMaterial = kit;
