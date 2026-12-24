@@ -135,6 +135,12 @@ done
 [ "$PLAYED" = "0" ] && echo "PLAY_DID_NOT_START"
 adb logcat -d | grep -c "APP_CMD_DESTROY" | sed -e "s/^/APP_CMD_DESTROY_COUNT_AFTER_TAP=/"
 adb logcat -d | grep -oE "MENU_CLICK_BUTTON|MENU_TAP_FALLBACK [0-9]+" | head -3 | sed -e "s/^/MENU_PATH=/"
+# PLAY_STARTED is logged the moment the tap lands, but the menu is still on the
+# screen and fading out. At 1 fps the next frame is a whole second old, so the
+# capture has to wait for the menu to go rather than for the frame to differ:
+# the last menu frame and the first game frame are different pictures, and the
+# menu can still be up in both.
+sleep 3
 shot 01_after_play
 
 # three weapon candidates are cycled at roughly +2s, +7s, +12s after PLAY
@@ -146,10 +152,10 @@ sleep 6
 shot 01d_gun32
 
 # turn 90 degrees so the frames show whether the block surrounds the player
-adb shell input swipe 1100 360 300 360 900
+adb shell input swipe 1150 200 700 200 500
 sleep 2
-shot 02_turn90 4 || { echo "TURN_NOT_REGISTERED retrying the drag"; SHOT_FAILS=$((SHOT_FAILS-1)); adb shell input swipe 1100 360 300 360 900; sleep 2; shot 02_turn90 4 || true; }
-adb shell input swipe 300 360 1100 360 900
+shot 02_turn90 4 || { echo "TURN_NOT_REGISTERED retrying the drag"; SHOT_FAILS=$((SHOT_FAILS-1)); adb shell input swipe 1150 200 700 200 500; sleep 2; shot 02_turn90 4 || true; }
+adb shell input swipe 700 200 1150 200 500
 sleep 2
 
 # walk and fire
