@@ -108,16 +108,16 @@ public class EnemyAI : MonoBehaviour
             nextShot -= dt;
             if (nextShot <= 0f)
             {
-                nextShot = Random.Range(1.7f, 3.4f);
+                nextShot = Random.Range(1.2f, 2.2f);
                 LoadClips();
                 if (enemyShotClip != null) AudioSource.PlayClipAtPoint(enemyShotClip, transform.position, 0.35f);
 
                 // Poor at range, better up close, never a guaranteed hit.
-                float acc = Mathf.Clamp01(1f - dist / fireRange) * 0.5f + 0.08f;
+                float acc = Mathf.Clamp01(1f - dist / fireRange) * 0.6f + 0.12f;
                 if (Random.value < acc)
                 {
                     if (playerHurtClip != null) AudioSource.PlayClipAtPoint(playerHurtClip, transform.position, 0.3f);
-                    GameState.Damage(Random.Range(4f, 8f));
+                    GameState.Damage(Random.Range(5f, 9f));
                     Hud.DamageFlash();
                 }
             }

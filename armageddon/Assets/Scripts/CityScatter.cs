@@ -11,6 +11,7 @@ public static class CityScatter
     static readonly Vector3 Spawn = new Vector3(0f, 0f, -6f);
 
     static readonly Dictionary<string, Material> MatCache = new Dictionary<string, Material>();
+    static readonly List<GameObject> BlockBuildings = new List<GameObject>();
 
     public static void Build()
     {
@@ -151,6 +152,7 @@ public static class CityScatter
                 b.center = new Vector3(0f, size.y * 0.5f, 0f);
 
                 placed.Add(new Vector3(x, 0f, z));
+                BlockBuildings.Add(go);
                 n++;
             }
         }
@@ -205,41 +207,82 @@ public static class CityScatter
             lamps++;
         }
 
-        // Lit windows: bright quads on the faces that look back at the player.
+        // Lit windows: quads parented to their own building, placed in the
+        // building's local space and clamped inside its height. A window that
+        // cannot be proven inside its building is not drawn at all.
         var winMat = new Material(Shader.Find("Standard"));
         winMat.color = new Color(1.0f, 0.86f, 0.62f);
         winMat.EnableKeyword("_EMISSION");
         winMat.SetColor("_EmissionColor", new Color(1.0f, 0.78f, 0.45f) * 1.3f);
 
-        int wins = 0;
+        int wins = 0, outside = 0;
         var rng = new System.Random(4242);
-        foreach (var p in placed)
+        foreach (var bgo in BlockBuildings)
         {
-            float d = new Vector2(p.x - Spawn.x, p.z - Spawn.z).magnitude;
-            if (d > 110f) continue;
-            if (rng.NextDouble() < 0.45) continue;
+            if (bgo == null) continue;
+            var col = bgo.GetComponent<BoxCollider>();
+            if (col == null) continue;
+            if (rng.NextDouble() < 0.35) continue;
+
+            Vector3 half = col.size * 0.5f;
+            Vector3 centreLocal = col.center;
+            Vector3 toSpawnLocal = bgo.transform.InverseTransformDirection(Spawn - bgo.transform.position);
+            toSpawnLocal.y = 0f;
+            if (toSpawnLocal.sqrMagnitude < 0.0001f) toSpawnLocal = Vector3.forward;
+
+            // Dominant face of the box that looks back at the player.
+            bool faceX = Mathf.Abs(toSpawnLocal.x) > Mathf.Abs(toSpawnLocal.z);
+            float sign = faceX ? Mathf.Sign(toSpawnLocal.x) : Mathf.Sign(toSpawnLocal.z);
+
             int count = 3 + rng.Next(6);
             for (int i = 0; i < count; i++)
             {
-                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                q.transform.SetParent(parent);
-                float y = 3f + (float)rng.NextDouble() * 16f;
-                float off = (float)(rng.NextDouble() * 6.0 - 3.0);
-                Vector3 toSpawn = (Spawn - p); toSpawn.y = 0f;
-                if (toSpawn.sqrMagnitude < 0.01f) toSpawn = Vector3.forward;
-                toSpawn.Normalize();
-                var face = p + toSpawn * 5.6f + Vector3.up * y;
-                face.x += off * -toSpawn.z;
-                face.z += off * toSpawn.x;
-                q.transform.position = face;
-                q.transform.rotation = Quaternion.LookRotation(-toSpawn, Vector3.up);
-                q.transform.localScale = new Vector3(1.1f, 1.5f, 1f);
+                float y01 = 0.15f + (float)rng.NextDouble() * 0.70f;   // clamped in the box
+                float across = (float)(rng.NextDouble() * 1.4 - 0.7);
+                Vector3 lp = centreLocal;
+                if (faceX)
+                {
+                    lp.x += sign * (half.x + 0.02f);
+                    lp.z += across * half.z;
+                }
+                else
+                {
+                    lp.z += sign * (half.z + 0.02f);
+                    lp.x += across * half.x;
+                }
+                lp.y = centreLocal.y - half.y + col.size.y * y01;
+
+                // A thin box rather than a quad: a quad is only visible from one
+                // side, and a back-facing window would simply vanish.
+                var q = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                q.name = "win";
+                q.transform.SetParent(bgo.transform, false);
+                q.transform.localPosition = lp;
+                q.transform.localRotation = faceX
+                    ? Quaternion.Euler(0f, sign > 0 ? 90f : -90f, 0f)
+                    : Quaternion.Euler(0f, sign > 0 ? 0f : 180f, 0f);
+                var s = bgo.transform.localScale;
+                q.transform.localScale = new Vector3(1.1f / Mathf.Max(0.01f, s.x),
+                                                     1.5f / Mathf.Max(0.01f, s.y),
+                                                     0.08f / Mathf.Max(0.01f, s.z));
                 var qc = q.GetComponent<Collider>(); if (qc != null) Object.Destroy(qc);
+
+                // Prove it is inside the building before it is allowed to exist.
+                Vector3 world = q.transform.position;
+                Vector3 worldSize = Vector3.Scale(col.size, bgo.transform.lossyScale);
+                Bounds wb = new Bounds(bgo.transform.TransformPoint(col.center), worldSize);
+                wb.Expand(0.15f);
+                if (!wb.Contains(world))
+                {
+                    Object.Destroy(q);
+                    outside++;
+                    continue;
+                }
                 q.GetComponent<Renderer>().sharedMaterial = winMat;
                 wins++;
             }
         }
-        Debug.Log("CITY_LIGHT lamps=" + lamps + " windows=" + wins);
+        Debug.Log("CITY_LIGHT lamps=" + lamps + " windows=" + wins + " outside=" + outside);
     }
 
     // The building GLBs carry no embedded texture; their colormaps shipped as

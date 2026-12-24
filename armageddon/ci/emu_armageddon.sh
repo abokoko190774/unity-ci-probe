@@ -62,7 +62,7 @@ for i in $(seq 1 60); do
   fi
 done
 [ "$BOOTED" = "0" ] && echo "NO_BOOT_LOG"
-adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN|EVENTSYSTEM_READY|CITY |CITY_LIGHT|WEAPON_FIT" | head -8
+adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN|EVENTSYSTEM_READY|CITY |CITY_LIGHT|WEAPON_FIT|VIEWMODEL_CAM" | head -10
 ensure_alive || echo "APP_DIED_ON_START"
 adb logcat -d | grep -c "APP_CMD_DESTROY" | sed -e "s/^/APP_CMD_DESTROY_COUNT=/"
 
@@ -138,6 +138,9 @@ adb logcat -d | grep -E "DIAG t=" | tail -8
 echo "--- errors ---"
 adb logcat -d | grep -E "FATAL|AndroidRuntime|Unity.*Exception|E/Unity" | tail -20
 adb logcat -d | grep -c "SHOT mag=" | sed -e "s/^/SHOT_COUNT=/"
+echo "=== AUDIO ==="
+adb logcat -d | grep -cE "AudioTrack|AAudioStream|OpenSL|AudioFlinger" | sed -e "s/^/AUDIO_LINES=/"
+adb logcat -d | grep -E "AudioTrack|AAudioStream|OpenSLES|AudioFlinger" | head -8
 adb logcat -d > logcat.txt || true
 ls -l frames
 

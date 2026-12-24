@@ -46,6 +46,9 @@ public class Bootstrap : MonoBehaviour
     {
         var cam = new GameObject("MainCamera").AddComponent<Camera>();
         cam.tag = "MainCamera";
+        // Nothing in the scene had an AudioListener, so every sound we load
+        // would have been silent.
+        if (Object.FindObjectOfType<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.055f, 0.075f, 0.105f);
         cam.fieldOfView = 74f;
@@ -58,9 +61,10 @@ public class Bootstrap : MonoBehaviour
         RenderSettings.fogDensity = 0.006f;
         RenderSettings.fogColor = new Color(0.10f, 0.13f, 0.17f);
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.26f, 0.32f, 0.42f);
-        RenderSettings.ambientEquatorColor = new Color(0.16f, 0.18f, 0.21f);
-        RenderSettings.ambientGroundColor = new Color(0.08f, 0.08f, 0.08f);
+        RenderSettings.ambientSkyColor = new Color(0.40f, 0.47f, 0.58f);
+        RenderSettings.ambientEquatorColor = new Color(0.26f, 0.29f, 0.33f);
+        RenderSettings.ambientGroundColor = new Color(0.12f, 0.12f, 0.13f);
+        RenderSettings.ambientIntensity = 1.25f;
 
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
@@ -71,6 +75,15 @@ public class Bootstrap : MonoBehaviour
         sun.transform.rotation = Quaternion.Euler(42f, -48f, 0f);
 
         // Cool moon key so unlit faces still read as surfaces at night.
+        // Fill from the camera side: walls facing the player are never pure
+        // black, so the facade colormaps read at 30 m.
+        var fill = new GameObject("FacadeFill").AddComponent<Light>();
+        fill.type = LightType.Directional;
+        fill.intensity = 0.55f;
+        fill.color = new Color(0.72f, 0.80f, 0.95f);
+        fill.shadows = LightShadows.None;
+        fill.transform.rotation = Quaternion.Euler(12f, 4f, 0f);
+
         var moon = new GameObject("Moon").AddComponent<Light>();
         moon.type = LightType.Directional;
         moon.intensity = 0.38f;

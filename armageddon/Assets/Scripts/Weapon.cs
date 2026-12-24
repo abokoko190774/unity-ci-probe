@@ -19,14 +19,39 @@ public class Weapon : MonoBehaviour
 
     public static Weapon Build(Transform owner, Transform cam)
     {
+        // Dedicated viewmodel camera on its own layer with a narrow FOV. This is
+        // how an FPS solves the perspective fight: the rifle is framed in its
+        // own view instead of being squeezed into a 74 degree world camera.
+        const int ViewLayer = 8;
+        var vmGo = new GameObject("ViewModelCam");
+        vmGo.transform.SetParent(cam, false);
+        vmGo.transform.localPosition = Vector3.zero;
+        vmGo.transform.localRotation = Quaternion.identity;
+        var vm = vmGo.AddComponent<Camera>();
+        vm.clearFlags = CameraClearFlags.Depth;
+        vm.cullingMask = 1 << ViewLayer;
+        vm.fieldOfView = 45f;
+        vm.nearClipPlane = 0.01f;
+        vm.farClipPlane = 12f;
+        var mainCam = cam.GetComponent<Camera>();
+        if (mainCam != null)
+        {
+            vm.depth = mainCam.depth + 1f;
+            mainCam.cullingMask &= ~(1 << ViewLayer);
+        }
+        else
+        {
+            vm.depth = 1f;
+        }
+
         var root = new GameObject("Weapon");
         var w = root.AddComponent<Weapon>();
         w.camT = cam;
-        root.transform.SetParent(cam, false);
-        // Lower right, barrel into the scene, angled slightly inward, never
-        // crossing the centre line.
-        root.transform.localPosition = new Vector3(0.24f, -0.27f, 0.50f);
-        root.transform.localRotation = Quaternion.Euler(-2f, 14f, 0f);
+        root.layer = ViewLayer;
+        root.transform.SetParent(vmGo.transform, false);
+        root.transform.localPosition = new Vector3(0.16f, -0.15f, 0.45f);
+        root.transform.localRotation = Quaternion.Euler(-2f, 10f, 0f);
+        Debug.Log("VIEWMODEL_CAM fov=45 layer=" + ViewLayer);
 
         var prefab = Resources.Load<GameObject>("models/rifle");
         if (prefab != null)
@@ -47,7 +72,7 @@ public class Weapon : MonoBehaviour
                 var b = rends[0].bounds;
                 for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
                 float len = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-                float k = len > 0.0001f ? 0.38f / len : 1f;
+                float k = len > 0.0001f ? 0.50f / len : 1f;
                 m.transform.localScale = Vector3.one * k;
 
                 var tex = Resources.Load<Texture2D>("tex/vm_rifle");
@@ -59,6 +84,7 @@ public class Weapon : MonoBehaviour
                     mat.SetFloat("_Glossiness", 0.45f);
                     r.sharedMaterial = mat;
                 }
+                SetLayer(m, ViewLayer);
                 Debug.Log("WEAPON_FIT len=" + len.ToString("F3") + " scale=" + k.ToString("F4") +
                           " tex=" + (tex != null));
             }
@@ -66,6 +92,7 @@ public class Weapon : MonoBehaviour
         else
         {
             var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.layer = ViewLayer;
             box.transform.SetParent(root.transform, false);
             box.transform.localScale = new Vector3(0.09f, 0.11f, 0.62f);
             box.transform.localPosition = new Vector3(0f, 0f, 0.16f);
@@ -74,6 +101,7 @@ public class Weapon : MonoBehaviour
         }
 
         var fl = new GameObject("MuzzleFlash");
+        fl.layer = ViewLayer;
         fl.transform.SetParent(root.transform, false);
         fl.transform.localPosition = new Vector3(0f, 0.02f, 0.55f);
         w.flash = fl.AddComponent<Light>();
@@ -88,6 +116,12 @@ public class Weapon : MonoBehaviour
         w.shotClip = Resources.Load<AudioClip>("audio/shot");
         w.reloadClip = Resources.Load<AudioClip>("audio/reload");
         return w;
+    }
+
+    static void SetLayer(GameObject go, int layer)
+    {
+        go.layer = layer;
+        foreach (Transform c in go.transform) SetLayer(c.gameObject, layer);
     }
 
     public void TryFire()
