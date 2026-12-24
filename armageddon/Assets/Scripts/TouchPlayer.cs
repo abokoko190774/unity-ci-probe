@@ -19,6 +19,7 @@ public class TouchPlayer : MonoBehaviour
     Vector2 moveInput;
     bool hasStickInput;
     public static int lastSteps;   // worst substep count this second, for the DIAG line
+    public bool aimLocked;         // the photo pass owns the look while it shoots
 
     void Start()
     {
@@ -29,6 +30,21 @@ public class TouchPlayer : MonoBehaviour
     public void SetMove(Vector2 v) { moveInput = v; hasStickInput = true; }
     public void SetFiring(bool f) { firing = f; }
     public void Jump() { if (cc.isGrounded) vy = jumpSpeed; }
+
+    // Point the player at a world position, for the photo pass. Angles only:
+    // the eye stays where the player stands, so the shot is the real view a
+    // player would get, not a detached camera.
+    public void AimAt(Vector3 worldPoint)
+    {
+        Vector3 eye = transform.position + Vector3.up * 1.6f;
+        Vector3 to = worldPoint - eye;
+        if (to.sqrMagnitude < 0.0001f) return;
+        yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+        pitch = -Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
+        pitch = Mathf.Clamp(pitch, -70f, 70f);
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        if (cam != null) cam.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+    }
 
     void Update()
     {
@@ -49,7 +65,7 @@ public class TouchPlayer : MonoBehaviour
             }
             else if (lookFinger == t.fingerId)
             {
-                if (t.phase == TouchPhase.Moved || t.phase == TouchPhase.Stationary)
+                if (!aimLocked && (t.phase == TouchPhase.Moved || t.phase == TouchPhase.Stationary))
                 {
                     yaw += t.deltaPosition.x * lookSpeed;
                     pitch -= t.deltaPosition.y * lookSpeed;
@@ -61,7 +77,7 @@ public class TouchPlayer : MonoBehaviour
         }
 
 #if UNITY_EDITOR
-        if (Input.GetMouseButton(1))
+        if (!aimLocked && Input.GetMouseButton(1))
         {
             yaw += Input.GetAxis("Mouse X") * 3.2f;
             pitch -= Input.GetAxis("Mouse Y") * 3.2f;

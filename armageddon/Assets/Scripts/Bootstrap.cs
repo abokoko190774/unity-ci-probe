@@ -18,6 +18,11 @@ public class Bootstrap : MonoBehaviour
         DeathScreen.ResetShown();
         GameState.Load();
         BuildEnvironment();
+        Debug.Log("SHADOWS off=" + (shadowOff ? "True" : "False") + " mode=" + QualitySettings.shadows);
+        Debug.Log("SHADOW_TIGHT on=" + (shadowTight ? "True" : "False") +
+                  " dist=" + QualitySettings.shadowDistance.ToString("F0") +
+                  " cascades=" + QualitySettings.shadowCascades +
+                  " res=" + QualitySettings.shadowResolution);
         ArtPass.Apply(Camera.main);
         var player = BuildPlayer();
         CityScatter.Build();
@@ -37,19 +42,47 @@ public class Bootstrap : MonoBehaviour
             Debug.Log("EVENTSYSTEM_READY bootstrap");
         }
 
+        // The log has said "enemies=10 alive" for many builds while the camera
+        // never faced one, so the soldier model is the only thing in the game
+        // nobody has actually looked at. This launches that photo.
+        if (IntentFlag("faceenemy"))
+        {
+            int hold = IntentInt("facehold", 6);
+            var shot = gameObject.AddComponent<EnemyShot>();
+            shot.hold = hold;
+            Debug.Log("FACE_ENEMY on=True hold=" + hold);
+        }
+
         MenuUI.Show(true);
         BuildAudio();
         Debug.Log("GAME_BOOT unity-m1 build=" + Application.version);
         gameObject.AddComponent<UiRects>();
     }
 
-    // Shadows-off A/B hook. Reads the launch intent extra "noshadows" and logs
-    // exactly one line either way, so two identical pictures can be told apart
-    // from a toggle that was ignored. A normal launch changes nothing at all:
-    // QualitySettings is only touched when the extra is true.
+    // Shadow A/B hooks. Two launch intent extras, both read-only unless set:
+    //   noshadows   -> shadows fully off
+    //   shadowtight -> shadows on, but half the distance and a finer map
+    // Each logs exactly one line either way, so a picture can be told apart
+    // from a toggle that was silently ignored. A normal launch changes nothing
+    // beyond the mode below.
+    bool shadowOff, shadowTight;
+
     void ApplyShadowToggle()
     {
-        bool off = false;
+        shadowOff = IntentFlag("noshadows");
+        shadowTight = IntentFlag("shadowtight");
+        // The device's default quality level was Medium, which resolves
+        // QualitySettings.shadows to HardOnly: the shadow pass rendered with
+        // no filtering at all, so the light's Soft mode and the whole
+        // normalBias argument were inert and every edge parallel to the light
+        // came out as a hard regular comb. Ask for filtering by name instead
+        // of trusting whichever tier the device happens to land on.
+        QualitySettings.shadows = shadowOff ? ShadowQuality.Disable : ShadowQuality.All;
+    }
+
+    static bool IntentFlag(string key)
+    {
+        bool v = false;
 #if UNITY_ANDROID && !UNITY_EDITOR
         try
         {
@@ -57,18 +90,38 @@ public class Bootstrap : MonoBehaviour
             using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
             using (var intent = activity.Call<AndroidJavaObject>("getIntent"))
             {
-                if (intent != null)
-                    off = intent.Call<bool>("getBooleanExtra", "noshadows", false);
+                if (intent != null) v = intent.Call<bool>("getBooleanExtra", key, false);
             }
         }
         catch (System.Exception ex)
         {
-            Debug.Log("SHADOWS intent read failed: " + ex.Message);
-            off = false;
+            Debug.Log("SHADOWS intent read failed: " + key + " " + ex.Message);
+            v = false;
         }
 #endif
-        if (off) QualitySettings.shadows = ShadowQuality.Disable;
-        Debug.Log("SHADOWS off=" + (off ? "True" : "False"));
+        return v;
+    }
+
+    static int IntentInt(string key, int fallback)
+    {
+        int v = fallback;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        try
+        {
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (var intent = activity.Call<AndroidJavaObject>("getIntent"))
+            {
+                if (intent != null) v = intent.Call<int>("getIntExtra", key, fallback);
+            }
+        }
+        catch (System.Exception ex)
+        {
+            Debug.Log("SHADOWS intent read failed: " + key + " " + ex.Message);
+            v = fallback;
+        }
+#endif
+        return v;
     }
 
     void BuildEnvironment()
@@ -106,9 +159,9 @@ public class Bootstrap : MonoBehaviour
         sun.shadowBias = 0.06f;
         sun.shadowNormalBias = 0.45f;
         sun.shadowNearPlane = 0.35f;
-        QualitySettings.shadowDistance = 70f;
+        QualitySettings.shadowDistance = shadowTight ? 35f : 70f;
         QualitySettings.shadowCascades = 2;
-        QualitySettings.shadowResolution = ShadowResolution.High;
+        QualitySettings.shadowResolution = shadowTight ? ShadowResolution.VeryHigh : ShadowResolution.High;
         sun.transform.rotation = Quaternion.Euler(42f, -48f, 0f);
 
         // Cool moon key so unlit faces still read as surfaces at night.

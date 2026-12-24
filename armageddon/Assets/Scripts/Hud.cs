@@ -62,16 +62,29 @@ public class Hud : MonoBehaviour
 
     float diagT, fpsAcc;
     int fpsFrames;
+    int totalFrames;      // since boot, so "the loop ran" can be counted not assumed
+    float worstGap;       // longest single frame in the last DIAG window
 
     void Update()
     {
         fpsAcc += Time.unscaledDeltaTime;
         fpsFrames++;
+        totalFrames++;
+        if (Time.unscaledDeltaTime > worstGap) worstGap = Time.unscaledDeltaTime;
         diagT += Time.unscaledDeltaTime;
         if (diagT >= 2f)
         {
             float fps = fpsFrames / Mathf.Max(0.001f, fpsAcc);
             var wq = FindWeapon();
+            // The emulator runs at 1-2 fps, so "the frame loop ran" was true at
+            // one frame a second and could never fail. Count the frames and the
+            // real seconds, so a harness can require progress rather than a tick.
+            float sincePlay = GameState.playStart > 0f ? Time.time - GameState.playStart : 0f;
+            Debug.Log("FRAMES frames=" + totalFrames +
+                      " secs=" + sincePlay.ToString("F1") +
+                      " worstGap=" + worstGap.ToString("F2") +
+                      " fps=" + fps.ToString("F0"));
+            worstGap = 0f;
             Debug.Log("DIAG t=" + Time.time.ToString("F1") + " fps=" + fps.ToString("F0") +
                       " hp=" + GameState.health.ToString("F0") +
                       " enemies=" + Object.FindObjectsOfType<EnemyAI>().Length +

@@ -12,6 +12,13 @@
 - Enemies: notice, reaction roll, 4 s grace, 22 s no-damage window for the harness, LOS-gated shooting, range-based accuracy.
 - Death screen, sound, best stage/score, DIAG/SCALE/UI_RECTS instrumentation.
 
+## code27 (shadow mode + enemy photo)
+- SHADOW FIX: the comb was shadow-map aliasing, proven by the A/B (teeth in 01_after_play, clean straight edges in 05b_window_noshadow). Cause of the teeth being hard and regular: enabled=HardOnly at quality level Medium, so the shadow pass ran unfiltered and every soft value was inert. Bootstrap now sets QualitySettings.shadows = ShadowQuality.All explicitly at boot, so the device's tier cannot override it. No bias value was touched.
+- New intent extra shadowtight: shadows on, dist 35 instead of 70, res VeryHigh instead of High. Logs SHADOW_TIGHT on=True|False. Absent = nothing changes. This answers the "is High actually enough texels" question in the same run, no second build.
+- New intent extra faceenemy (+ facehold, default 6 s): EnemyShot walks the player's view onto the nearest living enemy with clear line of sight, holds it, and logs FACE_ENEMY / FACE_ENEMY_DONE with name, distance, on-screen flag, screen position and hold time. A normal launch never adds the component.
+- TouchPlayer.AimAt + aimLocked so the photo pass owns the look while it shoots.
+- New FRAMES marker every DIAG tick: frames= since boot, secs= since PLAY, worstGap= longest frame in the window, fps=. The emulator's 1-2 fps meant "the frame loop ran" was true at one frame a second and could not fail; a harness can now require a frame count over real seconds.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.
@@ -19,8 +26,8 @@
 
 ## Bundle policy (learned the hard way)
 - NEVER ship ci/emu_armageddon.sh or ci/armageddon-test.yml in a bundle. The repo owns the harness; the pusher maintains the capture loop. My local copies are stale and shipping them would roll the harness back.
-- A bundle carries only: Assets/Scripts, Assets/Editor, Packages, ProjectSettings, README.md, STATE.md, ci/lint_identifiers.py.
-- Run ci/lint_identifiers.py before every bundle.
+- A bundle carries only: Assets/Scripts, Assets/Editor, Packages, ProjectSettings, README.md, STATE.md, ci/lint_identifiers.py, ci/check_markers.py.
+- Run ci/lint_identifiers.py and ci/check_markers.py before every bundle.
 
 ## Rules that came out of failures
 - Never fire from Input.GetMouseButton on Android; it is true for any touch.

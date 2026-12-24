@@ -9,6 +9,7 @@ MARKERS = [
     "PLAY_STARTED", "UI_RECTS", "EVENTSYSTEM_READY", "DEATH_SCREEN",
     "DIAG t=", "SHOT mag=", "substeps=", " x=", " z=",
     "SHADOWS off=", "SHADOWS bias=", "SHADOWS intent read failed",
+    "SHADOW_TIGHT on=", "FACE_ENEMY", "FRAMES frames=",
     "CITY instances=", "CITY_GROUND", "CITY_LIGHT", "WINDOW_REJECT",
     "SCALE_EYE", "SCALE_NEAREST", "SPAWN_CLEAR", "PLAYERPROFILE",
     "WEAPON_AXIS", "WEAPON_FIT", "WEAPON_CANDIDATE", "VIEWMODEL_CAM",
