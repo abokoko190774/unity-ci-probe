@@ -370,7 +370,7 @@ for i in $(seq 1 25); do
   sleep 2
 done
 adb exec-out screencap -p > frames/25_shootout_end.png
-adb logcat -d | grep -E "SHOOTOUT_|KEEPER_MOVED" > frames/shootout.txt || true
+adb logcat -d | grep -E "SHOOTOUT_|KEEPER_MOVED|DIVE_FRAME" > frames/shootout.txt || true
 echo "-- shootout log --"
 head -50 frames/shootout.txt || true
 MOVES=$(adb logcat -d | grep -c "KEEPER_MOVED")
