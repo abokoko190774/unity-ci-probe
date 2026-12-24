@@ -277,8 +277,14 @@ for i in $(seq 1 40); do
   if adb logcat -d | grep -q "FACE_ENEMY name="; then break; fi
   sleep 0.5
 done
+# A burst, not one frame: the emulator renders at two to three frames a second,
+# so a single screencap taken the moment the lock reports can still return the
+# view from before the camera turned - which is exactly what the last run did.
 adb exec-out screencap -p > frames/07_enemy.png
-adb exec-out screencap -p > frames/07c_enemy.png
+for b in 1 2 3 4 5 6; do
+  sleep 0.4
+  adb exec-out screencap -p > "frames/07_enemy_b$b.png"
+done
 for i in $(seq 1 20); do
   if adb logcat -d | grep -q "FACE_ENEMY_DONE"; then break; fi
   sleep 0.5
