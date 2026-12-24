@@ -407,8 +407,21 @@ public class PlayerVisual : MonoBehaviour
             tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         sockParts.Add(tube);
-        if (tr != null) Debug.Log("SOCKS_SIZE " + tag + " tube=" + tr.bounds.size.x.ToString("F3") + "," +
-                                  tr.bounds.size.y.ToString("F3") + "," + tr.bounds.size.z.ToString("F3"));
+        // The number and the picture disagreed once already: the log said seven
+        // centimetres and the frame showed a capsule wearing the shirt. So the
+        // sock's realised world size and the player's own size go on the same
+        // line, with the bone's scale, so a number that measures the wrong
+        // object is visible in the log rather than only to the eye.
+        if (tr != null)
+        {
+            Bounds sb = tr.bounds;
+            Bounds pb = ModelBounds();
+            Debug.Log("SOCKS_SIZE " + tag +
+                      " sock=" + Fmt3(sb.size) +
+                      " player=" + Fmt3(pb.size) +
+                      " bone=" + Fmt3(knee.lossyScale) +
+                      " sockScale=" + Fmt3(tube.transform.lossyScale));
+        }
 
         float bandLen = sockLen * 0.22f;
         GameObject turn = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -497,6 +510,22 @@ public class PlayerVisual : MonoBehaviour
         t.SetPixels(px);
         t.Apply();
         return t;
+    }
+
+    static string Fmt3(Vector3 v)
+    {
+        return v.x.ToString("F3") + "," + v.y.ToString("F3") + "," + v.z.ToString("F3");
+    }
+
+    // What the game is actually drawing for this player, so the sock's size has
+    // something to be compared against.
+    Bounds ModelBounds()
+    {
+        Renderer[] rs = model != null ? model.GetComponentsInChildren<Renderer>() : null;
+        if (rs == null || rs.Length == 0) return new Bounds(Vector3.zero, Vector3.zero);
+        Bounds b = rs[0].bounds;
+        for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+        return b;
     }
 
     void LateUpdate()
