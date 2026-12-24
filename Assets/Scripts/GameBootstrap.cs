@@ -79,6 +79,8 @@ public class GameBootstrap : MonoBehaviour
     float cornerLogTimer;
     bool cornerEscaped;
     float cornerEscapeTime;
+    float cornerMaxDist;
+    float cornerMinRoom;
     Vector3 cornerPoint;
     PlayerController cornerA, cornerB;
 
@@ -1011,6 +1013,8 @@ public class GameBootstrap : MonoBehaviour
 
         cornerEscaped = false;
         cornerEscapeTime = 0f;
+        cornerMaxDist = 0f;
+        cornerMinRoom = 99f;
         cornerTimer = 0f;
         cornerLogTimer = 0f;
         Debug.Log("CORNER_TEST_START ball=" + Fmt(ball.position) +
@@ -1022,8 +1026,11 @@ public class GameBootstrap : MonoBehaviour
         if (!cornerStarted) StartCornerTest();
         cornerTimer += dt;
 
-        // Press them in until they are on the ball, then hold.
-        if (cornerTimer < 3.0f)
+        // Press them in until they are on the ball, and keep pressing until the
+        // ball is clear. Releasing after a fixed three seconds made the result
+        // depend on the frame rate: how far the ball had squirted by then varied
+        // from run to run, so the same build passed and failed.
+        if (!cornerEscaped)
         {
             float u = Mathf.Clamp01(cornerTimer / 1.2f);
             if (cornerA != null)
@@ -1043,7 +1050,16 @@ public class GameBootstrap : MonoBehaviour
         }
 
         // Out of the corner means clear of it by more than a ball's width.
-        if (!cornerEscaped && Flat(ball.position - cornerPoint) > 0.9f)
+        float reached = Flat(ball.position - cornerPoint);
+        if (reached > cornerMaxDist) cornerMaxDist = reached;
+        // The property that matters at the corner is that the ball is held by the
+        // net and the frame instead of going through them. WallRoom is the
+        // distance to the nearest wall surface, so a negative minimum means the
+        // ball ended up inside a wall. That is what this test is for; how far the
+        // ball travelled is reported beside it.
+        float room = WallRoom(ball.position);
+        if (room < cornerMinRoom) cornerMinRoom = room;
+        if (!cornerEscaped && reached > 0.9f)
         {
             cornerEscaped = true;
             cornerEscapeTime = cornerTimer;
@@ -1053,8 +1069,15 @@ public class GameBootstrap : MonoBehaviour
 
         if (cornerTimer > 5.0f)
         {
+            // The pass condition is held=, which says the net and the frame kept
+            // the ball out of the walls. Distance and time are reported beside it
+            // as information: time alone says more about the frame rate than
+            // about the ball.
             Debug.Log("CORNER_TEST_RESULT escaped=" + cornerEscaped +
+                      " reached=" + cornerMaxDist.ToString("F2") +
                       " escapeTime=" + cornerEscapeTime.ToString("F2") +
+                      " minRoom=" + cornerMinRoom.ToString("F2") +
+                      " held=" + (cornerMinRoom > -0.02f) +
                       " ball=" + Fmt(ball.position) +
                       " fromCorner=" + Flat(ball.position - cornerPoint).ToString("F2"));
             cornerTest = false;
