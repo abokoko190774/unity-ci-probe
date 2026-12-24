@@ -429,12 +429,26 @@ public class Hud : MonoBehaviour
 
         Rect box = new Rect(card.x + card.width * 0.065f, card.y + card.height * 0.105f,
                             card.width * 0.87f, card.height * 0.79f);
-        Color line = new Color(0.47f, 0.55f, 0.65f, 0.35f);
-        Fill(new Rect(box.x, box.y, box.width, 1.5f), line);
-        Fill(new Rect(box.x, box.y + box.height - 1.5f, box.width, 1.5f), line);
-        Fill(new Rect(box.x, box.y, 1.5f, box.height), line);
-        Fill(new Rect(box.x + box.width - 1.5f, box.y, 1.5f, box.height), line);
-        Fill(new Rect(box.x + box.width * 0.5f - 0.75f, box.y, 1.5f, box.height), new Color(1f, 1f, 1f, 0.10f));
+        // A map, not a debug box: the pitch has to be visible under the dots or
+        // they have nothing to sit on. Faint turf, a brighter touchline, the
+        // halfway line, and the two goals drawn at the ends where they are.
+        Fill(new Rect(box.x, box.y, box.width, box.height), new Color(0.16f, 0.33f, 0.21f, 0.55f));
+        Color line = new Color(0.62f, 0.72f, 0.80f, 0.55f);
+        float th = Mathf.Max(1.5f, box.height * 0.012f);
+        Fill(new Rect(box.x, box.y, box.width, th), line);
+        Fill(new Rect(box.x, box.y + box.height - th, box.width, th), line);
+        Fill(new Rect(box.x, box.y, th, box.height), line);
+        Fill(new Rect(box.x + box.width - th, box.y, th, box.height), line);
+        Fill(new Rect(box.x + box.width * 0.5f - th * 0.5f, box.y, th, box.height), new Color(1f, 1f, 1f, 0.14f));
+
+        // The goals, at their real share of the pitch: the mouth is two goal
+        // widths of the full pitch width, the depth one goal depth of the length.
+        float gd = box.width * (GameBootstrap.GoalDepth / (GameBootstrap.FieldHalfLength * 2f));
+        float gh = box.height * (GameBootstrap.GoalHalfWidth * 2f / (GameBootstrap.FieldHalfWidth * 2f));
+        float gy = box.y + (box.height - gh) * 0.5f;
+        Color goalLine = new Color(0.92f, 0.94f, 0.96f, 0.75f);
+        GoalBox(new Rect(box.x, gy, gd, gh), goalLine, th);
+        GoalBox(new Rect(box.x + box.width - gd, gy, gd, gh), goalLine, th);
 
         float dot = card.height * 0.075f;
         for (int t = 0; t < 2; t++)
@@ -460,6 +474,15 @@ public class Hud : MonoBehaviour
         Tracked(new Rect(card.x + 2f, card.y + card.height + H(6f, h), card.width * 2.4f, H(22f, h)),
                 "CAGE 3V3  \u00b7  STREET", Px(15f, h), new Color(0.59f, 0.64f, 0.71f, 0.95f), Px(1.4f, h),
                 TextAnchor.MiddleLeft, false);
+    }
+
+    // A goal on the map: its outline, so the mouth reads as an opening.
+    void GoalBox(Rect r, Color c, float th)
+    {
+        Fill(new Rect(r.x, r.y, r.width, th), c);
+        Fill(new Rect(r.x, r.y + r.height - th, r.width, th), c);
+        Fill(new Rect(r.x, r.y, th, r.height), c);
+        Fill(new Rect(r.x + r.width - th, r.y, th, r.height), c);
     }
 
     static Vector2 MapPoint(Vector3 world, Rect box)

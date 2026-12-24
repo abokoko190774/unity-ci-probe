@@ -695,15 +695,23 @@ public class GameBootstrap : MonoBehaviour
             // frame from the wide camera only ever shows the ball approaching:
             // it proves the ball got near the net, not that the net held it.
             Vector3 cp = cornerPoint;
+            // Both angles are high on purpose. At ground level the two players
+            // doing the pressing stand between any camera and the ball, which is
+            // what the first attempt showed: backs and a sliver of ball.
             if (cornerView == 1)
             {
-                cam.transform.position = cp + new Vector3(3.0f, 0.9f, -3.0f);
-                cam.transform.LookAt(cp + new Vector3(0f, 0.12f, 0f));
+                // From inside the pitch, off the corner's diagonal and above the
+                // pressers, looking down into the pocket.
+                cam.transform.position = cp + new Vector3(2.4f, 3.0f, -2.4f);
+                cam.transform.LookAt(cp + new Vector3(0f, 0.10f, 0f));
             }
             else
             {
-                cam.transform.position = cp + new Vector3(-0.4f, 0.8f, 2.6f);
-                cam.transform.LookAt(cp + new Vector3(0f, 0.12f, 0f));
+                // From above the side netting, outside the touchline, looking down
+                // and in, so the goal's back panel is behind the camera instead of
+                // filling the frame the way it did from behind the goal.
+                cam.transform.position = cp + new Vector3(0.8f, 2.6f, 3.0f);
+                cam.transform.LookAt(cp + new Vector3(0f, 0.10f, 0f));
             }
             return;
         }
