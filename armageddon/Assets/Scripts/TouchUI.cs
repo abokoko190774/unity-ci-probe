@@ -9,6 +9,7 @@ public class TouchUI : MonoBehaviour
     static Vector2 stick;
     static bool fire;
     static float jumpQueued;
+    static int stickFinger = -1;
 
     public static void Build()
     {
@@ -46,6 +47,7 @@ public class TouchUI : MonoBehaviour
         stick = Vector2.zero;
         fire = false;
         bool wantJump = false;
+        bool stickSeen = false;
         for (int i = 0; i < Input.touchCount; i++)
         {
             var t = Input.GetTouch(i);
@@ -62,11 +64,18 @@ public class TouchUI : MonoBehaviour
             }
             if (down && t.position.x < Screen.width * 0.45f)
             {
+                if (stickFinger < 0) stickFinger = t.fingerId;
+                if (t.fingerId != stickFinger) continue;
+                stickSeen = true;
                 Vector2 c = new Vector2(Screen.width * 0.14f, Screen.height * 0.22f);
                 Vector2 d = (t.position - c) / (Screen.height * 0.18f);
                 stick = Vector2.ClampMagnitude(d, 1f);
             }
         }
+        // If the finger that owns the stick is gone from the touch list - up,
+        // cancelled, or dropped by the OS - release it. A latched stick walked
+        // the player into a wall for the rest of the run.
+        if (!stickSeen) stickFinger = -1;
         tp.SetMove(stick);
         tp.SetFiring(fire);
         if (wantJump) tp.Jump();

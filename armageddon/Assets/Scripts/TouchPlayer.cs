@@ -17,6 +17,8 @@ public class TouchPlayer : MonoBehaviour
     int lookFinger = -1;
     Vector2 lookStart;
     Vector2 moveInput;
+    bool hasStickInput;
+    public static int lastSteps;   // worst substep count this second, for the DIAG line
 
     void Start()
     {
@@ -24,7 +26,7 @@ public class TouchPlayer : MonoBehaviour
         yaw = transform.eulerAngles.y;
     }
 
-    public void SetMove(Vector2 v) { moveInput = v; }
+    public void SetMove(Vector2 v) { moveInput = v; hasStickInput = true; }
     public void SetFiring(bool f) { firing = f; }
     public void Jump() { if (cc.isGrounded) vy = jumpSpeed; }
 
@@ -32,8 +34,9 @@ public class TouchPlayer : MonoBehaviour
     {
         if (MenuUI.IsOpen) return;
 
-        float dt = Time.deltaTime;
+        float dt = Mathf.Min(Time.deltaTime, 0.1f);   // a long frame must not become a long step
         bool moved = false;
+        hasStickInput = false;
 
         for (int i = 0; i < Input.touchCount; i++)
         {
@@ -69,7 +72,9 @@ public class TouchPlayer : MonoBehaviour
         if (Input.GetKey(KeyCode.S)) { moveInput.y = -1f; moved = true; }
         if (Input.GetKey(KeyCode.A)) { moveInput.x = -1f; moved = true; }
         if (Input.GetKey(KeyCode.D)) { moveInput.x = 1f; moved = true; }
-        if (!moved && Input.GetKey(KeyCode.W) == false && Input.GetKey(KeyCode.S) == false &&
+        // Only decay when the keyboard was the source. The touch stick is set
+        // every frame by TouchUI and must not be bled away here.
+        if (!moved && !hasStickInput && Input.GetKey(KeyCode.W) == false && Input.GetKey(KeyCode.S) == false &&
             Input.GetKey(KeyCode.A) == false && Input.GetKey(KeyCode.D) == false)
             moveInput = Vector2.Lerp(moveInput, Vector2.zero, Time.deltaTime * 6f);
         if (Input.GetKeyDown(KeyCode.Space)) Jump();
@@ -84,7 +89,14 @@ public class TouchPlayer : MonoBehaviour
 
         vy += gravity * dt;
         if (cc.isGrounded && vy < 0f) vy = -2f;
-        cc.Move((dir * sp + Vector3.up * vy) * dt);
+
+        // Substep the sweep. At 1 fps a single Move can be metres long and a
+        // CharacterController sweep can tunnel through a wall; 20 cm steps stop
+        // that without changing the feel at 30-60 fps.
+        Vector3 motion = (dir * sp + Vector3.up * vy) * dt;
+        int steps = Mathf.Clamp(Mathf.CeilToInt(motion.magnitude / 0.2f), 1, 6);
+        for (int s = 0; s < steps; s++) cc.Move(motion / steps);
+        if (steps > lastSteps) lastSteps = steps;
 
         // Fire comes from the FIRE plate only. Input.GetMouseButton(0) is true
         // for ANY touch on Android, so using it here made the weapon fire itself

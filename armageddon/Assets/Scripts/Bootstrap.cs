@@ -72,6 +72,14 @@ public class Bootstrap : MonoBehaviour
         sun.color = new Color(0.68f, 0.78f, 1.0f);
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.85f;
+        // Facade edges were showing black sawtooth: acne from a soft shadow map
+        // at this scale. Bias up and pull the shadow distance in.
+        sun.shadowBias = 0.06f;
+        sun.shadowNormalBias = 0.45f;
+        sun.shadowNearPlane = 0.35f;
+        QualitySettings.shadowDistance = 70f;
+        QualitySettings.shadowCascades = 2;
+        QualitySettings.shadowResolution = ShadowResolution.High;
         sun.transform.rotation = Quaternion.Euler(42f, -48f, 0f);
 
         // Cool moon key so unlit faces still read as surfaces at night.

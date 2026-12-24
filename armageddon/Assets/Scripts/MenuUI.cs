@@ -64,12 +64,12 @@ public class MenuUI : MonoBehaviour
         Hud.Txt(go.transform, "BestStageLabel", "BEST STAGE", 18, TextAnchor.UpperLeft,
             new Vector2(0.04f, 0.90f), new Vector2(0.30f, 0.95f), new Vector2(0f, 1f), Vector2.zero, Vector2.zero)
             .color = new Color(0.60f, 0.68f, 0.76f);
-        Hud.Txt(go.transform, "BestStageValue", GameState.bestStage.ToString(), 30, TextAnchor.UpperLeft,
+        Hud.Txt(go.transform, "BestStageValue", GameState.HasRealBest ? GameState.bestStage.ToString() : "-", 30, TextAnchor.UpperLeft,
             new Vector2(0.04f, 0.85f), new Vector2(0.30f, 0.90f), new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
         Hud.Txt(go.transform, "BestScoreLabel", "BEST SCORE", 18, TextAnchor.UpperLeft,
             new Vector2(0.04f, 0.80f), new Vector2(0.30f, 0.85f), new Vector2(0f, 1f), Vector2.zero, Vector2.zero)
             .color = new Color(0.60f, 0.68f, 0.76f);
-        Hud.Txt(go.transform, "BestScoreValue", GameState.bestScore.ToString("0000"), 30, TextAnchor.UpperLeft,
+        Hud.Txt(go.transform, "BestScoreValue", GameState.HasRealBest ? GameState.bestScore.ToString("0000") : "-", 30, TextAnchor.UpperLeft,
             new Vector2(0.04f, 0.75f), new Vector2(0.30f, 0.80f), new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
 
         Btn(go.transform, "PLAY", new Color(0.66f, 0.10f, 0.07f, 0.97f), new Color(0.96f, 0.38f, 0.30f), 0.160f, OnPlay);

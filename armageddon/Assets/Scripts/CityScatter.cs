@@ -321,12 +321,12 @@ public static class CityScatter
                 Vector3 lp = centreLocal;
                 if (faceX)
                 {
-                    lp.x += sign * (half.x + 0.01f);
+                    lp.x += sign * (half.x + 0.045f);   // fully proud: no coplanar faces
                     lp.z += across * half.z;
                 }
                 else
                 {
-                    lp.z += sign * (half.z + 0.01f);
+                    lp.z += sign * (half.z + 0.045f);
                     lp.x += across * half.x;
                 }
                 lp.y = centreLocal.y - half.y + col.size.y * y01;
@@ -370,7 +370,10 @@ public static class CityScatter
                     }
                     continue;
                 }
-                q.GetComponent<Renderer>().sharedMaterial = winMat;
+                var qr = q.GetComponent<Renderer>();
+                qr.sharedMaterial = winMat;
+                qr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;   // no acne from thin boxes
+                qr.receiveShadows = false;
                 wins++;
             }
         }

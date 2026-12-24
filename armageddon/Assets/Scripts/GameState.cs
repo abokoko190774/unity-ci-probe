@@ -3,7 +3,7 @@ using UnityEngine;
 public static class GameState
 {
     public static int stage = 1;
-    public static int bestStage = 1;
+    public static int bestStage = 0;   // 0 = nothing cleared yet, shown as a dash
     public static int score = 0;
     public static int bestScore = 0;
     public static float health = 100f;
@@ -12,14 +12,29 @@ public static class GameState
 
     public static void Load()
     {
-        bestStage = PlayerPrefs.GetInt("best_stage", 1);
+        // A missing key takes the new default; an existing saved profile keeps
+        // its value, so a real clear from an older build is never wiped.
+        bool hasStage = PlayerPrefs.HasKey("best_stage");
+        bool hasScore = PlayerPrefs.HasKey("best_score");
+        bestStage = PlayerPrefs.GetInt("best_stage", 0);
         bestScore = PlayerPrefs.GetInt("best_score", 0);
+        Debug.Log("PLAYERPROFILE best_stage=" + bestStage + " best_score=" + bestScore +
+                  " keys_present=" + hasStage + "/" + hasScore);
     }
+
+    // A stage 1 with no score is what the old default wrote on every death, so
+    // it is shown as empty rather than pretending something was cleared.
+    public static bool HasRealBest { get { return bestScore > 0 || bestStage > 1; } }
 
     public static void Save()
     {
-        if (stage > bestStage) bestStage = stage;
-        if (score > bestScore) bestScore = score;
+        // Only record a result that actually happened. Writing defaults here is
+        // how the menu ended up showing BEST STAGE 1 with BEST SCORE 0000.
+        if (kills > 0 || score > 0)
+        {
+            if (stage > bestStage) bestStage = stage;
+            if (score > bestScore) bestScore = score;
+        }
         PlayerPrefs.SetInt("best_stage", bestStage);
         PlayerPrefs.SetInt("best_score", bestScore);
         PlayerPrefs.Save();

@@ -14,8 +14,13 @@
 
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
-2. Density pass (not built, awaiting code18 frames): street-level kit 5-15 m from spawn, rooftop clutter, facade damage decals, edge dressing.
+2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.
 3. Known gaps: no reload button, enemies walk through walls, character models static below the shoulders.
+
+## Bundle policy (learned the hard way)
+- NEVER ship ci/emu_armageddon.sh or ci/armageddon-test.yml in a bundle. The repo owns the harness; the pusher maintains the capture loop. My local copies are stale and shipping them would roll the harness back.
+- A bundle carries only: Assets/Scripts, Assets/Editor, Packages, ProjectSettings, README.md, STATE.md, ci/lint_identifiers.py.
+- Run ci/lint_identifiers.py before every bundle.
 
 ## Rules that came out of failures
 - Never fire from Input.GetMouseButton on Android; it is true for any touch.

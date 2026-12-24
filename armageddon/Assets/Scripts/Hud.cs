@@ -76,7 +76,9 @@ public class Hud : MonoBehaviour
                       " enemies=" + Object.FindObjectsOfType<EnemyAI>().Length +
                       " score=" + GameState.score +
                       " ammo=" + (wq != null ? wq.mag : -1) +
-                      " playing=" + (!MenuUI.IsOpen));
+                      " playing=" + (!MenuUI.IsOpen) +
+                      " substeps=" + TouchPlayer.lastSteps);
+            TouchPlayer.lastSteps = 0;
             diagT = 0f; fpsAcc = 0f; fpsFrames = 0;
         }
         if (ammoText != null)
