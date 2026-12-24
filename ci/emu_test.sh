@@ -223,6 +223,17 @@ for i in $(seq 1 10); do
   sleep 1
 done
 adb exec-out screencap -p > frames/10_corner_end.png
+# The test holds two close angles on the pocket after the result, so the frames
+# show the ball resting against the net rather than only approaching it.
+for i in $(seq 1 8); do
+  if adb logcat -d | grep -q "CORNER_CLOSEUP view=B_outside"; then break; fi
+  sleep 1
+done
+adb exec-out screencap -p > frames/11_corner_close.png
+for i in $(seq 1 6); do
+  if adb logcat -d | grep -q "CORNER_TEST_DONE"; then break; fi
+  sleep 1
+done
 adb logcat -d | grep -E "CORNER_" > frames/corner.txt || true
 echo "-- corner log --"
 cat frames/corner.txt || true

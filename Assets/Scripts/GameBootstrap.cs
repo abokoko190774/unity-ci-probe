@@ -81,6 +81,8 @@ public class GameBootstrap : MonoBehaviour
     float cornerEscapeTime;
     float cornerMaxDist;
     float cornerMinRoom;
+    int cornerView;
+    bool cornerResultLogged;
     Vector3 cornerPoint;
     PlayerController cornerA, cornerB;
 
@@ -645,6 +647,24 @@ public class GameBootstrap : MonoBehaviour
     void FollowBall(float dt)
     {
         if (cam == null) return;
+        if (cornerView > 0)
+        {
+            // The corner test finishes with two close angles on the pocket. A
+            // frame from the wide camera only ever shows the ball approaching:
+            // it proves the ball got near the net, not that the net held it.
+            Vector3 cp = cornerPoint;
+            if (cornerView == 1)
+            {
+                cam.transform.position = cp + new Vector3(3.0f, 0.9f, -3.0f);
+                cam.transform.LookAt(cp + new Vector3(0f, 0.12f, 0f));
+            }
+            else
+            {
+                cam.transform.position = cp + new Vector3(-0.4f, 0.8f, 2.6f);
+                cam.transform.LookAt(cp + new Vector3(0f, 0.12f, 0f));
+            }
+            return;
+        }
         Vector3 p = CameraPos;
         if (shake > 0f)
         {
@@ -1019,6 +1039,8 @@ public class GameBootstrap : MonoBehaviour
         cornerEscapeTime = 0f;
         cornerMaxDist = 0f;
         cornerMinRoom = 99f;
+        cornerResultLogged = false;
+        cornerView = 0;
         cornerTimer = 0f;
         cornerLogTimer = 0f;
         Debug.Log("CORNER_TEST_START ball=" + Fmt(ball.position) +
@@ -1071,12 +1093,24 @@ public class GameBootstrap : MonoBehaviour
                       " room=" + WallRoom(ball.position).ToString("F2"));
         }
 
-        if (cornerTimer > 5.0f)
+        // Close in on the pocket as the result is taken, and hold two angles so
+        // the frames show the ball resting against the net from inside the pitch
+        // and from outside through the side netting.
+        int wantView = cornerTimer < 4.5f ? 0 : (cornerTimer < 7.0f ? 1 : 2);
+        if (wantView != cornerView && cornerTimer >= 4.5f)
+        {
+            cornerView = wantView;
+            Debug.Log("CORNER_CLOSEUP view=" + (cornerView == 1 ? "A_inside" : "B_outside") +
+                      " ball=" + Fmt(ball.position) + " room=" + WallRoom(ball.position).ToString("F2"));
+        }
+
+        if (cornerTimer > 5.0f && !cornerResultLogged)
         {
             // The pass condition is held=, which says the net and the frame kept
             // the ball out of the walls. Distance and time are reported beside it
             // as information: time alone says more about the frame rate than
             // about the ball.
+            cornerResultLogged = true;
             Debug.Log("CORNER_TEST_RESULT escaped=" + cornerEscaped +
                       " reached=" + cornerMaxDist.ToString("F2") +
                       " escapeTime=" + cornerEscapeTime.ToString("F2") +
@@ -1084,6 +1118,13 @@ public class GameBootstrap : MonoBehaviour
                       " held=" + (cornerMinRoom > -0.02f) +
                       " ball=" + Fmt(ball.position) +
                       " fromCorner=" + Flat(ball.position - cornerPoint).ToString("F2"));
+        }
+
+        if (cornerTimer > 9.5f)
+        {
+            Debug.Log("CORNER_TEST_DONE held for two close angles ball=" + Fmt(ball.position) +
+                      " room=" + WallRoom(ball.position).ToString("F2"));
+            cornerView = 0;
             cornerTest = false;
         }
     }
