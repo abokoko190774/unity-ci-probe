@@ -340,13 +340,20 @@ public class Shootout : MonoBehaviour
         // body ignores a velocity set on it. He stood through every penalty
         // until this line: the dive was being written to a body that was not
         // listening, which is a statue with a movement routine behind it.
-        if (keeperBody.IsSleeping()) keeperBody.WakeUp();
+        // The dive is a scripted move of his body, not a velocity handed to a
+        // solver: a velocity was being set every frame and he travelled 8 cm of
+        // a 91 cm target, so whatever the solver was doing with it, it was not
+        // moving him. The collider goes with him, so the save is still the ball
+        // hitting him rather than a result decided here.
         float z = keeperBody.position.z;
         float dz = keeperTargetZ - z;
-        float vz = 0f;
-        if (Mathf.Abs(dz) > 0.04f) vz = Mathf.Clamp(dz / Mathf.Max(0.001f, dt), -KeeperSpeed, KeeperSpeed);
-        Vector3 v = Rb.GetVelocity(keeperBody);
-        Rb.SetVelocity(keeperBody, new Vector3(0f, v.y, vz));
+        float step = Mathf.Min(Mathf.Abs(dz), KeeperSpeed * dt);
+        if (step > 0.0005f)
+        {
+            float next = z + Mathf.Sign(dz) * step;
+            keeperBody.position = new Vector3(keeperBody.position.x, keeperBody.position.y, next);
+            keeperBody.linearVelocity = Vector3.zero;
+        }
     }
 
     // ---------- the flow ----------
