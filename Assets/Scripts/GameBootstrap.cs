@@ -249,7 +249,9 @@ public class GameBootstrap : MonoBehaviour
     {
         grassMat = NewMat(new Color(0.10f, 0.42f, 0.17f), 0.04f);
         lineMat = NewMat(new Color(0.93f, 0.96f, 0.93f), 0.05f);
-        postMat = NewMat(new Color(0.97f, 0.97f, 0.97f), 0.40f);
+        // A light steel rather than pure white: on a black background a flat
+        // white bar has no shading to tell the eye it is a round post.
+        postMat = NewMat(new Color(0.84f, 0.87f, 0.90f), 0.45f);
         ballMat = NewMat(new Color(0.98f, 0.98f, 0.95f), 0.30f);
         BallTexture = MakeBallTexture(128);
         ballMat.mainTexture = BallTexture;
@@ -467,14 +469,35 @@ public class GameBootstrap : MonoBehaviour
         float midX = lineX + sign * GoalDepth * 0.5f;
 
         // Back, two sides and the roof; the thin axis is the way each one faces.
+        // The goal's own netting is near white: against the dark cage the old
+        // grey net read as a hole with a white outline around it, and the eye
+        // could not tell which side of the goal the ball was on.
+        Color goalNet = new Color(0.97f, 0.98f, 0.95f);
         NetPanel(root.transform, "NetBack", new Vector3(backX, GoalHeight * 0.5f, 0f),
-            new Vector3(0.02f, GoalHeight, GoalHalfWidth * 2f));
+            new Vector3(0.02f, GoalHeight, GoalHalfWidth * 2f), goalNet);
         NetPanel(root.transform, "NetSideA", new Vector3(midX, GoalHeight * 0.5f, GoalHalfWidth),
-            new Vector3(GoalDepth, GoalHeight, 0.02f));
+            new Vector3(GoalDepth, GoalHeight, 0.02f), goalNet);
         NetPanel(root.transform, "NetSideB", new Vector3(midX, GoalHeight * 0.5f, -GoalHalfWidth),
-            new Vector3(GoalDepth, GoalHeight, 0.02f));
+            new Vector3(GoalDepth, GoalHeight, 0.02f), goalNet);
         NetPanel(root.transform, "NetRoof", new Vector3(midX, GoalHeight, 0f),
-            new Vector3(GoalDepth, 0.02f, GoalHalfWidth * 2f));
+            new Vector3(GoalDepth, 0.02f, GoalHalfWidth * 2f), goalNet);
+
+        // The back structure: two stays from the top of each post down to the
+        // back of the net, and the bottom and top edges of the back. Without
+        // them the goal is a white rectangle with nothing behind the mouth, and
+        // a rectangle on a dark field has no depth cue at all. No colliders: the
+        // stays sit in the plane of the side netting, which already stops the
+        // ball, so the physics is exactly as it was.
+        float stayR = postRadius * 0.55f;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Bar(root.transform, "Stay" + side, new Vector3(lineX, GoalHeight, side * GoalHalfWidth),
+                new Vector3(backX, 0.03f, side * GoalHalfWidth), stayR);
+            Bar(root.transform, "BackTop" + side, new Vector3(backX, GoalHeight, 0f),
+                new Vector3(backX, GoalHeight, side * GoalHalfWidth), stayR);
+        }
+        Bar(root.transform, "BackFoot", new Vector3(backX, 0.03f, -GoalHalfWidth),
+            new Vector3(backX, 0.03f, GoalHalfWidth), stayR);
 
         GameObject trig = new GameObject(sign > 0f ? "GoalTriggerRight" : "GoalTriggerLeft");
         trig.transform.SetParent(root.transform, true);
@@ -511,6 +534,11 @@ public class GameBootstrap : MonoBehaviour
 
     void NetPanel(Transform parent, string name, Vector3 center, Vector3 size)
     {
+        NetPanel(parent, name, center, size, Color.white);
+    }
+
+    void NetPanel(Transform parent, string name, Vector3 center, Vector3 size, Color tint)
+    {
         GameObject holder = NetRoot(parent, name, center, size);
         GameObject quad = Prim(PrimitiveType.Cube, "net", center, size, Quaternion.identity, netMat, false);
         quad.transform.SetParent(holder.transform, true);
@@ -521,9 +549,23 @@ public class GameBootstrap : MonoBehaviour
         else if (size.z <= size.x && size.z <= size.y) tiling = new Vector2(size.x, size.y);
         else tiling = new Vector2(size.x, size.z);
         Material m = new Material(netMat);
+        m.color = new Color(tint.r, tint.g, tint.b, 1f);
         m.mainTextureScale = tiling / NetTileMetres;
         r.sharedMaterial = m;
         NetMats.Add(m);
+    }
+
+    // A thin cylinder from a to b, used for the goal's back structure. Unity's
+    // cylinder is two units tall, so the scale's y is half the length.
+    void Bar(Transform parent, string name, Vector3 a, Vector3 b, float radius)
+    {
+        Vector3 d = b - a;
+        float len = d.magnitude;
+        if (len < 0.001f) return;
+        GameObject go = Prim(PrimitiveType.Cylinder, name, (a + b) * 0.5f,
+            new Vector3(radius * 2f, len * 0.5f, radius * 2f),
+            Quaternion.FromToRotation(Vector3.up, d / len), postMat, false);
+        go.transform.SetParent(parent, true);
     }
 
     // ---------- ball ----------
