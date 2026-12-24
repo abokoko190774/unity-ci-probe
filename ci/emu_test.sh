@@ -32,17 +32,20 @@ adb shell settings put secure immersive_mode_confirmations confirmed || true
 # held focus for the whole play section, so four frames were the home screen and
 # the run still reported success. Focus is now asserted, and lost focus is
 # recovered before anything is photographed.
+FOCUS_LOG=frames/focus.txt
 focus_pkg() { adb shell dumpsys window 2>/dev/null | grep -m1 "mCurrentFocus" | grep -q "$PKG"; }
+focus_say() { echo "$1"; echo "$1" >> "$FOCUS_LOG"; }
 ensure_focus() {
   local tag="$1"
-  if focus_pkg; then echo "FOCUS_OK $tag"; return 0; fi
-  echo "FOCUS_LOST $tag relaunching"
+  mkdir -p frames
+  if focus_pkg; then focus_say "FOCUS_OK $tag"; return 0; fi
+  focus_say "FOCUS_LOST $tag relaunching"
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
   for i in $(seq 1 15); do
     sleep 2
-    if focus_pkg; then echo "FOCUS_REGAINED $tag after $((i * 2))s"; return 0; fi
+    if focus_pkg; then focus_say "FOCUS_REGAINED $tag after $((i * 2))s"; return 0; fi
   done
-  echo "FOCUS_UNRECOVERED $tag"
+  focus_say "FOCUS_UNRECOVERED $tag"
   return 1
 }
 
@@ -310,9 +313,10 @@ echo "PLAYER_GOAL=$PLAYER_GOAL"
 # A run whose frames are the launcher is not evidence, so it does not pass
 # quietly. Focus is asserted at the start of the play section and again before
 # the first capture; if it was never recovered, this fails the job.
-if grep -q "FOCUS_UNRECOVERED" logcat.txt 2>/dev/null; then
+if [ -f frames/focus.txt ] && grep -q "FOCUS_UNRECOVERED" frames/focus.txt; then
   echo "RUN_WITHOUT_FOCUS the game never came to the front, so the frames are not the game"
+  cat frames/focus.txt
   exit 1
 fi
-if ! grep -qE "FOCUS_OK|FOCUS_REGAINED" <<<"$(cat /dev/null)"; then :; fi
 echo "FOCUS_CHECK_DONE"
+cat frames/focus.txt 2>/dev/null || true
