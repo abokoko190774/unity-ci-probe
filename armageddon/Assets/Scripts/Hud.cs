@@ -7,6 +7,7 @@ public class Hud : MonoBehaviour
     static Text ammoText, stageText, scoreText, healthText;
     static Image healthFill, hitMarker, damageVignette, crosshair;
     static float hitT, dmgT, healthBarWidth;
+    static Light sunLog;
     static Weapon cachedWeapon;
 
     public static void Build()
@@ -77,8 +78,33 @@ public class Hud : MonoBehaviour
                       " score=" + GameState.score +
                       " ammo=" + (wq != null ? wq.mag : -1) +
                       " playing=" + (!MenuUI.IsOpen) +
-                      " substeps=" + TouchPlayer.lastSteps);
+                      " substeps=" + TouchPlayer.lastSteps +
+                      " x=" + transform.position.x.ToString("F1") +
+                      " z=" + transform.position.z.ToString("F1"));
             TouchPlayer.lastSteps = 0;
+
+            // What the device actually has, not what Bootstrap asked for.
+            if (sunLog == null)
+            {
+                foreach (var lg in Object.FindObjectsOfType<Light>())
+                    if (lg.type == LightType.Directional && lg.shadows != LightShadows.None) { sunLog = lg; break; }
+            }
+            if (sunLog != null)
+            {
+                Debug.Log("SHADOWS bias=" + sunLog.shadowBias.ToString("F3") +
+                          " normalBias=" + sunLog.shadowNormalBias.ToString("F3") +
+                          " near=" + sunLog.shadowNearPlane.ToString("F2") +
+                          " strength=" + sunLog.shadowStrength.ToString("F2") +
+                          " type=" + sunLog.shadows +
+                          " dist=" + QualitySettings.shadowDistance.ToString("F0") +
+                          " cascades=" + QualitySettings.shadowCascades +
+                          " res=" + QualitySettings.shadowResolution +
+                          " enabled=" + QualitySettings.shadows);
+            }
+            else
+            {
+                Debug.Log("SHADOWS no shadow-casting directional light found");
+            }
             diagT = 0f; fpsAcc = 0f; fpsFrames = 0;
         }
         if (ammoText != null)

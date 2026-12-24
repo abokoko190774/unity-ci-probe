@@ -35,10 +35,76 @@ public class EnemyAI : MonoBehaviour
             var m = Instantiate(prefab, root.transform);
             m.transform.localPosition = Vector3.zero;
             foreach (var c in m.GetComponentsInChildren<Collider>()) Destroy(c);
-            foreach (var rend in m.GetComponentsInChildren<Renderer>())
+
+            // Normalise the model to 1.8 m so the kit below can be placed in
+            // metres, whatever the import's own scale is.
+            var mr = m.GetComponentsInChildren<Renderer>();
+            if (mr.Length > 0)
             {
-                var mat = rend.material;
-                if (mat.HasProperty("_Color")) mat.color = new Color(0.72f, 0.74f, 0.70f);
+                var b = mr[0].bounds;
+                for (int i = 1; i < mr.Length; i++) b.Encapsulate(mr[i].bounds);
+                float k = b.size.y > 0.01f ? 1.8f / b.size.y : 1f;
+                m.transform.localScale = Vector3.one * k;
+            }
+
+            // Readable as a soldier at a glance: helmet, shoulders, a weapon in
+            // front, and a matte uniform tone that is not a black silhouette.
+            var kit = new Material(Shader.Find("Standard"));
+            kit.color = new Color(0.30f, 0.33f, 0.29f);
+            kit.SetFloat("_Glossiness", 0.22f);
+            var skin = new Material(Shader.Find("Standard"));
+            skin.color = new Color(0.78f, 0.79f, 0.75f);
+            skin.SetFloat("_Glossiness", 0.15f);
+
+            foreach (var rend in mr)
+            {
+                var mat = new Material(Shader.Find("Standard"));
+                if (rend.sharedMaterial != null && rend.sharedMaterial.mainTexture != null)
+                {
+                    mat.mainTexture = rend.sharedMaterial.mainTexture;
+                    mat.color = new Color(0.95f, 0.95f, 0.92f);
+                }
+                else
+                {
+                    mat.color = new Color(0.78f, 0.79f, 0.75f);
+                }
+                mat.SetFloat("_Glossiness", 0.2f);
+                rend.sharedMaterial = mat;
+            }
+
+            var helmet = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            helmet.name = "Helmet";
+            helmet.transform.SetParent(root.transform, false);
+            helmet.transform.localPosition = new Vector3(0f, 1.62f, 0f);
+            helmet.transform.localScale = new Vector3(0.30f, 0.24f, 0.32f);
+            Destroy(helmet.GetComponent<Collider>());
+            helmet.GetComponent<Renderer>().sharedMaterial = kit;
+
+            var shoulders = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            shoulders.name = "Shoulders";
+            shoulders.transform.SetParent(root.transform, false);
+            shoulders.transform.localPosition = new Vector3(0f, 1.40f, 0f);
+            shoulders.transform.localScale = new Vector3(0.56f, 0.16f, 0.28f);
+            Destroy(shoulders.GetComponent<Collider>());
+            shoulders.GetComponent<Renderer>().sharedMaterial = kit;
+
+            var gunPrefab = Resources.Load<GameObject>("models/rifle");
+            if (gunPrefab != null)
+            {
+                var gun = Instantiate(gunPrefab, root.transform);
+                gun.name = "EnemyRifle";
+                foreach (var c in gun.GetComponentsInChildren<Collider>()) Destroy(c);
+                var gr = gun.GetComponentsInChildren<Renderer>();
+                if (gr.Length > 0)
+                {
+                    var gb = gr[0].bounds;
+                    for (int i = 1; i < gr.Length; i++) gb.Encapsulate(gr[i].bounds);
+                    float glen = Mathf.Max(gb.size.x, Mathf.Max(gb.size.y, gb.size.z));
+                    if (glen > 0.01f) gun.transform.localScale = Vector3.one * (0.62f / glen);
+                    foreach (var g in gr) g.sharedMaterial = kit;
+                }
+                gun.transform.localPosition = new Vector3(0.10f, 1.28f, 0.34f);
+                gun.transform.localRotation = Quaternion.Euler(0f, 0f, 0f);
             }
         }
         else
