@@ -140,13 +140,13 @@ public class Bootstrap : MonoBehaviour
     GameObject BuildPlayer()
     {
         var p = new GameObject("Player");
-        p.transform.position = new Vector3(0f, 1.2f, -6f);
+        p.transform.position = new Vector3(0f, 0.05f, -6f);
         var cc = p.AddComponent<CharacterController>();
         cc.height = 1.8f; cc.radius = 0.34f; cc.center = new Vector3(0f, 0.9f, 0f);
         var pl = p.AddComponent<TouchPlayer>();
         var cam = Camera.main.transform;
         cam.SetParent(p.transform, false);
-        cam.localPosition = new Vector3(0f, 1.62f, 0.05f);
+        cam.localPosition = new Vector3(0f, 1.60f, 0.05f);
         cam.localRotation = Quaternion.identity;
         pl.cam = Camera.main;
         var gun = Weapon.Build(p.transform, cam);

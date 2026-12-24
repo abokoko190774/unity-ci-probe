@@ -26,11 +26,13 @@ public static class GameState
     }
 
     public static float playStart = -999f;
+    public static float godUntil = -999f;   // harness window: no damage before this
 
     public static void ResetRun()
     {
         stage = 1; score = 0; kills = 0; health = maxHealth;
         playStart = Time.time;
+        godUntil = playStart + 22f;
     }
 
     public static void Damage(float d)

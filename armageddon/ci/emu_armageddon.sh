@@ -39,6 +39,8 @@ adb install -r -g "$APK" || { echo "INSTALL_FAILED"; exit 1; }
 adb logcat -c || true
 adb shell dumpsys package "$PKG" | grep -E "versionCode|versionName" | head -4 || true
 
+# If the activity is destroyed mid-run every frame after it is a lie, so the
+# harness notices and relaunches rather than screenshotting the launcher.
 ensure_alive() {
   adb shell pidof "$PKG" >/dev/null 2>&1 && return 0
   echo "APP_NOT_RUNNING relaunching"
@@ -62,7 +64,7 @@ for i in $(seq 1 60); do
   fi
 done
 [ "$BOOTED" = "0" ] && echo "NO_BOOT_LOG"
-adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN|EVENTSYSTEM_READY|CITY |CITY_LIGHT|WEAPON_FIT|VIEWMODEL_CAM|SCALE_EYE" | head -10
+adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN|EVENTSYSTEM_READY|CITY |CITY_LIGHT|CITY_GROUND|WEAPON_FIT|WEAPON_AXIS|VIEWMODEL_CAM|SCALE_EYE" | head -12
 ensure_alive || echo "APP_DIED_ON_START"
 adb logcat -d | grep -c "APP_CMD_DESTROY" | sed -e "s/^/APP_CMD_DESTROY_COUNT=/"
 
@@ -145,8 +147,14 @@ for i in $(seq 1 12); do
   sleep 1
 done
 [ "$DEAD" = "0" ] && echo "DEATH_SCREEN_NOT_SEEN"
-adb shell pidof "$PKG" >/dev/null 2>&1 && echo "ALIVE_AFTER_SOAK" || echo "DEAD_AFTER_SOAK"
+sleep 14
 adb exec-out screencap -p > frames/04_after_15s.png
+adb shell pidof "$PKG" >/dev/null 2>&1 && echo "ALIVE_AFTER_SOAK" || echo "DEAD_AFTER_SOAK"
+
+adb logcat -d | grep -c "SHOT mag=" | sed -e "s/^/SHOT_COUNT=/"
+echo "=== AUDIO ==="
+adb logcat -d | grep -cE "AudioTrack|AAudioStream|OpenSL|AudioFlinger" | sed -e "s/^/AUDIO_LINES=/"
+adb logcat -d | grep -E "AAUDIO_OK|AAudioStream_requestStart|AudioTrack" | head -4
 
 echo "--- scale ---"
 adb logcat -d | grep -E "SCALE_EYE|SCALE_NEAREST|CITY_LIGHT|WEAPON_CANDIDATE|WEAPON_FIT" | head -12
@@ -154,10 +162,6 @@ echo "--- DIAG ---"
 adb logcat -d | grep -E "DIAG t=" | tail -8
 echo "--- errors ---"
 adb logcat -d | grep -E "FATAL|AndroidRuntime|Unity.*Exception|E/Unity" | tail -20
-adb logcat -d | grep -c "SHOT mag=" | sed -e "s/^/SHOT_COUNT=/"
-echo "=== AUDIO ==="
-adb logcat -d | grep -cE "AudioTrack|AAudioStream|OpenSL|AudioFlinger" | sed -e "s/^/AUDIO_LINES=/"
-adb logcat -d | grep -E "AAUDIO_OK|AAudioStream_requestStart|AudioTrack" | head -4
 adb logcat -d > logcat.txt || true
 ls -l frames
 
@@ -171,6 +175,9 @@ grep -q "MENU_SHOWN open=True" logcat.txt && M=1 || M=0
 grep -q "PLAY_STARTED" logcat.txt && P=1 || P=0
 grep -q "SCALE_NEAREST" logcat.txt && SC=1 || SC=0
 OUTSIDE=$(grep -o "outside=[0-9]*" logcat.txt | tail -1 | cut -d= -f2)
+grep -q "CITY_GROUND" logcat.txt && GR=1 || GR=0
+NEARH=$(grep -o "SCALE_NEAREST \[d=[0-9.]* h=[0-9.]*\]" logcat.txt | head -1 | sed 's/.*h=//;s/\]//')
+[ -n "$NEARH" ] && python3 -c "import sys;sys.exit(0 if float('$NEARH')>=8 else 1)" && NH=1 || NH=0
 [ "$OUTSIDE" = "0" ] && OU=1 || OU=0
 FIRST=$(grep "DIAG t=" logcat.txt | head -1)
 LAST=$(grep "DIAG t=" logcat.txt | tail -1)
@@ -194,4 +201,6 @@ check "$F" "frame loop ran (fps=$FPS)"
 check "$A" "firing consumed ammo ($A0 -> $A1)"
 check "$SC" "scale diagnostics logged"
 check "$OU" "no window ended up outside its building (outside=$OUTSIDE)"
+check "$GR" "streets and street-level geometry were built"
+check "$NH" "nearest building is building-sized (h=$NEARH m, want >=8)"
 echo "CHECKS_FAILED=$FAILS"

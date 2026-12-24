@@ -69,29 +69,44 @@ public class Weapon : MonoBehaviour
             w.model = m.transform;
             foreach (var c in m.GetComponentsInChildren<Collider>()) Destroy(c);
 
-            // Fit by real bounds instead of a guessed scale. A glTF rifle can
-            // import at any size, and a guessed scale put it across half the
-            // screen. Target length is 62 cm, sitting in the lower right.
+            // The import's own axes are unknown, so align its longest axis to
+            // the camera's forward axis (+Z) before anything else. Without this
+            // a rifle modelled upright stands in the frame like a pole.
+            Bounds lb = BoundsIn(m.transform, root.transform);
+            Vector3 sz = lb.size;
+            if (sz.y >= sz.x && sz.y >= sz.z)
+                m.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            else if (sz.x >= sz.z)
+                m.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+
             var rends = m.GetComponentsInChildren<Renderer>();
             if (rends.Length > 0)
             {
-                var b = rends[0].bounds;
-                for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
-                float len = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+                Bounds lb2 = BoundsIn(m.transform, root.transform);
+                float len = Mathf.Max(0.01f, lb2.size.z);
                 w.fitLen = len;
-                float k = len > 0.0001f ? Candidates[0] / len : 1f;
+                float k = Candidates[0] / len;
                 m.transform.localScale = Vector3.one * k;
+                Bounds lb3 = BoundsIn(m.transform, root.transform);
+                m.transform.localPosition = -lb3.center;   // grip at the root origin
 
                 var tex = Resources.Load<Texture2D>("tex/vm_rifle");
                 foreach (var r in rends)
                 {
                     var mat = new Material(Shader.Find("Standard"));
                     if (tex != null) { mat.mainTexture = tex; mat.color = Color.white; }
-                    else { mat.color = new Color(0.09f, 0.09f, 0.10f); mat.SetFloat("_Metallic", 0.55f); }
-                    mat.SetFloat("_Glossiness", 0.45f);
+                    else
+                    {
+                        // Legible against a dark sky: lighter receiver, dark
+                        // barrel, and enough gloss to catch the sky.
+                        mat.color = new Color(0.20f, 0.21f, 0.23f);
+                        mat.SetFloat("_Metallic", 0.35f);
+                    }
+                    mat.SetFloat("_Glossiness", 0.62f);
                     r.sharedMaterial = mat;
                 }
                 SetLayer(m, ViewLayer);
+                Debug.Log("WEAPON_AXIS size=" + sz.x.ToString("F2") + "x" + sz.y.ToString("F2") + "x" + sz.z.ToString("F2"));
                 w.cycling = true;
                 w.nextCandidateAt = Time.time + 5f;
                 Debug.Log("WEAPON_FIT len=" + len.ToString("F3") + " scale=" + k.ToString("F4") +
@@ -125,6 +140,23 @@ public class Weapon : MonoBehaviour
         w.shotClip = Resources.Load<AudioClip>("audio/shot");
         w.reloadClip = Resources.Load<AudioClip>("audio/reload");
         return w;
+    }
+
+    // Combined renderer bounds expressed in another transform's space.
+    static Bounds BoundsIn(Transform model, Transform space)
+    {
+        var rends = model.GetComponentsInChildren<Renderer>();
+        var b = new Bounds();
+        bool first = true;
+        foreach (var r in rends)
+        {
+            var wb = r.bounds;
+            Vector3 c = space.InverseTransformPoint(wb.center);
+            Vector3 s = space.InverseTransformVector(wb.size);
+            var lb = new Bounds(c, new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z)));
+            if (first) { b = lb; first = false; } else b.Encapsulate(lb);
+        }
+        return b;
     }
 
     static void SetLayer(GameObject go, int layer)

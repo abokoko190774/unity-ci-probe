@@ -35,38 +35,12 @@ public static class CityScatter
                 if (Mathf.Abs(p.x - x) < 15f && Mathf.Abs(p.z - z) < 15f) { clash = true; break; }
             if (clash) continue;
 
-            string name = Models[rng.Next(Models.Length)];
-            var prefab = Resources.Load<GameObject>("models/" + name);
-            GameObject go;
-
-            if (prefab != null)
-            {
-                modelsLoaded++;
-                go = Object.Instantiate(prefab, root.transform);
-                go.name = name + "_" + instances;
-                go.transform.position = new Vector3(x, 0f, z);
-                go.transform.rotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f);
-                ApplyModelMaterial(go, name);
-            }
-            else
-            {
-                fallbacks++;
-                go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                go.transform.SetParent(root.transform);
-                go.name = "fallback_" + instances;
-                go.transform.position = new Vector3(x, 0f, z);
-                go.GetComponent<Renderer>().sharedMaterial = PlainMat();
-            }
+            string name0 = Models[rng.Next(Models.Length)];
+            var prefab0 = Resources.Load<GameObject>("models/" + name0);
+            if (prefab0 != null) modelsLoaded++; else fallbacks++;
 
             float h = HeightFor(rng);
-            var r = go.GetComponentInChildren<Renderer>();
-            Vector3 size = r != null ? r.bounds.size : new Vector3(10f, 20f, 10f);
-            float sy = Mathf.Clamp(h / Mathf.Max(1f, size.y), 0.35f, 3.5f);
-            go.transform.localScale = new Vector3(go.transform.localScale.x, go.transform.localScale.y * sy, go.transform.localScale.z);
-
-            var b = go.AddComponent<BoxCollider>();
-            b.size = new Vector3(size.x, size.y, size.z);
-            b.center = new Vector3(0f, size.y * 0.5f, 0f);
+            var go = PlaceBuilding(root.transform, rng, new Vector3(x, 0f, z), h, "_o", instances);
 
             placed.Add(new Vector3(x, 0f, z));
             instances++;
@@ -89,6 +63,7 @@ public static class CityScatter
             props++;
         }
 
+        BuildGround(root.transform);
         int block = BuildSpawnBlock(root.transform, rng, placed);
         BuildLights(root.transform, placed);
         BuildWall(root.transform);
@@ -97,6 +72,115 @@ public static class CityScatter
         Debug.Log("CITY instances=" + instances + " props=" + props + " models_loaded=" + modelsLoaded +
                   " fallbacks=" + fallbacks + " tries=" + tries +
                   " mapsize=" + (HalfW * 2f) + "x" + (HalfL * 2f) + " spawnblock=" + block);
+    }
+
+
+    // Places one building. Height is driven by intended metres, never by the
+    // import's own bounds: scale is uniform so proportions survive, and the
+    // collider is taken from the mesh bounds before the building is rotated.
+    static GameObject PlaceBuilding(Transform parent, System.Random rng, Vector3 pos, float targetH, string tag, int idx)
+    {
+        string name = Models[rng.Next(Models.Length)];
+        var prefab = Resources.Load<GameObject>("models/" + name);
+        GameObject go;
+        if (prefab != null)
+        {
+            go = Object.Instantiate(prefab, parent);
+            go.name = name + tag + idx;
+            ApplyModelMaterial(go, name);
+        }
+        else
+        {
+            go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.transform.SetParent(parent);
+            go.name = "fallback" + tag + idx;
+            go.GetComponent<Renderer>().sharedMaterial = PlainMat();
+        }
+
+        go.transform.position = pos;
+        go.transform.rotation = Quaternion.identity;
+
+        var r = go.GetComponentInChildren<Renderer>();
+        Vector3 size0 = r != null ? r.bounds.size : new Vector3(10f, 18f, 10f);
+        float k = targetH / Mathf.Max(0.01f, size0.y);
+        go.transform.localScale = Vector3.one * k;
+
+        var b = go.AddComponent<BoxCollider>();
+        b.size = size0 / k;
+        b.center = new Vector3(0f, b.size.y * 0.5f, 0f);
+        if (r != null)
+        {
+            // Use the mesh's real footprint, not an assumed base-centred pivot.
+            Vector3 c = go.transform.InverseTransformPoint(r.bounds.center);
+            b.center = c;
+        }
+
+        go.transform.rotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f);
+        return go;
+    }
+
+    // Streets, kerbs, pavements and street-level geometry. A correct-height
+    // city on a bare plane still reads as a test scene.
+    static void BuildGround(Transform parent)
+    {
+        var asphalt = new Material(Shader.Find("Standard"));
+        var at = Resources.Load<Texture2D>("tex/asphalt_diff");
+        if (at != null) { asphalt.mainTexture = at; asphalt.mainTextureScale = new Vector2(4f, 40f); }
+        else asphalt.color = new Color(0.16f, 0.16f, 0.17f);
+        asphalt.SetFloat("_Glossiness", 0.18f);
+
+        var concrete = new Material(Shader.Find("Standard"));
+        var ct = Resources.Load<Texture2D>("tex/concrete_diff");
+        if (ct != null) { concrete.mainTexture = ct; concrete.mainTextureScale = new Vector2(2f, 12f); }
+        else concrete.color = new Color(0.32f, 0.32f, 0.33f);
+        concrete.SetFloat("_Glossiness", 0.08f);
+
+        var kerbMat = new Material(Shader.Find("Standard"));
+        kerbMat.color = new Color(0.42f, 0.42f, 0.43f);
+
+        void Slab(string nm, Vector3 pos, Vector3 size, Material m)
+        {
+            var q = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            q.name = nm;
+            q.transform.SetParent(parent);
+            q.transform.position = pos;
+            q.transform.localScale = size;
+            q.GetComponent<Renderer>().sharedMaterial = m;
+            var col = q.GetComponent<Collider>(); if (col != null) Object.Destroy(col);
+        }
+
+        // Main street through the spawn, plus one cross street.
+        Slab("RoadNS", new Vector3(Spawn.x, 0.02f, Spawn.z), new Vector3(9f, 0.04f, 240f), asphalt);
+        Slab("RoadEW", new Vector3(Spawn.x, 0.03f, Spawn.z + 26f), new Vector3(180f, 0.04f, 9f), asphalt);
+
+        // Pavements either side, and kerbs between pavement and road.
+        Slab("WalkNS_L", new Vector3(Spawn.x - 6.2f, 0.10f, Spawn.z), new Vector3(3.2f, 0.20f, 240f), concrete);
+        Slab("WalkNS_R", new Vector3(Spawn.x + 6.2f, 0.10f, Spawn.z), new Vector3(3.2f, 0.20f, 240f), concrete);
+        Slab("WalkEW_L", new Vector3(Spawn.x, 0.10f, Spawn.z + 26f - 6.2f), new Vector3(180f, 0.20f, 3.2f), concrete);
+        Slab("WalkEW_R", new Vector3(Spawn.x, 0.10f, Spawn.z + 26f + 6.2f), new Vector3(180f, 0.20f, 3.2f), concrete);
+
+        Slab("KerbNS_L", new Vector3(Spawn.x - 4.6f, 0.11f, Spawn.z), new Vector3(0.35f, 0.22f, 240f), kerbMat);
+        Slab("KerbNS_R", new Vector3(Spawn.x + 4.6f, 0.11f, Spawn.z), new Vector3(0.35f, 0.22f, 240f), kerbMat);
+        Slab("KerbEW_L", new Vector3(Spawn.x, 0.11f, Spawn.z + 26f - 4.6f), new Vector3(180f, 0.22f, 0.35f), kerbMat);
+        Slab("KerbEW_R", new Vector3(Spawn.x, 0.11f, Spawn.z + 26f + 4.6f), new Vector3(180f, 0.22f, 0.35f), kerbMat);
+
+        // Scale reference within ten metres of the camera: barriers, low walls, debris.
+        var barrier = new Material(Shader.Find("Standard"));
+        barrier.color = new Color(0.46f, 0.46f, 0.44f);
+        var rng = new System.Random(99);
+        int street = 0;
+        for (int i = 0; i < 26; i++)
+        {
+            float a = (float)(rng.NextDouble() * Mathf.PI * 2.0);
+            float r = 5.5f + (float)rng.NextDouble() * 6.5f;
+            Vector3 p = new Vector3(Spawn.x + Mathf.Cos(a) * r, 0f, Spawn.z + Mathf.Sin(a) * r);
+            if (rng.NextDouble() < 0.5)
+                Slab("Barrier" + i, p + Vector3.up * 0.45f, new Vector3(2.0f, 0.9f, 0.45f), barrier);
+            else
+                Slab("LowWall" + i, p + Vector3.up * 0.35f, new Vector3(2.6f, 0.7f, 0.35f), concrete);
+            street++;
+        }
+        Debug.Log("CITY_GROUND roads=2 kerbs=4 street_props=" + street);
     }
 
     // A dense block around the spawn, so the first thing the player sees is a
@@ -122,35 +206,8 @@ public static class CityScatter
                     if (Mathf.Abs(p.x - x) < 11f && Mathf.Abs(p.z - z) < 11f) { clash = true; break; }
                 if (clash) continue;
 
-                string name = Models[rng.Next(Models.Length)];
-                var prefab = Resources.Load<GameObject>("models/" + name);
-                GameObject go;
-                if (prefab != null)
-                {
-                    go = Object.Instantiate(prefab, parent);
-                    go.name = name + "_b" + n;
-                    go.transform.position = new Vector3(x, 0f, z);
-                    go.transform.rotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f);
-                    ApplyModelMaterial(go, name);
-                }
-                else
-                {
-                    go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    go.transform.SetParent(parent);
-                    go.transform.position = new Vector3(x, 0f, z);
-                    go.GetComponent<Renderer>().sharedMaterial = PlainMat();
-                }
-
-                float h = 10f + (float)rng.NextDouble() * 24f;
-                var r = go.GetComponentInChildren<Renderer>();
-                Vector3 size = r != null ? r.bounds.size : new Vector3(10f, 18f, 10f);
-                float sy = Mathf.Clamp(h / Mathf.Max(1f, size.y), 0.35f, 3.5f);
-                go.transform.localScale = new Vector3(go.transform.localScale.x, go.transform.localScale.y * sy, go.transform.localScale.z);
-
-                var b = go.AddComponent<BoxCollider>();
-                b.size = new Vector3(size.x, size.y, size.z);
-                b.center = new Vector3(0f, size.y * 0.5f, 0f);
-
+                float h = 12f + (float)rng.NextDouble() * 12f;   // a street of 12-24 m buildings
+                var go = PlaceBuilding(parent, rng, new Vector3(x, 0f, z), h, "_b", n);
                 placed.Add(new Vector3(x, 0f, z));
                 BlockBuildings.Add(go);
                 n++;

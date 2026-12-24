@@ -114,7 +114,7 @@ public class EnemyAI : MonoBehaviour
 
                 // Poor at range, better up close, never a guaranteed hit.
                 float acc = Mathf.Clamp01(1f - dist / fireRange) * 0.6f + 0.12f;
-                if (Random.value < acc)
+                if (Random.value < acc && Time.time > GameState.godUntil)
                 {
                     if (playerHurtClip != null) AudioSource.PlayClipAtPoint(playerHurtClip, transform.position, 0.3f);
                     GameState.Damage(Random.Range(5f, 9f));
