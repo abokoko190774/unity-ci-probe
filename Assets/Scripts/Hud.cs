@@ -89,13 +89,13 @@ public class Hud : MonoBehaviour
     static Rect ModeRect(int i, float w, float h)
     {
         float bw = Mathf.Min(w * 0.52f, h * 0.90f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * (0.29f + i * 0.145f), bw, h * 0.10f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * (0.255f + i * 0.155f), bw, h * 0.115f);
     }
 
     static Rect SettingsRect(float w, float h)
     {
         float bw = Mathf.Min(w * 0.52f, h * 0.90f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * 0.775f, bw, h * 0.095f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * 0.760f, bw, h * 0.095f);
     }
 
     static Rect PauseSettingsRect(float w, float h)
@@ -852,8 +852,11 @@ public class Hud : MonoBehaviour
     {
         Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.86f));
 
-        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.34f, h * 0.62f), h * 0.08f,
-                             Mathf.Min(w * 0.68f, h * 1.24f), h * 0.80f);
+        // The same card geometry the start screen uses: an earlier version drew a
+        // wider card here and left a vertical seam where the nine-slice's border
+        // landed, which read as a second panel with nothing in it.
+        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.34f, h * 0.62f), h * 0.10f,
+                             Mathf.Min(w * 0.68f, h * 1.24f), h * 0.76f);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
         Shadow(new Rect(0f, h * 0.115f, w, h * 0.10f), "CHOOSE A MODE", Px(48f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
@@ -867,13 +870,13 @@ public class Hud : MonoBehaviour
         {
             Rect r = ModeRect(i, w, h);
             DrawMenuButton(r, names[i], i == 0 ? Ui.PillGreen : Ui.PillDark, w, h);
-            Tracked(new Rect(r.x, r.y + r.height * 1.06f, r.width, r.height * 0.4f), lines[i], Px(13f, h),
+            Tracked(new Rect(r.x, r.y + r.height + h * 0.008f, r.width, r.height * 0.34f), lines[i], Px(13f, h),
                     new Color(0.80f, 0.86f, 0.94f, 0.92f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
         }
 
         string best = "BEST ROUND " + Progress.RoundName(Progress.BestRound) +
                       "   BEST SHOOTOUT " + Progress.BestShootout;
-        Tracked(new Rect(0f, h * 0.700f, w, h * 0.05f), best, Px(14f, h),
+        Tracked(new Rect(0f, h * 0.690f, w, h * 0.05f), best, Px(14f, h),
                 new Color(0.62f, 0.70f, 0.82f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
 
         DrawMenuButton(SettingsRect(w, h), "SETTINGS", Ui.PillDark, w, h);
