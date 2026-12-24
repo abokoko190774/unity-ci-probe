@@ -278,18 +278,33 @@ public class Hud : MonoBehaviour
     // labels rather than as text.
     static void Tracked(Rect r, string text, int size, Color color, float tracking, TextAnchor anchor, bool bold)
     {
-        GUIStyle st = Style(size, color, anchor, bold);
-        if (tracking <= 0.01f) { GUI.Label(r, text, st); return; }
+        if (tracking <= 0.01f)
+        {
+            GUI.Label(r, text, Style(size, color, anchor, bold));
+            return;
+        }
+        // Each glyph is drawn in its own box, so the boxes have to be laid out
+        // left to right and the anchor honoured by hand. Leaving the anchor on
+        // the box instead would align every glyph inside its own box and the
+        // string would drift off its edge.
+        TextAnchor la = TextAnchor.MiddleLeft;
+        if (anchor == TextAnchor.UpperLeft || anchor == TextAnchor.UpperCenter || anchor == TextAnchor.UpperRight)
+            la = TextAnchor.UpperLeft;
+        GUIStyle st = Style(size, color, la, bold);
+
         float total = -tracking;
         for (int i = 0; i < text.Length; i++) total += st.CalcSize(new GUIContent(text[i].ToString())).x + tracking;
+
         float x = r.x;
         if (anchor == TextAnchor.MiddleCenter || anchor == TextAnchor.UpperCenter) x = r.x + (r.width - total) * 0.5f;
         else if (anchor == TextAnchor.MiddleRight || anchor == TextAnchor.UpperRight) x = r.x + r.width - total;
+
         for (int i = 0; i < text.Length; i++)
         {
             string c = text[i].ToString();
-            GUI.Label(new Rect(x, r.y, size * 3f, r.height), c, st);
-            x += st.CalcSize(new GUIContent(c)).x + tracking;
+            float w = st.CalcSize(new GUIContent(c)).x;
+            GUI.Label(new Rect(x, r.y, w + size, r.height), c, st);
+            x += w + tracking;
         }
     }
 
