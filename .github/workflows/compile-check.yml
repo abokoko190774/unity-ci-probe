@@ -3,7 +3,23 @@ name: Compile check
 # Scripts only, no APK: opens the project with -quit so Unity compiles the
 # assembly and stops. A bundle that does not compile should never reach the
 # build, because a failed build costs twenty minutes plus an emulator run and
-# tells you the same thing this does in three.
+# tells you the same thing this does in a few minutes.
+#
+# Every failure starts with one label on its own line, so whoever is looking at
+# a blocked build knows in a second whether to fix code, fix the gate, or
+# re-run:
+#   COMPILE_FAILED      the code does not compile; the CS lines follow
+#   LINT_FAILED         the project's own linter rejected the tree
+#   GATE_UNAVAILABLE    the gate could not run: editor install, licence, or the
+#                       project folder is not there. This fails on purpose. A
+#                       gate that cannot run must never be the reason a broken
+#                       bundle ships, so it blocks rather than passing quietly.
+#   UNITY_EXITED_NONZERO Unity exited badly for a reason that is not a compiler
+#                       error; the log tail follows.
+#
+# Wired as a job the build needs, it guards only the build it is attached to:
+# a failure here stops that build and never cancels one already running from an
+# earlier commit.
 #
 # The editor install is cached, so after the first run this is dominated by the
 # project import rather than by installing Unity again.
@@ -36,7 +52,7 @@ on:
 jobs:
   compile:
     runs-on: ubuntu-22.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,25 +78,41 @@ jobs:
             ~/.unity
           key: unity-6000.0.64f1-android-${{ runner.os }}
 
-      - name: Install Unity CLI
-        if: steps.unity-cache.outputs.cache-hit != 'true'
-        run: |
-          curl -fsSL https://public-cdn.cloud.unity3d.com/hub/prod/cli/install.sh | UNITY_CLI_HOME="$HOME/.unity" bash
-          echo "$HOME/.unity/bin" >> "$GITHUB_PATH"
-
-      - name: Install Unity 6000.0.64f1
-        if: steps.unity-cache.outputs.cache-hit != 'true'
-        run: |
-          "$HOME/.unity/bin/unity" install 6000.0.64f1 --yes --accept-eula --module android --child-modules
-          df -h /
-
-      - name: Licence
+      - name: Gate
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          PROJECT_NAME: ${{ inputs.project }}
+          CACHE_HIT: ${{ steps.unity-cache.outputs.cache-hit }}
         run: |
           set +e
+          fail() { echo "$1"; shift; for l in "$@"; do echo "$l"; done; exit 1; }
+
+          PROJECT="$PWD/$PROJECT_NAME"
+          if [ ! -d "$PROJECT/Assets" ]; then
+            fail GATE_UNAVAILABLE "no project at $PROJECT (is the folder name right?)"
+          fi
+
           export PATH="$HOME/.unity/bin:$PATH"
+
+          if [ "$CACHE_HIT" != "true" ]; then
+            echo "--- installing the Unity CLI ---"
+            curl -fsSL https://public-cdn.cloud.unity3d.com/hub/prod/cli/install.sh | UNITY_CLI_HOME="$HOME/.unity" bash
+            if [ ! -x "$HOME/.unity/bin/unity" ]; then
+              fail GATE_UNAVAILABLE "the Unity CLI did not install, so the gate could not run"
+            fi
+            echo "--- installing the editor ---"
+            "$HOME/.unity/bin/unity" install 6000.0.64f1 --yes --accept-eula --module android --child-modules
+          fi
+
+          EDITOR=$(find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' | head -1)
+          if [ -z "$EDITOR" ]; then
+            fail GATE_UNAVAILABLE "no Unity editor on this runner after install, so the gate could not run"
+          fi
+          chmod +x "$EDITOR"
+          echo "editor: $EDITOR"
+
+          echo "--- licence ---"
           unity license status || true
           if [ -f licenses/UnityEntitlementLicense.xml ]; then
             unity license activate --file licenses/UnityEntitlementLicense.xml --json || true
@@ -92,43 +124,34 @@ jobs:
           fi
           unity license status || true
 
-      - name: Linter
-        run: |
-          if [ -f "${{ inputs.project }}/ci/lint_identifiers.py" ]; then
-            cd "${{ inputs.project }}"
-            python3 ci/lint_identifiers.py
-          else
-            echo "no linter for this project"
+          if [ -f "$PROJECT/ci/lint_identifiers.py" ]; then
+            echo "--- linter ---"
+            ( cd "$PROJECT" && python3 ci/lint_identifiers.py )
+            if [ $? -ne 0 ]; then
+              fail LINT_FAILED "the project's linter rejected this tree; its output is above"
+            fi
           fi
 
-      - name: Compile
-        run: |
-          set +e
-          PROJECT="$PWD/${{ inputs.project }}"
-          EDITOR=$(find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' | head -1)
-          echo "editor: $EDITOR"
-          chmod +x "$EDITOR"
+          echo "--- compile ---"
           START=$(date +%s)
-          timeout 1200 "$EDITOR" -batchmode -nographics -quit -projectPath "$PROJECT" -logFile /tmp/compile.log
+          timeout 1500 "$EDITOR" -batchmode -nographics -quit -projectPath "$PROJECT" -logFile /tmp/compile.log
           RC=$?
           echo "unity exit: $RC after $(( $(date +%s) - START ))s"
+
           # The exit code alone is not enough: Unity returns 0 in some failure
-          # paths. The compiler's own words are the evidence, so print them.
+          # paths. The compiler's own words are the evidence.
           ERRORS=$(grep -E "error CS[0-9]+" /tmp/compile.log | sort -u)
           if [ -n "$ERRORS" ]; then
-            echo "=== COMPILER ERRORS ==="
-            echo "$ERRORS"
-            echo "=== end ==="
-            exit 1
+            fail COMPILE_FAILED "$ERRORS" "=== end of compiler errors ==="
+          fi
+          if grep -qiE "No valid Unity Editor license|License is not activated|entitlement.*not found" /tmp/compile.log; then
+            fail GATE_UNAVAILABLE "Unity could not get a licence, so the gate could not run" "$(grep -iE 'licen' /tmp/compile.log | head -5)"
           fi
           if [ "$RC" -ne 0 ]; then
-            echo "=== unity failed with $RC and no CS error; tail of the log ==="
-            tail -60 /tmp/compile.log
-            exit 1
+            fail UNITY_EXITED_NONZERO "unity exited $RC with no compiler error in the log; tail follows" "$(tail -40 /tmp/compile.log)"
           fi
           if grep -qE "Scripts have compiler errors|Compilation failed" /tmp/compile.log; then
-            echo "=== unity reported a compile failure; tail ==="
-            tail -40 /tmp/compile.log
-            exit 1
+            fail COMPILE_FAILED "$(grep -E 'error|Compilation failed' /tmp/compile.log | head -20)" "$(tail -20 /tmp/compile.log)"
           fi
+
           echo "COMPILE_OK"
