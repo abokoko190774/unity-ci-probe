@@ -178,6 +178,23 @@ steer $((-JR * 3 / 4)) 0 2500
 wait $REC 2>/dev/null || true
 adb pull /sdcard/play.mp4 frames/play.mp4 >/dev/null 2>&1 && echo "VIDEO_CAPTURED" || echo "NO_VIDEO"
 
+echo "== goal watcher"
+# The play loop photographs a goal only when its own shot lands, and a goal that
+# arrives any other way was photographed by nothing. This watches the log for
+# every goal and takes a frame within a few hundred milliseconds of it, which is
+# the only way the flash can be shown rather than asserted.
+( SEEN=$(adb logcat -d | grep -c "GOAL scorer=")
+  for i in $(seq 1 900); do
+    NOW=$(adb logcat -d | grep -c "GOAL scorer=")
+    if [ "$NOW" -gt "$SEEN" ]; then
+      adb exec-out screencap -p > "frames/04_goal_watch_$NOW.png" 2>/dev/null
+      adb exec-out screencap -p > "frames/04_goal_watch_${NOW}b.png" 2>/dev/null
+      SEEN=$NOW
+    fi
+    sleep 0.25
+  done ) &
+WATCHER=$!
+
 echo "== play towards the ball and shoot"
 SCORED=0
 PLAYER_GOAL=0
@@ -236,6 +253,9 @@ for i in $(seq 1 70); do
   fi
 done
 if adb logcat -d | grep -q "GOAL scorer=player"; then SCORED=1; fi
+kill $WATCHER 2>/dev/null || true
+GOALWATCH=$(ls frames/04_goal_watch_*.png 2>/dev/null | wc -l)
+echo "GOAL_FRAMES=$GOALWATCH"
 
 echo "== final frames"
 adb exec-out screencap -p > frames/06_final.png
@@ -385,6 +405,7 @@ check "$(has 'SHADOW_ON')" "the contact shadow was built"
 check "$(has 'SFX_MUSIC on=True')" "the menu music started"
 check "$(has 'SFX_MUSIC on=False')" "the music stopped for the match"
 check "$(has 'crowd=True')" "the crowd bed was running during play"
+check "$(has 'GOAL_FRAMES=[1-9]')" "a goal was photographed when it happened"
 check "$(has 'vol=0.80')" "the volume reached the sources as a number"
 echo "CHECKS_FAILED=$FAILS"
 if [ "$FAILS" -ne 0 ]; then

@@ -369,25 +369,31 @@ public class PlayerVisual : MonoBehaviour
             Debug.Log("SOCKS_NO_BONE " + tag);
             return false;
         }
-        float len = Vector3.Distance(knee.position, foot.position);
-        if (len < 0.03f)
+        // Sized from the player rather than from the bone distance: knee to foot
+        // measured 11 cm on a 1.8 m player, which put a 9 cm sock at his ankle
+        // and made the whole pass invisible. A sock is a fifth of his height and
+        // a little wider than his calf, and that does not depend on where the
+        // rig happens to put its joints.
+        Bounds pb = ModelBounds();
+        float height = pb.size.y;
+        if (height < 0.5f)
         {
-            Debug.Log("SOCKS_ZERO_LEN " + tag + " len=" + len.ToString("F3"));
+            Debug.Log("SOCKS_NO_BOUNDS " + tag + " h=" + height.ToString("F3"));
             return false;
         }
+        float sockLen = height * 0.22f;
+        float radius = height * 0.032f;
 
-        Vector3 dir = (foot.position - knee.position).normalized;
-        // Two or three centimetres of clearance below the knee, scaled to the
-        // leg so a chibi leg does not end up all clearance.
-        float top = Mathf.Min(0.025f, len * 0.14f);
-        float bottom = Mathf.Min(0.02f, len * 0.10f);
-        float sockLen = len - top - bottom;
-        float radius = len * 0.33f;
+        Vector3 up = knee.position - foot.position;
+        if (up.sqrMagnitude < 0.0001f) up = Vector3.up;
+        up.Normalize();
 
-        Vector3 up = knee.position + dir * top;
-        Vector3 down = knee.position + dir * (top + sockLen);
-        Vector3 mid = (up + down) * 0.5f;
-        Quaternion rot = Quaternion.FromToRotation(Vector3.up, dir);
+        // Anchored at the ankle and rising up the leg, so it starts inside the
+        // boot and stops well below the knee where the joint bends.
+        Vector3 bottom = foot.position + up * (height * 0.035f);
+        Vector3 top = bottom + up * sockLen;
+        Vector3 mid = (bottom + top) * 0.5f;
+        Quaternion rot = Quaternion.FromToRotation(Vector3.up, up);
         Vector3 parentScale = knee.lossyScale;
 
         GameObject tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -407,21 +413,6 @@ public class PlayerVisual : MonoBehaviour
             tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         sockParts.Add(tube);
-        // The number and the picture disagreed once already: the log said seven
-        // centimetres and the frame showed a capsule wearing the shirt. So the
-        // sock's realised world size and the player's own size go on the same
-        // line, with the bone's scale, so a number that measures the wrong
-        // object is visible in the log rather than only to the eye.
-        if (tr != null)
-        {
-            Bounds sb = tr.bounds;
-            Bounds pb = ModelBounds();
-            Debug.Log("SOCKS_SIZE " + tag +
-                      " sock=" + Fmt3(sb.size) +
-                      " player=" + Fmt3(pb.size) +
-                      " bone=" + Fmt3(knee.lossyScale) +
-                      " sockScale=" + Fmt3(tube.transform.lossyScale));
-        }
 
         float bandLen = sockLen * 0.22f;
         GameObject turn = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -429,7 +420,7 @@ public class PlayerVisual : MonoBehaviour
         Collider bc = turn.GetComponent<Collider>();
         if (bc != null) Destroy(bc);
         turn.transform.SetParent(knee, true);
-        turn.transform.position = up + dir * (bandLen * 0.5f);
+        turn.transform.position = top - up * (bandLen * 0.5f);
         turn.transform.rotation = rot;
         turn.transform.localScale = new Vector3(radius * 2.12f / Mathf.Max(0.0001f, parentScale.x),
                                                 bandLen * 0.5f / Mathf.Max(0.0001f, parentScale.y),
@@ -442,8 +433,6 @@ public class PlayerVisual : MonoBehaviour
         }
         sockParts.Add(turn);
 
-        Debug.Log("SOCKS_LEG " + tag + " len=" + len.ToString("F3") + " radius=" + radius.ToString("F3") +
-                  " sockLen=" + sockLen.ToString("F3") + " scale=" + knee.lossyScale.x.ToString("F3"));
         return true;
     }
 

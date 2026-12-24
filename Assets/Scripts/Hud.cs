@@ -334,9 +334,12 @@ public class Hud : MonoBehaviour
 
         // One second of celebration, not a cutscene: a white flash that fades in
         // a third of a second, under the shake the camera is already doing.
-        if (g.celebrating && g.CelebrateTimer > 1.2f)
+        if (g.celebrating && g.CelebrateTimer > 0.95f)
         {
-            float k = Mathf.Clamp01((g.CelebrateTimer - 1.2f) / 0.35f);
+            // Two thirds of a second rather than a third: still one beat of
+            // celebration, but long enough for a screenshot to catch it, and a
+            // flash nobody can photograph is a flash nobody can prove.
+            float k = Mathf.Clamp01((g.CelebrateTimer - 0.95f) / 0.65f);
             GUI.color = new Color(1f, 1f, 1f, 0.22f * k);
             GUI.DrawTexture(new Rect(0f, 0f, w, h), Texture2D.whiteTexture);
             GUI.color = Color.white;
