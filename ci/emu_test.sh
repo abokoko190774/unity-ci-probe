@@ -7,6 +7,13 @@
 set -uo pipefail
 
 PKG=com.abokoko.footballtrial
+# Everything this script prints also goes to frames/run.log. The checks at the
+# end read it: a marker the script prints and nobody reads is how a run with no
+# play in it reports success.
+mkdir -p frames
+RUNLOG=frames/run.log
+: > "$RUNLOG"
+exec > >(tee -a "$RUNLOG") 2>&1
 APK=$(ls apk/*.apk 2>/dev/null | head -1)
 echo "== apk: $APK"
 adb devices
@@ -313,10 +320,39 @@ echo "PLAYER_GOAL=$PLAYER_GOAL"
 # A run whose frames are the launcher is not evidence, so it does not pass
 # quietly. Focus is asserted at the start of the play section and again before
 # the first capture; if it was never recovered, this fails the job.
-if [ -f frames/focus.txt ] && grep -q "FOCUS_UNRECOVERED" frames/focus.txt; then
-  echo "RUN_WITHOUT_FOCUS the game never came to the front, so the frames are not the game"
-  cat frames/focus.txt
+# A run is green only if the things that matter actually ran. Every check that
+# is skipped because its precondition never happened fails, because green has to
+# mean the artefact was exercised - not that the checks which happened to run
+# were happy. The 4:12pm run passed with four byte-identical pictures of the
+# Android home screen and NO_FIRST_FRAME, MATCH_DID_NOT_START, PAUSE_FAILED and
+# RESUME_FAILED all in the log.
+# Let tee flush what the script has already printed before reading it back.
+sleep 2
+echo "=== CHECKS ==="
+FAILS=0
+check() { if [ "$1" = "1" ]; then echo "PASS $2"; else echo "FAIL $2"; FAILS=$((FAILS + 1)); fi; }
+has() { grep -q "$1" "$RUNLOG" && echo 1 || echo 0; }
+hasnt() { grep -q "$1" "$RUNLOG" && echo 0 || echo 1; }
+
+check "$(has 'BOOTED after')" "the game booted"
+check "$(hasnt 'NO_FIRST_FRAME')" "the game drew frames"
+check "$(has 'START_SCREEN_SHOWN\|MATCH_ALREADY_STARTED')" "the start screen was drawn"
+check "$(has 'MATCH_STARTED_ON_TAP\|MATCH_ALREADY_STARTED')" "PLAY started the match"
+check "$(hasnt 'MATCH_DID_NOT_START')" "the match was not reported as not started"
+check "$(hasnt 'NO_UI_ASSET_LOG')" "the UI textures were logged"
+check "$(has 'PAUSE_SHOWN')" "pause opened"
+check "$(hasnt 'PAUSE_FAILED')" "pause did not fail"
+check "$(has 'RESUMED')" "resume worked"
+check "$(hasnt 'RESUME_FAILED')" "resume did not fail"
+check "$(has 'SKILL_SHOWN')" "the skill fired"
+check "$(hasnt 'SKILL_FAILED')" "the skill did not fail"
+check "$(has 'FOCUS_OK\|FOCUS_REGAINED')" "the game had focus when it was photographed"
+check "$(hasnt 'FOCUS_UNRECOVERED')" "focus was never lost for good"
+check "$(has 'BALL_RESTED_IN_NET')" "the net held the ball at least once"
+check "$(has 'CORNER_TEST_RESULT')" "the corner test reported"
+echo "CHECKS_FAILED=$FAILS"
+if [ "$FAILS" -ne 0 ]; then
+  echo "RUN_NOT_GREEN the artefact was not exercised as the checks require"
   exit 1
 fi
-echo "FOCUS_CHECK_DONE"
-cat frames/focus.txt 2>/dev/null || true
+echo "RUN_GREEN"
