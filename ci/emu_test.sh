@@ -122,9 +122,17 @@ echo "== start screen"
 ensure_focus start_screen
 adb exec-out screencap -p > frames/00_start.png
 grep -q "MATCH_START" <(adb logcat -d) && echo "MATCH_ALREADY_STARTED" || echo "START_SCREEN_SHOWN"
+# PLAY opens the mode menu now, so the match starts on the first mode entry
+# rather than on the PLAY tap. The coordinates are ModeRect(0) from Hud.cs.
 tap $((SW / 2)) $((SH / 2))
+sleep 1
+adb exec-out screencap -p > frames/00b_modes.png
+adb logcat -d | grep -q "PROGRESS_LOADED" && echo "PROGRESS_READ" || echo "PROGRESS_NOT_READ"
+MODE_Y=$((SH * 3925 / 10000))
+tap $((SW / 2)) $MODE_Y
 sleep 2
 adb logcat -d | grep -q "MATCH_START" && echo "MATCH_STARTED_ON_TAP" || echo "MATCH_DID_NOT_START"
+adb logcat -d | grep -q "MODE_START mode=quick" && echo "MODE_QUICK_ENTERED" || echo "MODE_NOT_ENTERED"
 adb exec-out screencap -p > frames/01_kickoff.png
 adb logcat -d | grep -E "UI_TEX|UI_FONT" || echo "NO_UI_ASSET_LOG"
 
@@ -386,7 +394,10 @@ hasnt() { grep -q "$1" "$RUNLOG" && echo 0 || echo 1; }
 check "$(has 'BOOTED after')" "the game booted"
 check "$(has 'DIAG t=')" "the game drew frames"
 check "$(has 'START_SCREEN_SHOWN\|MATCH_ALREADY_STARTED')" "the start screen was drawn"
-check "$(has 'MATCH_STARTED_ON_TAP\|MATCH_ALREADY_STARTED')" "PLAY started the match"
+check "$(has 'MATCH_STARTED_ON_TAP\|MATCH_ALREADY_STARTED')" "a mode started the match"
+check "$(has 'MODE_QUICK_ENTERED')" "quick match was entered from the mode menu"
+check "$(has 'PROGRESS_READ')" "the saved records were read at boot"
+check "$(has 'PAUSE_MENU items=resume,restart,settings,newgame,exit')" "the pause menu drew all five items"
 check "$(hasnt 'MATCH_DID_NOT_START')" "the match was not reported as not started"
 check "$(hasnt 'NO_UI_ASSET_LOG')" "the UI textures were logged"
 check "$(has 'PAUSE_SHOWN')" "pause opened"

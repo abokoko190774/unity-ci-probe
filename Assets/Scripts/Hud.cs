@@ -763,8 +763,15 @@ public class Hud : MonoBehaviour
         GUI.color = Color.white;
     }
 
+    static bool loggedPauseMenu;
+
     void DrawPauseScreen(float w, float h)
     {
+        if (!loggedPauseMenu)
+        {
+            loggedPauseMenu = true;
+            Debug.Log("PAUSE_MENU items=resume,restart,settings,newgame,exit");
+        }
         Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.72f));
 
         Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.23f, h * 0.42f), h * 0.11f,
