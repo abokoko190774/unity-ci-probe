@@ -235,6 +235,51 @@ else
   echo "SHADOW_AB skipped no activity resolved"
 fi
 
+# Two more launches against the same APK. The tighter shadow map answers the
+# texel question without another build, and the enemy photograph answers the one
+# thing no run has ever shown: what a soldier looks like. Each launch writes its
+# markers to frames/extras.txt, because a check that greps a file cannot see
+# logcat, and the football harness spent a whole red run learning that.
+launch_extra() {
+  local tag="$1"; shift
+  adb shell am force-stop "$PKG" || true
+  sleep 2
+  adb logcat -c || true
+  adb shell am start -n "$ACT" "$@" || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+  for i in $(seq 1 40); do
+    if adb logcat -d | grep -q "MENU_SHOWN open=True"; then echo "EX_${tag}_MENU after $((i*2))s"; break; fi
+    sleep 2
+  done
+  sleep 2
+  adb shell input tap "$PX" "$PY"
+  for i in $(seq 1 20); do
+    if adb logcat -d | grep -q "PLAY_STARTED"; then echo "EX_${tag}_PLAY after ${i}s"; break; fi
+    sleep 1
+  done
+}
+
+: > frames/extras.txt
+echo "=== shadowtight launch ==="
+launch_extra tight --ez shadowtight true | tee -a frames/extras.txt
+sleep 3
+adb exec-out screencap -p > frames/06_shadowtight.png
+adb logcat -d | grep -oE "SHADOW_TIGHT on=[A-Za-z]+ dist=[0-9]+ cascades=[0-9]+ res=[A-Za-z]+" | tail -1 | tee -a frames/extras.txt
+adb logcat -d | grep -oE "SHADOWS bias=[^\"]*" | tail -1 | tee -a frames/extras.txt
+adb logcat -d > frames/logcat_tight.txt || true
+
+echo "=== faceenemy launch ==="
+launch_extra face --ez faceenemy true | tee -a frames/extras.txt
+sleep 3
+adb exec-out screencap -p > frames/07_enemy.png
+for i in $(seq 1 10); do
+  if adb logcat -d | grep -q "FACE_ENEMY_DONE"; then break; fi
+  sleep 1
+done
+adb exec-out screencap -p > frames/07b_enemy.png
+adb logcat -d | grep -oE "FACE_ENEMY[A-Z_]* name=[^ ]* dist=[^ ]* onscreen=[A-Za-z]+ screen=[^ ]* pos=[^ ]* held=[0-9.]+" | tail -3 | tee -a frames/extras.txt
+adb logcat -d | grep -oE "FRAMES frames=[0-9]+ secs=[0-9.]+ worstGap=[0-9.]+ fps=[0-9.]+" | tail -1 | tee -a frames/extras.txt
+adb logcat -d > frames/logcat_face.txt || true
+
 # A test that can pass without exercising the game is not evidence, so the run
 # states what it actually proved. Any FAIL here means the frames prove nothing.
 echo "=== CHECKS ==="
@@ -282,4 +327,10 @@ check "$SP" "spawn has at least 10 m clear of any footprint (gap=$SPAWN)"
 check "$BA" "barrel points forward (dir=$BARREL, z>0.7)"
 [ "$SHOT_FAILS" = "0" ] && SF=1 || SF=0
 check "$SF" "every frame changed after its gesture (stuck=$SHOT_FAILS)"
+grep -q "SHADOW_TIGHT on=True" frames/extras.txt && ST=1 || ST=0
+grep -q "onscreen=True" frames/extras.txt && FE=1 || FE=0
+grep -q "FRAMES frames=" frames/extras.txt && FR=1 || FR=0
+check "$ST" "the tight-shadow launch took (SHADOW_TIGHT on=True)"
+check "$FE" "the enemy was on screen when it was photographed (onscreen=True)"
+check "$FR" "the frame counter reported over real seconds (FRAMES frames=)"
 echo "CHECKS_FAILED=$FAILS"
