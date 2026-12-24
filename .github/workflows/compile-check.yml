@@ -1,0 +1,162 @@
+name: Compile check
+
+# Scripts only, no APK: opens the project with -quit so Unity compiles the
+# assembly and stops. A bundle that does not compile should never reach the
+# build, because a failed build costs twenty minutes plus an emulator run and
+# tells you the same thing this does in a few minutes.
+#
+# Every failure starts with one label on its own line, so whoever is looking at
+# a blocked build knows in a second whether to fix code, fix the gate, or
+# re-run:
+#   COMPILE_FAILED      the code does not compile; the CS lines follow
+#   LINT_FAILED         the project's own linter rejected the tree
+#   GATE_UNAVAILABLE    the gate could not run: editor install, licence, or the
+#                       project folder is not there. This fails on purpose. A
+#                       gate that cannot run must never be the reason a broken
+#                       bundle ships, so it blocks rather than passing quietly.
+#   UNITY_EXITED_NONZERO Unity exited badly for a reason that is not a compiler
+#                       error; the log tail follows.
+#
+# Wired as a job the build needs, it guards only the build it is attached to:
+# a failure here stops that build and never cancels one already running from an
+# earlier commit.
+#
+# The editor install is cached, so after the first run this is dominated by the
+# project import rather than by installing Unity again.
+
+on:
+  workflow_call:
+    inputs:
+      project:
+        description: "Project folder: armageddon or football"
+        type: string
+        required: true
+      ref:
+        description: "Branch, tag or sha to check"
+        type: string
+        required: false
+        default: ""
+  workflow_dispatch:
+    inputs:
+      project:
+        description: "Project folder: armageddon or football"
+        type: string
+        required: true
+        default: "armageddon"
+      ref:
+        description: "Branch, tag or sha to check (blank = this branch)"
+        type: string
+        required: false
+        default: ""
+
+jobs:
+  compile:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref != '' && inputs.ref || github.sha }}
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android/sdk/ndk \
+            /usr/local/lib/android/sdk/emulator /usr/local/lib/android/sdk/system-images /opt/hostedtoolcache \
+            /usr/share/swift /opt/microsoft /opt/az /usr/local/aws-cli /usr/local/share/powershell \
+            /usr/local/lib/node_modules /opt/google/chrome /opt/google/chrome-beta /usr/lib/mono \
+            /usr/share/java /usr/local/go 2>/dev/null || true
+          docker image prune -af 2>/dev/null || true
+          sudo apt-get clean
+          df -h /
+
+      - name: Restore the editor
+        id: unity-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Unity
+            ~/.unity
+          key: unity-6000.0.64f1-android-${{ runner.os }}
+
+      - name: Gate
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          PROJECT_NAME: ${{ inputs.project }}
+          CACHE_HIT: ${{ steps.unity-cache.outputs.cache-hit }}
+        run: |
+          set +e
+          fail() { echo "$1"; shift; for l in "$@"; do echo "$l"; done; exit 1; }
+
+          # The football project is the repository root; ARMAGEDDON is a folder.
+          if [ "$PROJECT_NAME" = "football" ] || [ "$PROJECT_NAME" = "." ]; then
+            PROJECT="$PWD"
+          else
+            PROJECT="$PWD/$PROJECT_NAME"
+          fi
+          if [ ! -d "$PROJECT/Assets" ]; then
+            fail GATE_UNAVAILABLE "no project at $PROJECT (is the folder name right?)"
+          fi
+
+          export PATH="$HOME/.unity/bin:$PATH"
+
+          if [ "$CACHE_HIT" != "true" ]; then
+            echo "--- installing the Unity CLI ---"
+            curl -fsSL https://public-cdn.cloud.unity3d.com/hub/prod/cli/install.sh | UNITY_CLI_HOME="$HOME/.unity" bash
+            if [ ! -x "$HOME/.unity/bin/unity" ]; then
+              fail GATE_UNAVAILABLE "the Unity CLI did not install, so the gate could not run"
+            fi
+            echo "--- installing the editor ---"
+            "$HOME/.unity/bin/unity" install 6000.0.64f1 --yes --accept-eula --module android --child-modules
+          fi
+
+          EDITOR=$(find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' | head -1)
+          if [ -z "$EDITOR" ]; then
+            fail GATE_UNAVAILABLE "no Unity editor on this runner after install, so the gate could not run"
+          fi
+          chmod +x "$EDITOR"
+          echo "editor: $EDITOR"
+
+          echo "--- licence ---"
+          unity license status || true
+          if [ -f licenses/UnityEntitlementLicense.xml ]; then
+            unity license activate --file licenses/UnityEntitlementLicense.xml --json || true
+          fi
+          LC=$(find "$HOME/.config/unityhub/external-modules/licensingClient" -maxdepth 1 -type f -name 'Unity.Licensing.Client' | head -1)
+          if [ -n "$LC" ] && [ -n "$UNITY_PASSWORD" ]; then
+            chmod +x "$LC"
+            "$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" > /tmp/lic.log 2>&1 || true
+          fi
+          unity license status || true
+
+          if [ -f "$PROJECT/ci/lint_identifiers.py" ]; then
+            echo "--- linter ---"
+            ( cd "$PROJECT" && python3 ci/lint_identifiers.py )
+            if [ $? -ne 0 ]; then
+              fail LINT_FAILED "the project's linter rejected this tree; its output is above"
+            fi
+          fi
+
+          echo "--- compile ---"
+          START=$(date +%s)
+          timeout 1500 "$EDITOR" -batchmode -nographics -quit -projectPath "$PROJECT" -logFile /tmp/compile.log
+          RC=$?
+          echo "unity exit: $RC after $(( $(date +%s) - START ))s"
+
+          # The exit code alone is not enough: Unity returns 0 in some failure
+          # paths. The compiler's own words are the evidence.
+          ERRORS=$(grep -E "error CS[0-9]+" /tmp/compile.log | sort -u)
+          if [ -n "$ERRORS" ]; then
+            fail COMPILE_FAILED "$ERRORS" "=== end of compiler errors ==="
+          fi
+          if grep -qiE "No valid Unity Editor license|License is not activated|entitlement.*not found" /tmp/compile.log; then
+            fail GATE_UNAVAILABLE "Unity could not get a licence, so the gate could not run" "$(grep -iE 'licen' /tmp/compile.log | head -5)"
+          fi
+          if [ "$RC" -ne 0 ]; then
+            fail UNITY_EXITED_NONZERO "unity exited $RC with no compiler error in the log; tail follows" "$(tail -40 /tmp/compile.log)"
+          fi
+          if grep -qE "Scripts have compiler errors|Compilation failed" /tmp/compile.log; then
+            fail COMPILE_FAILED "$(grep -E 'error|Compilation failed' /tmp/compile.log | head -20)" "$(tail -20 /tmp/compile.log)"
+          fi
+
+          echo "COMPILE_OK"
