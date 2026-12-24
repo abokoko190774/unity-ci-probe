@@ -30,6 +30,11 @@ public class PlayerVisual : MonoBehaviour
     GameObject sockRoot;
     readonly List<GameObject> sockParts = new List<GameObject>();
     bool socksOn;
+    // Off by default: the first build with them on replaced the players with
+    // a red capsule, so the geometry is wrong somewhere and it does not ship
+    // until a frame says what it actually measures. The X toggle still builds
+    // them, and SOCKS_SIZE logs the world size, so one run gives the number.
+    const bool SocksOnByDefault = false;
     Color sockKit;
     int kitSeed;
     GameObject shadow;
@@ -114,7 +119,7 @@ public class PlayerVisual : MonoBehaviour
         footR = FindBone("foot.r");
         footL = FindBone("foot.l");
         BuildShadow();
-        BuildSocks();
+        if (SocksOnByDefault) BuildSocks();
 
         if (clips != null && clips.Length > 0)
         {
@@ -402,6 +407,8 @@ public class PlayerVisual : MonoBehaviour
             tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         sockParts.Add(tube);
+        if (tr != null) Debug.Log("SOCKS_SIZE " + tag + " tube=" + tr.bounds.size.x.ToString("F3") + "," +
+                                  tr.bounds.size.y.ToString("F3") + "," + tr.bounds.size.z.ToString("F3"));
 
         float bandLen = sockLen * 0.22f;
         GameObject turn = GameObject.CreatePrimitive(PrimitiveType.Cylinder);

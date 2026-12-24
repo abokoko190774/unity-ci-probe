@@ -133,11 +133,24 @@ adb logcat -d | grep -E "UI_TEX|UI_FONT" || echo "NO_UI_ASSET_LOG"
 # X is a debug toggle in PlayerVisual; the marker is the proof it ran, because
 # two identical pictures would otherwise pass as a comparison.
 echo "== socks A/B"
-adb logcat -d | grep -q "SOCKS_STATE on=True" && echo "SOCKS_ON_BUILT" || echo "SOCKS_BUILD_FAILED"
+# 01_kickoff is the shipped look. X builds and shows the socks, 01b is that
+# frame, and the realised world size of the geometry is printed so a frame that
+# disagrees with the intent has a number next to it.
 adb shell input keyevent 52
 sleep 0.8
-adb exec-out screencap -p > frames/01b_kickoff_nosocks.png
-adb logcat -d | grep -q "SOCKS_STATE on=False" && echo "SOCKS_OFF_SHOWN" || echo "SOCKS_TOGGLE_FAILED"
+adb exec-out screencap -p > frames/01b_kickoff_socks.png
+adb logcat -d | grep -q "SOCKS_STATE on=True" && echo "SOCKS_ON_SHOWN" || echo "SOCKS_TOGGLE_FAILED"
+adb logcat -d | grep -oE "SOCKS_SIZE [rl] tube=[0-9.,]+" | head -2
+adb shell input keyevent 52
+sleep 0.5
+
+# What the player is actually hearing and what the light is actually doing:
+# the checks below read these lines out of this log, and a marker that is only
+# in logcat is a marker the check cannot see.
+echo "== audio and light state"
+adb logcat -d | grep -oE "SFX_MUSIC on=[A-Za-z]+" | sort -u
+adb logcat -d | grep -oE "SHADOW_ON shader=[^ ]*" | head -1
+adb logcat -d | grep -oE "vol=[0-9.]+ crowd=[A-Za-z]+ music=[A-Za-z]+" | tail -1
 
 echo "== pause screen"
 tap "$P_X" "$P_Y"
@@ -366,13 +379,13 @@ check "$(has 'FOCUS_OK\|FOCUS_REGAINED')" "the game had focus when it was photog
 check "$(hasnt 'FOCUS_UNRECOVERED')" "focus was never lost for good"
 check "$(has 'BALL_RESTED_IN_NET')" "the net held the ball at least once"
 check "$(has 'CORNER_TEST_RESULT')" "the corner test reported"
-check "$(has 'SOCKS_ON_BUILT')" "the socks were built on the players"
-check "$(has 'SOCKS_OFF_SHOWN')" "the sock toggle ran, so the A/B frames are a comparison"
+check "$(has 'SOCKS_ON_SHOWN')" "the sock toggle built and showed the socks"
 check "$(hasnt 'SOCKS_TOGGLE_FAILED')" "the sock toggle did not fail"
 check "$(has 'SHADOW_ON')" "the contact shadow was built"
 check "$(has 'SFX_MUSIC on=True')" "the menu music started"
 check "$(has 'SFX_MUSIC on=False')" "the music stopped for the match"
 check "$(has 'crowd=True')" "the crowd bed was running during play"
+check "$(has 'vol=0.80')" "the volume reached the sources as a number"
 echo "CHECKS_FAILED=$FAILS"
 if [ "$FAILS" -ne 0 ]; then
   echo "RUN_NOT_GREEN the artefact was not exercised as the checks require"
