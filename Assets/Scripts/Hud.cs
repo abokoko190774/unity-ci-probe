@@ -89,7 +89,7 @@ public class Hud : MonoBehaviour
     static Rect ModeRect(int i, float w, float h)
     {
         float bw = Mathf.Min(w * 0.52f, h * 0.90f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * (0.235f + i * 0.140f), bw, h * 0.112f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * (0.235f + i * 0.148f), bw, h * 0.108f);
     }
 
     static Rect SettingsRect(float w, float h)
@@ -855,7 +855,7 @@ public class Hud : MonoBehaviour
         if (!string.IsNullOrEmpty(s.Line))
             Shadow(new Rect(0f, h * 0.38f, w, h * 0.18f), s.Line, Px(76f, h), new Color(1f, 0.88f, 0.22f), TextAnchor.MiddleCenter, true);
         else if (!string.IsNullOrEmpty(s.Sub))
-            Tracked(new Rect(0f, h * 0.445f, w, h * 0.06f), s.Sub, Px(17f, h),
+            Tracked(new Rect(0f, h * 0.196f, w, h * 0.05f), s.Sub, Px(17f, h),
                     new Color(0.86f, 0.91f, 0.97f), Px(1.8f, h), TextAnchor.MiddleCenter, false);
 
         DrawJoystick(w, h);
@@ -925,7 +925,7 @@ public class Hud : MonoBehaviour
         {
             Rect r = ModeRect(i, w, h);
             DrawMenuButton(r, names[i], i == 0 ? Ui.PillGreen : Ui.PillDark, w, h);
-            Tracked(new Rect(r.x, r.y + r.height + h * 0.008f, r.width, r.height * 0.34f), lines[i], Px(13f, h),
+            Tracked(new Rect(r.x, r.y + r.height + h * 0.006f, r.width, h * 0.030f), lines[i], Px(13f, h),
                     new Color(0.80f, 0.86f, 0.94f, 0.92f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
         }
 

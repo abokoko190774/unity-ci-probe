@@ -128,8 +128,8 @@ tap $((SW / 2)) $((SH / 2))
 sleep 1
 adb exec-out screencap -p > frames/00b_modes.png
 adb logcat -d | grep -q "PROGRESS_LOADED" && echo "PROGRESS_READ" || echo "PROGRESS_NOT_READ"
-MODE_Y=$((SH * 2910 / 10000))
-SO_Y=$((SH * 5710 / 10000))
+MODE_Y=$((SH * 2890 / 10000))
+SO_Y=$((SH * 5850 / 10000))
 tap $((SW / 2)) $MODE_Y
 sleep 2
 adb logcat -d | grep -q "MATCH_START" && echo "MATCH_STARTED_ON_TAP" || echo "MATCH_DID_NOT_START"

@@ -125,10 +125,15 @@ public static class Ui
         float[] sw = { border, t.width - 2f * border, border };
         float[] sy0 = { 0f, border, t.height - border };
         float[] sh = { border, t.height - 2f * border, border };
+        // The middle slice is drawn one pixel wider and taller than its share,
+        // so it runs under the edge slices instead of meeting them. Two rects
+        // that abut exactly leave a one-pixel seam where the rasteriser rounds
+        // them apart, and on a dark card a hairline of pitch through the middle
+        // reads as a second panel.
         float[] dx = { r.x, r.x + bx, r.x + r.width - bx };
-        float[] dw = { bx, r.width - 2f * bx, bx };
+        float[] dw = { bx, r.width - 2f * bx + 1f, bx };
         float[] dy = { r.y, r.y + by, r.y + r.height - by };
-        float[] dh = { by, r.height - 2f * by, by };
+        float[] dh = { by, r.height - 2f * by + 1f, by };
         for (int i = 0; i < 3; i++)
         {
             for (int j = 0; j < 3; j++)
