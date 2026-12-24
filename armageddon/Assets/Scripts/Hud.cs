@@ -7,6 +7,7 @@ public class Hud : MonoBehaviour
     static Text ammoText, stageText, scoreText, healthText;
     static Image healthFill, hitMarker, damageVignette, crosshair;
     static float hitT, dmgT, healthBarWidth;
+    static Light sunLog;
     static Weapon cachedWeapon;
 
     public static void Build()
@@ -77,8 +78,36 @@ public class Hud : MonoBehaviour
                       " score=" + GameState.score +
                       " ammo=" + (wq != null ? wq.mag : -1) +
                       " playing=" + (!MenuUI.IsOpen) +
-                      " substeps=" + TouchPlayer.lastSteps);
+                      " substeps=" + TouchPlayer.lastSteps +
+                      " x=" + PlayerX().ToString("F1") +
+                      " z=" + PlayerZ().ToString("F1"));
             TouchPlayer.lastSteps = 0;
+
+            // What the device actually has, not what Bootstrap asked for.
+            if (sunLog == null)
+            {
+                foreach (var lg in Object.FindObjectsOfType<Light>())
+                    if (lg.type == LightType.Directional && lg.shadows != LightShadows.None) { sunLog = lg; break; }
+            }
+            if (sunLog != null)
+            {
+                Debug.Log("SHADOWS bias=" + sunLog.shadowBias.ToString("F3") +
+                          " normalBias=" + sunLog.shadowNormalBias.ToString("F3") +
+                          " near=" + sunLog.shadowNearPlane.ToString("F2") +
+                          " strength=" + sunLog.shadowStrength.ToString("F2") +
+                          " type=" + sunLog.shadows +
+                          " dist=" + QualitySettings.shadowDistance.ToString("F0") +
+                          " cascades=" + QualitySettings.shadowCascades +
+                          " res=" + QualitySettings.shadowResolution +
+                          " enabled=" + QualitySettings.shadows +
+                          " qlevel=" + QualitySettings.GetQualityLevel() +
+                          " qname=" + QualitySettings.names[QualitySettings.GetQualityLevel()] +
+                          " qcount=" + QualitySettings.names.Length);
+            }
+            else
+            {
+                Debug.Log("SHADOWS no shadow-casting directional light found");
+            }
             diagT = 0f; fpsAcc = 0f; fpsFrames = 0;
         }
         if (ammoText != null)
@@ -101,6 +130,20 @@ public class Hud : MonoBehaviour
         if (hitMarker != null) hitMarker.color = new Color(1f, 0.35f, 0.25f, hitT);
         if (damageVignette != null) damageVignette.color = new Color(0.6f, 0.05f, 0.03f, dmgT * 0.45f);
     }
+
+    // The HUD's own transform is a canvas at screen centre, which is why the
+    // first version of this logged x=640 z=0 forever. Read the object the
+    // camera follows.
+    static Transform playerT;
+    static Transform PlayerT()
+    {
+        if (playerT != null) return playerT;
+        var go = GameObject.Find("Player");
+        if (go != null) playerT = go.transform;
+        return playerT;
+    }
+    static float PlayerX() { var t = PlayerT(); return t != null ? t.position.x : -999f; }
+    static float PlayerZ() { var t = PlayerT(); return t != null ? t.position.z : -999f; }
 
     static Weapon FindWeapon()
     {

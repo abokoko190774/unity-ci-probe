@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Every log marker the harness or the parent relies on must exist in the tree
+before a bundle leaves my hands. A renamed or deleted marker breaks a check
+silently, which is the same failure as a test that cannot fail."""
+import pathlib, sys
+
+MARKERS = [
+    "GAME_BOOT", "MENU_SHOWN", "MENU_CLICK_BUTTON", "MENU_TAP_FALLBACK",
+    "PLAY_STARTED", "UI_RECTS", "EVENTSYSTEM_READY", "DEATH_SCREEN",
+    "DIAG t=", "SHOT mag=", "substeps=", " x=", " z=",
+    "SHADOWS off=", "SHADOWS bias=", "SHADOWS intent read failed",
+    "CITY instances=", "CITY_GROUND", "CITY_LIGHT", "WINDOW_REJECT",
+    "SCALE_EYE", "SCALE_NEAREST", "SPAWN_CLEAR", "PLAYERPROFILE",
+    "WEAPON_AXIS", "WEAPON_FIT", "WEAPON_CANDIDATE", "VIEWMODEL_CAM",
+    "AUDIO wind loop", "AUDIO music loop",
+]
+
+src = "\n".join(p.read_text() for p in pathlib.Path("Assets/Scripts").rglob("*.cs"))
+missing = [m for m in MARKERS if m not in src]
+for m in missing:
+    print(f"MISSING MARKER: {m}")
+if missing:
+    sys.exit(1)
+print(f"MARKERS_OK all {len(MARKERS)} log markers present")

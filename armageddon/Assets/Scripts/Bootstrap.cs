@@ -14,6 +14,7 @@ public class Bootstrap : MonoBehaviour
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
         Time.timeScale = 1f;
+        ApplyShadowToggle();
         DeathScreen.ResetShown();
         GameState.Load();
         BuildEnvironment();
@@ -40,6 +41,34 @@ public class Bootstrap : MonoBehaviour
         BuildAudio();
         Debug.Log("GAME_BOOT unity-m1 build=" + Application.version);
         gameObject.AddComponent<UiRects>();
+    }
+
+    // Shadows-off A/B hook. Reads the launch intent extra "noshadows" and logs
+    // exactly one line either way, so two identical pictures can be told apart
+    // from a toggle that was ignored. A normal launch changes nothing at all:
+    // QualitySettings is only touched when the extra is true.
+    void ApplyShadowToggle()
+    {
+        bool off = false;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        try
+        {
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (var intent = activity.Call<AndroidJavaObject>("getIntent"))
+            {
+                if (intent != null)
+                    off = intent.Call<bool>("getBooleanExtra", "noshadows", false);
+            }
+        }
+        catch (System.Exception ex)
+        {
+            Debug.Log("SHADOWS intent read failed: " + ex.Message);
+            off = false;
+        }
+#endif
+        if (off) QualitySettings.shadows = ShadowQuality.Disable;
+        Debug.Log("SHADOWS off=" + (off ? "True" : "False"));
     }
 
     void BuildEnvironment()
