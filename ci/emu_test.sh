@@ -340,7 +340,7 @@ has() { grep -q "$1" "$RUNLOG" && echo 1 || echo 0; }
 hasnt() { grep -q "$1" "$RUNLOG" && echo 0 || echo 1; }
 
 check "$(has 'BOOTED after')" "the game booted"
-check "$(hasnt 'NO_FIRST_FRAME')" "the game drew frames"
+check "$(has 'DIAG t=')" "the game drew frames"
 check "$(has 'START_SCREEN_SHOWN\|MATCH_ALREADY_STARTED')" "the start screen was drawn"
 check "$(has 'MATCH_STARTED_ON_TAP\|MATCH_ALREADY_STARTED')" "PLAY started the match"
 check "$(hasnt 'MATCH_DID_NOT_START')" "the match was not reported as not started"

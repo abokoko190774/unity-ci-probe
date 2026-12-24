@@ -1130,7 +1130,11 @@ public class GameBootstrap : MonoBehaviour
         // ball is clear. Releasing after a fixed three seconds made the result
         // depend on the frame rate: how far the ball had squirted by then varied
         // from run to run, so the same build passed and failed.
-        if (!cornerEscaped)
+        // The pressers are teleported onto the ball every frame while the ball has
+        // not escaped, so the stepback below was being undone on the very next
+        // frame and the log still said it had happened. Stepping back has to stop
+        // the pressing, not just move them once.
+        if (!cornerEscaped && !cornerSteppedBack)
         {
             float u = Mathf.Clamp01(cornerTimer / 1.2f);
             if (cornerA != null)
