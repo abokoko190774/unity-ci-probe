@@ -169,7 +169,7 @@ public class Shootout : MonoBehaviour
         shooter = playerTurn ? g.home[1].transform : g.away[1].transform;
         keeperBody = keeper.GetComponent<Rigidbody>();
         Place(keeper, sign * KeeperX, 0f);
-        Place(shooter, spot - sign * ShooterGap, 0f);
+        Place(shooter, spot - sign * ShooterGap, -1.5f);
 
         keeperFromZ = 0f;
         keeperTargetZ = 0f;
@@ -204,9 +204,14 @@ public class Shootout : MonoBehaviour
     void FrameCamera(float sign)
     {
         if (g.cam == null) return;
-        g.cam.fieldOfView = 52f;
-        g.cam.transform.position = new Vector3(sign * (SpotX - 3.2f), 1.9f, 0f);
-        g.cam.transform.LookAt(new Vector3(sign * (GameBootstrap.GoalLineX - 0.3f), 0.72f, 0f));
+        // Behind the taker and a little high, the way a penalty is televised:
+        // the goal, the keeper and the ball all in frame. The taker stands to
+        // the side of the ball rather than between it and the lens, because a
+        // man's back in the middle of the frame hides the one thing the shot is
+        // supposed to show.
+        g.cam.fieldOfView = 56f;
+        g.cam.transform.position = new Vector3(sign * (SpotX - 3.4f), 2.6f, 0f);
+        g.cam.transform.LookAt(new Vector3(sign * (GameBootstrap.GoalLineX - 0.5f), 0.6f, 0f));
     }
 
     // ---------- the aim ----------
