@@ -31,6 +31,10 @@ public class GameBootstrap : MonoBehaviour
     public bool celebrating;
     public bool celebratePlayerTeam;
     float celebrateTimer;
+
+    // The HUD reads this for the goal flash, so the moment is marked on screen
+    // as well as by the camera shake and the crowd.
+    public float CelebrateTimer { get { return celebrateTimer; } }
     float shake;
     public static Texture2D BallTexture;
 
@@ -248,7 +252,7 @@ public class GameBootstrap : MonoBehaviour
 
     void BuildMaterials()
     {
-        grassMat = NewMat(new Color(0.10f, 0.42f, 0.17f), 0.04f);
+        grassMat = NewMat(new Color(0.17f, 0.43f, 0.15f), 0.04f);
         lineMat = NewMat(new Color(0.93f, 0.96f, 0.93f), 0.05f);
         // A light steel rather than pure white: on a black background a flat
         // white bar has no shading to tell the eye it is a round post.
@@ -288,11 +292,11 @@ public class GameBootstrap : MonoBehaviour
         SetCombine(groundPhys, "bounceCombine", "Average");
 
         shadowMat = NewMat(new Color(0.05f, 0.06f, 0.07f), 0.0f);
-        wallMat = NewMat(new Color(0.20f, 0.22f, 0.25f), 0.35f);
-        courtMat = NewMat(new Color(0.20f, 0.24f, 0.30f), 0.06f);
-        courtMat2 = NewMat(new Color(0.24f, 0.29f, 0.36f), 0.08f);
-        fenceMat = NewMat(new Color(0.30f, 0.34f, 0.40f), 0.55f);
-        fenceTopMat = NewMat(new Color(0.62f, 0.66f, 0.72f), 0.60f);
+        wallMat = NewMat(new Color(0.27f, 0.27f, 0.29f), 0.35f);
+        courtMat = NewMat(new Color(0.24f, 0.26f, 0.29f), 0.06f);
+        courtMat2 = NewMat(new Color(0.28f, 0.30f, 0.33f), 0.08f);
+        fenceMat = NewMat(new Color(0.38f, 0.40f, 0.43f), 0.55f);
+        fenceTopMat = NewMat(new Color(0.68f, 0.70f, 0.73f), 0.60f);
         baseMat = NewMat(new Color(0.11f, 0.13f, 0.17f), 0.10f);
 
         wallPhys = new PhysicsMaterial("wall");
@@ -686,16 +690,26 @@ public class GameBootstrap : MonoBehaviour
         cam.nearClipPlane = 0.3f;
         cam.farClipPlane = 120f;
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(0.05f, 0.09f, 0.15f);
+        cam.backgroundColor = new Color(0.10f, 0.10f, 0.13f);
         cam.transform.position = CameraPos;
         cam.transform.LookAt(new Vector3(0f, 0.5f, 0f));
+
+        // A warm key from the floodlights and a small cool fill behind, rather
+        // than one cold blue light from everywhere: the old single light was the
+        // main reason the ground read as cold and flat.
+        GameObject key = new GameObject("Key Light");
+        Light k = key.AddComponent<Light>();
+        k.type = LightType.Directional;
+        k.intensity = 0.95f;
+        k.color = new Color(1f, 0.93f, 0.82f);
+        key.transform.rotation = Quaternion.Euler(42f, 155f, 0f);
 
         GameObject fill = new GameObject("Fill Light");
         Light l = fill.AddComponent<Light>();
         l.type = LightType.Directional;
-        l.intensity = 0.45f;
-        l.color = new Color(0.70f, 0.80f, 1f);
-        fill.transform.rotation = Quaternion.Euler(28f, 160f, 0f);
+        l.intensity = 0.28f;
+        l.color = new Color(0.62f, 0.72f, 1f);
+        fill.transform.rotation = Quaternion.Euler(20f, -25f, 0f);
     }
 
     // The court fits the frame, so the camera never moves: no chasing, nothing
@@ -1338,6 +1352,10 @@ public class GameBootstrap : MonoBehaviour
     {
         float dt = Time.deltaTime;
 
+        // Music belongs to the menu and the result, never to the match: under
+        // play it would fight the crowd, which is the sound of the match itself.
+        if (Sfx.I != null) Sfx.I.Music(phase == "menu" || phase == "fulltime");
+
         if (ball == null) return;
 
         if (cornerTest)
@@ -1701,6 +1719,12 @@ public class GameBootstrap : MonoBehaviour
                   " home0=" + Fmt(home[0].transform.position) +
                   " cpu0=" + Fmt(away[0].transform.position) +
                   " score=" + playerScore + "-" + opponentScore +
-                  " time=" + timeLeft.ToString("F1") + " screen=" + Screen.width + "x" + Screen.height);
+                  " time=" + timeLeft.ToString("F1") + " screen=" + Screen.width + "x" + Screen.height +
+                  // What the player is actually hearing, not what is on disk:
+                  // a loaded clip that never plays is how ten licensed sounds
+                  // came back as "no music".
+                  (Sfx.I != null ? " vol=" + Sfx.I.Volume.ToString("F2") +
+                                   " crowd=" + Sfx.I.CrowdPlaying +
+                                   " music=" + Sfx.I.MusicPlaying : " vol=- crowd=- music=-"));
     }
 }

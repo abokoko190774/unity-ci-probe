@@ -331,6 +331,17 @@ public class Hud : MonoBehaviour
         }
 
         DrawScoreboard(g, w, h);
+
+        // One second of celebration, not a cutscene: a white flash that fades in
+        // a third of a second, under the shake the camera is already doing.
+        if (g.celebrating && g.CelebrateTimer > 1.2f)
+        {
+            float k = Mathf.Clamp01((g.CelebrateTimer - 1.2f) / 0.35f);
+            GUI.color = new Color(1f, 1f, 1f, 0.22f * k);
+            GUI.DrawTexture(new Rect(0f, 0f, w, h), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+
         DrawMinimap(g, w, h);
         DrawContextHint(g, w, h);
 
