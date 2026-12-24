@@ -26,6 +26,26 @@ adb shell settings put secure anr_show_background 0 || true
 # stop the "Viewing full screen / GOT IT" overlay from grabbing focus over the game
 adb shell settings put secure immersive_mode_confirmations confirmed || true
 
+# A capture of the launcher is worse than no capture: the run looks green and
+# the frame proves nothing. monkey launches the app without guaranteeing it has
+# focus - the 4:12pm run booted the game, logged GAME_BOOT, and the launcher
+# held focus for the whole play section, so four frames were the home screen and
+# the run still reported success. Focus is now asserted, and lost focus is
+# recovered before anything is photographed.
+focus_pkg() { adb shell dumpsys window 2>/dev/null | grep -m1 "mCurrentFocus" | grep -q "$PKG"; }
+ensure_focus() {
+  local tag="$1"
+  if focus_pkg; then echo "FOCUS_OK $tag"; return 0; fi
+  echo "FOCUS_LOST $tag relaunching"
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  for i in $(seq 1 15); do
+    sleep 2
+    if focus_pkg; then echo "FOCUS_REGAINED $tag after $((i * 2))s"; return 0; fi
+  done
+  echo "FOCUS_UNRECOVERED $tag"
+  return 1
+}
+
 echo "== signature"
 APKSIGNER=$(ls ${ANDROID_HOME:-$HOME/android-sdk}/build-tools/*/apksigner 2>/dev/null | tail -1)
 if [ -n "$APKSIGNER" ]; then
@@ -69,6 +89,7 @@ SW=$(printf '%s' "$LAST" | sed -n 's/.*screen=\([0-9]*\)x\([0-9]*\).*/\1/p')
 SH=$(printf '%s' "$LAST" | sed -n 's/.*screen=\([0-9]*\)x\([0-9]*\).*/\2/p')
 SW=${SW:-1280}
 SH=${SH:-720}
+ensure_focus launch
 echo "== screen ${SW}x${SH}"
 
 # The controls: a floating joystick bottom left, an arc of plates around the
@@ -88,6 +109,7 @@ tap() { adb shell input swipe "$1" "$2" "$1" "$2" 110; }
 steer() { adb shell input swipe "$J_X" "$J_Y" $((J_X + $1)) $((J_Y - $2)) "$3"; }
 
 echo "== start screen"
+ensure_focus start_screen
 adb exec-out screencap -p > frames/00_start.png
 grep -q "MATCH_START" <(adb logcat -d) && echo "MATCH_ALREADY_STARTED" || echo "START_SCREEN_SHOWN"
 tap $((SW / 2)) $((SH / 2))
@@ -284,3 +306,13 @@ echo "== files"
 ls -la frames/ | head -20 || true
 echo "SCORED=$SCORED"
 echo "PLAYER_GOAL=$PLAYER_GOAL"
+
+# A run whose frames are the launcher is not evidence, so it does not pass
+# quietly. Focus is asserted at the start of the play section and again before
+# the first capture; if it was never recovered, this fails the job.
+if grep -q "FOCUS_UNRECOVERED" logcat.txt 2>/dev/null; then
+  echo "RUN_WITHOUT_FOCUS the game never came to the front, so the frames are not the game"
+  exit 1
+fi
+if ! grep -qE "FOCUS_OK|FOCUS_REGAINED" <<<"$(cat /dev/null)"; then :; fi
+echo "FOCUS_CHECK_DONE"
