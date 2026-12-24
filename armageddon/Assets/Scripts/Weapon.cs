@@ -95,8 +95,7 @@ public class Weapon : MonoBehaviour
                 Bounds lb2 = BoundsIn(m.transform, root.transform);
                 float len = Mathf.Max(0.01f, lb2.size.z);
                 w.fitLen = len;
-                float k = Candidates[0] / len;
-                m.transform.localScale = Vector3.one * k;
+                m.transform.localScale = Vector3.one * (Candidates[0] / len);
                 Bounds lb3 = BoundsIn(m.transform, root.transform);
                 m.transform.localPosition = -lb3.center;   // grip at the root origin
 
@@ -122,7 +121,8 @@ public class Weapon : MonoBehaviour
                           " (want ~0,0,1)");
                 w.cycling = true;
                 w.nextCandidateAt = Time.time + 5f;
-                Debug.Log("WEAPON_FIT len=" + len.ToString("F3") + " scale=" + k.ToString("F4") +
+                Debug.Log("WEAPON_FIT len=" + len.ToString("F3") +
+                          " scale=" + (Candidates[0] / len).ToString("F4") +
                           " tex=" + (tex != null) + " candidate_cm=" + (Candidates[0] * 100f));
             }
         }

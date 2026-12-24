@@ -290,9 +290,9 @@ public static class CityScatter
         // building's local space and clamped inside its height. A window that
         // cannot be proven inside its building is not drawn at all.
         var winMat = new Material(Shader.Find("Standard"));
-        winMat.color = new Color(1.0f, 0.86f, 0.62f);
+        winMat.color = new Color(0.62f, 0.50f, 0.33f);
         winMat.EnableKeyword("_EMISSION");
-        winMat.SetColor("_EmissionColor", new Color(1.0f, 0.78f, 0.45f) * 1.3f);
+        winMat.SetColor("_EmissionColor", new Color(1.0f, 0.72f, 0.38f) * 0.55f);
 
         int wins = 0, outside = 0, attempts = 0;
         var rng = new System.Random(4242);
@@ -321,12 +321,12 @@ public static class CityScatter
                 Vector3 lp = centreLocal;
                 if (faceX)
                 {
-                    lp.x += sign * (half.x + 0.02f);
+                    lp.x += sign * (half.x + 0.01f);
                     lp.z += across * half.z;
                 }
                 else
                 {
-                    lp.z += sign * (half.z + 0.02f);
+                    lp.z += sign * (half.z + 0.01f);
                     lp.x += across * half.x;
                 }
                 lp.y = centreLocal.y - half.y + col.size.y * y01;
@@ -342,20 +342,32 @@ public static class CityScatter
                     ? Quaternion.Euler(0f, sign > 0 ? 90f : -90f, 0f)
                     : Quaternion.Euler(0f, sign > 0 ? 0f : 180f, 0f);
                 var s = bgo.transform.localScale;
-                q.transform.localScale = new Vector3(1.1f / Mathf.Max(0.01f, s.x),
-                                                     1.5f / Mathf.Max(0.01f, s.y),
-                                                     0.08f / Mathf.Max(0.01f, s.z));
+                q.transform.localScale = new Vector3(0.85f / Mathf.Max(0.01f, s.x),
+                                                     1.25f / Mathf.Max(0.01f, s.y),
+                                                     0.06f / Mathf.Max(0.01f, s.z));
                 var qc = q.GetComponent<Collider>(); if (qc != null) Object.Destroy(qc);
 
-                // Prove it is inside the building before it is allowed to exist.
-                Vector3 world = q.transform.position;
-                Vector3 worldSize = Vector3.Scale(col.size, bgo.transform.lossyScale);
-                Bounds wb = new Bounds(bgo.transform.TransformPoint(col.center), worldSize);
-                wb.Expand(0.35f);
-                if (!wb.Contains(world))
+                // Same-space invariant: the window is placed from the collider's
+                // local numbers, so the test runs on those numbers too. A world
+                // AABB of a rotated, scaled box was the wrong space and rejected
+                // most windows for no real reason.
+                Vector3 lpMin = centreLocal - half;
+                Vector3 lpMax = centreLocal + half;
+                const float tol = 0.06f;
+                bool okX = lp.x >= lpMin.x - tol && lp.x <= lpMax.x + tol;
+                bool okY = lp.y >= lpMin.y - tol && lp.y <= lpMax.y + tol;
+                bool okZ = lp.z >= lpMin.z - tol && lp.z <= lpMax.z + tol;
+                if (!(okX && okY && okZ))
                 {
                     Object.Destroy(q);
                     outside++;
+                    if (outside <= 3)
+                    {
+                        string axis = !okX ? "x" : (!okY ? "y" : "z");
+                        Debug.Log("WINDOW_REJECT axis=" + axis + " lp=" + lp.x.ToString("F2") + "," + lp.y.ToString("F2") + "," + lp.z.ToString("F2") +
+                                  " min=" + lpMin.x.ToString("F2") + "," + lpMin.y.ToString("F2") + "," + lpMin.z.ToString("F2") +
+                                  " max=" + lpMax.x.ToString("F2") + "," + lpMax.y.ToString("F2") + "," + lpMax.z.ToString("F2"));
+                    }
                     continue;
                 }
                 q.GetComponent<Renderer>().sharedMaterial = winMat;

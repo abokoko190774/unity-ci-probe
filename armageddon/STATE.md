@@ -1,0 +1,24 @@
+# ARMAGEDDON Unity - state of play
+
+## Pipeline
+- Repo abokoko190774/unity-ci-probe, project at armageddon/, workflow .github/workflows/armageddon-build.yml, emulator test .github/workflows/armageddon-test.yml.
+- I cannot push. Bundles go to the parent, who routes them to the football agent to commit. I cannot see runs or artifacts; frames come back through the parent.
+- Unity 6000.0.64f1, IL2CPP, ARM64|x86_64, licence via the licensing client, Standard kept OUT of always-included (it times builds out); pulled in by ref materials instead.
+
+## Current code (code19)
+- Menu design C, real uGUI button path plus delayed hit-test fallback.
+- City: 360x800 map, dense spawn block 12-24 m buildings, street grid with kerbs and pavements, 26 street props, lit windows parented to buildings, lamps, moon and facade fill lights.
+- Weapon: dedicated viewmodel camera layer 8 at 45 deg, axis-aligned to +Z, three size candidates 24/28/32 cm cycled after PLAY.
+- Enemies: notice, reaction roll, 4 s grace, 22 s no-damage window for the harness, LOS-gated shooting, range-based accuracy.
+- Death screen, sound, best stage/score, DIAG/SCALE/UI_RECTS instrumentation.
+
+## Open defects / next
+1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
+2. Density pass (not built, awaiting code18 frames): street-level kit 5-15 m from spawn, rooftop clutter, facade damage decals, edge dressing.
+3. Known gaps: no reload button, enemies walk through walls, character models static below the shoulders.
+
+## Rules that came out of failures
+- Never fire from Input.GetMouseButton on Android; it is true for any touch.
+- Any shader found at runtime must be in the build; Standard is pulled in by a material, not the always-included list.
+- Instrument what the frames cannot show (eye height, nearest heights, barrel direction, footprint gap, window counts).
+- Run ci/lint_identifiers.py before every bundle; it catches out-of-scope identifiers like the WEAPON_FIT k.
