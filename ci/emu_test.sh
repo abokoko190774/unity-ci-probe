@@ -128,7 +128,8 @@ tap $((SW / 2)) $((SH / 2))
 sleep 1
 adb exec-out screencap -p > frames/00b_modes.png
 adb logcat -d | grep -q "PROGRESS_LOADED" && echo "PROGRESS_READ" || echo "PROGRESS_NOT_READ"
-MODE_Y=$((SH * 3925 / 10000))
+MODE_Y=$((SH * 2910 / 10000))
+SO_Y=$((SH * 5710 / 10000))
 tap $((SW / 2)) $MODE_Y
 sleep 2
 adb logcat -d | grep -q "MATCH_START" && echo "MATCH_STARTED_ON_TAP" || echo "MATCH_DID_NOT_START"
@@ -268,6 +269,80 @@ echo "GOAL_FRAMES=$GOALWATCH"
 
 echo "== final frames"
 adb exec-out screencap -p > frames/06_final.png
+
+# The shootout, entered the way he will enter it: PLAY, then the third pill.
+# Two penalties are taken on purpose - the first straight down the middle, the
+# second at a corner - because that pair is the whole claim: the keeper covers
+# the middle and cannot reach a corner. One frame each, plus the keeper's own z
+# before and after the strike, which no line describing intent can satisfy.
+echo "== shootout"
+adb shell am force-stop "$PKG" || true
+sleep 2
+adb logcat -c || true
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+for i in $(seq 1 30); do
+  adb logcat -d | grep -q "DIAG t=" && break
+  sleep 2
+done
+ensure_focus shootout
+tap $((SW / 2)) $((SH / 2))
+sleep 1
+tap $((SW / 2)) $SO_Y
+sleep 2
+adb logcat -d | grep -q "MODE_START mode=shootout" && echo "SHOOTOUT_MODE_ENTERED" || echo "SHOOTOUT_MODE_NOT_ENTERED"
+adb logcat -d | grep -q "SHOOTOUT_START" && echo "SHOOTOUT_STARTED" || echo "SHOOTOUT_DID_NOT_START"
+adb exec-out screencap -p > frames/20_shootout_aim.png
+
+so_aim() {
+  for i in $(seq 1 80); do
+    [ "$(adb logcat -d | grep -c 'SHOOTOUT_AIM')" -ge "$1" ] && return 0
+    sleep 0.5
+  done
+  return 1
+}
+
+so_aim 1
+echo "-- penalty 1: down the middle, no aim"
+tap "$SH_X" "$SH_Y"
+adb exec-out screencap -p > frames/21_shootout_centre_strike.png
+sleep 0.35
+adb exec-out screencap -p > frames/21b_keeper_centre.png
+sleep 3
+adb exec-out screencap -p > frames/22_shootout_centre_result.png
+
+so_aim 2
+echo "-- penalty 2: the corner, stick held at full"
+steer 0 "$JR"
+sleep 0.4
+tap "$SH_X" "$SH_Y"
+adb exec-out screencap -p > frames/23_shootout_corner_strike.png
+sleep 0.35
+adb exec-out screencap -p > frames/23b_keeper_corner.png
+sleep 3
+adb exec-out screencap -p > frames/24_shootout_corner_result.png
+
+for n in 3 4 5 6; do
+  so_aim "$n" || break
+  steer 0 "$JR"
+  sleep 0.3
+  tap "$SH_X" "$SH_Y"
+  sleep 3.5
+done
+for i in $(seq 1 25); do
+  adb logcat -d | grep -q "SHOOTOUT_END" && break
+  sleep 2
+done
+adb exec-out screencap -p > frames/25_shootout_end.png
+adb logcat -d | grep -E "SHOOTOUT_|KEEPER_MOVED" > frames/shootout.txt || true
+echo "-- shootout log --"
+head -50 frames/shootout.txt || true
+MOVES=$(adb logcat -d | grep -c "KEEPER_MOVED")
+DIVES=$(adb logcat -d | grep "KEEPER_MOVED" | grep -vc "dz=0.00")
+CENTRE=$(adb logcat -d | grep -m1 "SHOOTOUT_RESULT by=player" | grep -o "goal=[01]")
+CORNER=$(adb logcat -d | grep "SHOOTOUT_RESULT by=player" | sed -n '2p' | grep -o "goal=[01]")
+echo "KEEPER_MOVES=$MOVES KEEPER_DIVES=$DIVES"
+echo "PENALTY1_$CENTRE"
+echo "PENALTY2_$CORNER"
 
 # The ball-pinch test: two men driven straight at the ball from opposite sides,
 # which is the situation that used to leave it wedged between them.
@@ -419,6 +494,13 @@ check "$(has 'SFX_MUSIC on=False')" "the music stopped for the match"
 check "$(has 'crowd=True')" "the crowd bed was running during play"
 check "$(has 'GOAL_FRAMES=[1-9]')" "a goal was photographed when it happened"
 check "$(has 'vol=0.80')" "the volume reached the sources as a number"
+check "$(has 'SHOOTOUT_MODE_ENTERED')" "the shootout was entered from the mode menu"
+check "$(has 'SHOOTOUT_STARTED')" "the shootout set itself up"
+check "$(has 'SHOOTOUT_SHOT')" "a penalty was struck from the spot"
+check "$(has 'KEEPER_DIVES=[1-9]')" "the keeper dived off his line (KEEPER_DIVES)"
+check "$(has 'PENALTY1_goal=0')" "the penalty down the middle was kept out"
+check "$(has 'PENALTY2_goal=1')" "the penalty into the corner beat the keeper"
+check "$(has 'SHOOTOUT_END')" "the shootout reached a result and saved it"
 echo "CHECKS_FAILED=$FAILS"
 if [ "$FAILS" -ne 0 ]; then
   echo "RUN_NOT_GREEN the artefact was not exercised as the checks require"

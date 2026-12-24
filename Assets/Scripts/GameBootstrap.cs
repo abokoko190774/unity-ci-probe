@@ -25,6 +25,8 @@ public class GameBootstrap : MonoBehaviour
     public PlayerController[] away = new PlayerController[3];
     public PlayerController active;
 
+    public Shootout shootout;
+
     public bool lastTouchPlayer;
     public bool started;
     public bool paused;
@@ -120,6 +122,8 @@ public class GameBootstrap : MonoBehaviour
         BuildActiveMarker();
         SetupCamera();
         gameObject.AddComponent<Hud>();
+        shootout = gameObject.AddComponent<Shootout>();
+        shootout.Init(this);
         StartCoroutine(MaterialAudit());
         gameObject.AddComponent<Env>().Init(this, IntentFlag("stadium"));
 
@@ -1335,6 +1339,17 @@ public class GameBootstrap : MonoBehaviour
     public void StartMatch(string modeName)
     {
         mode = modeName;
+        // The shootout is its own rule set with its own camera, so it takes the
+        // match over instead of starting one: no clock, no kickoff, no 3v3.
+        if (modeName == "shootout")
+        {
+            started = true;
+            paused = false;
+            Time.timeScale = 1f;
+            Debug.Log("MODE_START mode=shootout");
+            if (shootout != null) shootout.Begin();
+            return;
+        }
         matchLength = modeName == "tournament" ? Progress.RoundSeconds : Progress.QuickMatchSeconds;
         Debug.Log("MODE_START mode=" + mode + " length=" + matchLength);
         StartMatch();
@@ -1342,6 +1357,15 @@ public class GameBootstrap : MonoBehaviour
 
     public void StartMatch()
     {
+        if (mode == "shootout" && shootout != null)
+        {
+            started = true;
+            paused = false;
+            Time.timeScale = 1f;
+            Debug.Log("MODE_START mode=shootout");
+            shootout.Begin();
+            return;
+        }
         started = true;
         paused = false;
         Time.timeScale = 1f;
@@ -1398,6 +1422,15 @@ public class GameBootstrap : MonoBehaviour
 
         if (paused)
         {
+            Diag(dt);
+            return;
+        }
+
+        if (shootout != null && shootout.Running)
+        {
+            shootout.Tick(dt);
+            if (Sfx.I != null) Sfx.I.SetCrowd(0.16f);
+            if (ballShadow != null) ballShadow.position = new Vector3(ball.position.x, 0.015f, ball.position.z);
             Diag(dt);
             return;
         }
@@ -1635,6 +1668,13 @@ public class GameBootstrap : MonoBehaviour
 
     public void OnGoal(bool playerScored)
     {
+        // In the shootout a goal is a penalty result, not the start of a
+        // celebration and a kickoff, so it is counted there and nowhere else.
+        if (shootout != null && shootout.Running)
+        {
+            shootout.OnGoal(playerScored);
+            return;
+        }
         if (phase != "play") return;
         if (playerScored) playerScore++; else opponentScore++;
         phase = "goal";

@@ -89,7 +89,7 @@ public class Hud : MonoBehaviour
     static Rect ModeRect(int i, float w, float h)
     {
         float bw = Mathf.Min(w * 0.52f, h * 0.90f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * (0.255f + i * 0.155f), bw, h * 0.115f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * (0.235f + i * 0.140f), bw, h * 0.112f);
     }
 
     static Rect SettingsRect(float w, float h)
@@ -227,7 +227,7 @@ public class Hud : MonoBehaviour
                 {
                     int id = PlateAt(p, w, h);
                     if (id == PassBtn) { Controls.PassQueued = true; passFlash = 0.12f; }
-                    else if (id == ShootBtn) { Controls.ShootQueued = true; shootFlash = 0.12f; }
+                    else if (id == ShootBtn) { FireShoot(g); shootFlash = 0.12f; }
                     else if (id == SkillBtn) { Controls.SkillQueued = true; skillFlash = 0.12f; }
                     else if (id == PressBtn) { Controls.PressQueued = true; pressFlash = 0.12f; }
                 }
@@ -246,7 +246,7 @@ public class Hud : MonoBehaviour
                 {
                     int id = PlateAt(p, w, h);
                     if (id == PassBtn) { Controls.PassQueued = true; passFlash = 0.12f; }
-                    else if (id == ShootBtn) { Controls.ShootQueued = true; shootFlash = 0.12f; }
+                    else if (id == ShootBtn) { FireShoot(g); shootFlash = 0.12f; }
                     else if (id == SkillBtn) { Controls.SkillQueued = true; skillFlash = 0.12f; }
                     else if (id == PressBtn) { Controls.PressQueued = true; pressFlash = 0.12f; }
                 }
@@ -270,6 +270,7 @@ public class Hud : MonoBehaviour
             }
             if (ModeRect(0, w, h).Contains(pos)) { g.StartMatch("quick"); Sfx.I.Click(); }
             else if (ModeRect(1, w, h).Contains(pos)) { Progress.StartTournament(); g.StartMatch("tournament"); Sfx.I.Click(); }
+            else if (ModeRect(2, w, h).Contains(pos)) { g.StartMatch("shootout"); Sfx.I.Click(); }
             else if (SettingsRect(w, h).Contains(pos)) { screen = "settings"; Sfx.I.Click(); }
             return;
         }
@@ -284,6 +285,7 @@ public class Hud : MonoBehaviour
                     confirmNewGame = false;
                     g.SetPaused(false);
                     Progress.ClearTournament();
+                    if (Shootout.I != null) Shootout.I.Stop();
                     g.started = false;
                     screen = "modes";
                     Sfx.I.Click();
@@ -301,7 +303,7 @@ public class Hud : MonoBehaviour
             else if (down && PauseNewGameRect(w, h).Contains(pos))
             {
                 if (Progress.TournamentInProgress) confirmNewGame = true;
-                else { g.SetPaused(false); g.started = false; screen = "modes"; }
+                else { g.SetPaused(false); if (Shootout.I != null) Shootout.I.Stop(); g.started = false; screen = "modes"; }
                 Sfx.I.Click();
             }
             else if (down && PauseExitRect(w, h).Contains(pos))
@@ -318,6 +320,14 @@ public class Hud : MonoBehaviour
             Controls.Joy = Vector2.zero;
             return;
         }
+    }
+
+    // SHOOT means "strike the ball" in open play and "take the penalty" in the
+    // shootout, where there is no player kick to queue.
+    static void FireShoot(GameBootstrap g)
+    {
+        if (g != null && g.mode == "shootout") Shootout.Press();
+        else Controls.ShootQueued = true;
     }
 
     // The other side has the ball: the moment the press button is worth having.
@@ -445,6 +455,14 @@ public class Hud : MonoBehaviour
             if (screen == "modes") DrawModeMenu(g, w, h);
             else if (screen == "settings") DrawSettings(w, h);
             else DrawStartScreen(g, w, h);
+            return;
+        }
+
+        if (g.mode == "shootout")
+        {
+            DrawShootoutHud(g, w, h);
+            DrawPauseButton(w, h);
+            if (g.paused) DrawPauseScreen(w, h);
             return;
         }
 
@@ -814,6 +832,45 @@ public class Hud : MonoBehaviour
         }
     }
 
+    // The shootout screen: the score, whose kick it is, and the result of the
+    // last one. One button, because from the spot there is one thing to do.
+    void DrawShootoutHud(GameBootstrap g, float w, float h)
+    {
+        Shootout s = Shootout.I;
+        if (s == null) return;
+
+        float bw = Mathf.Min(w * 0.34f, h * 0.62f);
+        Rect board = new Rect(w * 0.5f - bw * 0.5f, h * 0.028f, bw, h * 0.150f);
+        Ui.Nine(Ui.PillDark, board, Ui.PillBorder, Ui.PillPad);
+        Tracked(new Rect(board.x, board.y + h * 0.014f, board.width, h * 0.036f), "PENALTIES",
+                Px(14f, h), new Color(0.80f, 0.86f, 0.94f), Px(2.6f, h), TextAnchor.MiddleCenter, true);
+        Shadow(new Rect(board.x, board.y + h * 0.046f, board.width, h * 0.062f),
+               "YOU " + s.PlayerGoals + " - " + s.CpuGoals + " CPU",
+               Px(36f, h), Color.white, TextAnchor.MiddleCenter, true);
+        int round = (s.PlayerTurn ? s.PlayerTaken : s.CpuTaken) + 1;
+        string label = s.SuddenDeath ? "SUDDEN DEATH" : "ROUND " + Mathf.Min(Shootout.Rounds, round) + " OF " + Shootout.Rounds;
+        Tracked(new Rect(board.x, board.y + h * 0.110f, board.width, h * 0.032f), label,
+                Px(13f, h), new Color(0.72f, 0.80f, 0.90f), Px(1.8f, h), TextAnchor.MiddleCenter, false);
+
+        if (!string.IsNullOrEmpty(s.Line))
+            Shadow(new Rect(0f, h * 0.38f, w, h * 0.18f), s.Line, Px(76f, h), new Color(1f, 0.88f, 0.22f), TextAnchor.MiddleCenter, true);
+        else if (!string.IsNullOrEmpty(s.Sub))
+            Tracked(new Rect(0f, h * 0.445f, w, h * 0.06f), s.Sub, Px(17f, h),
+                    new Color(0.86f, 0.91f, 0.97f), Px(1.8f, h), TextAnchor.MiddleCenter, false);
+
+        DrawJoystick(w, h);
+        DrawPlate(ShootRect(w, h), Ui.PlateShoot, Ui.IconBall, "SHOOT", shootFlash > 0f, 0.42f, w, h);
+    }
+
+    // Called when the shootout finishes: the menu is where a match ends.
+    public void ShowModes()
+    {
+        screen = "modes";
+        confirmNewGame = false;
+        loggedPauseMenu = false;
+        Controls.Joy = Vector2.zero;
+    }
+
     void DrawFullTime(GameBootstrap g, float w, float h)
     {
         Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.72f));
@@ -861,12 +918,10 @@ public class Hud : MonoBehaviour
 
         Shadow(new Rect(0f, h * 0.115f, w, h * 0.10f), "CHOOSE A MODE", Px(48f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
 
-        // The shootout is not in this build: a button that starts a normal match
-        // and calls itself a shootout is worse than a missing mode, so it comes
-        // when the keeper and the turn logic do.
-        string[] names = { "QUICK MATCH", "TOURNAMENT" };
-        string[] lines = { "one match, ninety seconds", "knockout, four rounds, win or go out" };
-        for (int i = 0; i < 2; i++)
+        string[] names = { "QUICK MATCH", "TOURNAMENT", "SHOOTOUT" };
+        string[] lines = { "one match, ninety seconds", "knockout, four rounds, win or go out",
+                           "five each, then sudden death" };
+        for (int i = 0; i < 3; i++)
         {
             Rect r = ModeRect(i, w, h);
             DrawMenuButton(r, names[i], i == 0 ? Ui.PillGreen : Ui.PillDark, w, h);
