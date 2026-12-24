@@ -54,6 +54,8 @@ public class Shootout : MonoBehaviour
     float restTimer;
     bool diving;
     bool keeperMoveLogged;
+    int diveFrames;
+    float divePrevZ;
     Transform keeper;
     Transform shooter;
     Rigidbody keeperBody;
@@ -332,6 +334,8 @@ public class Shootout : MonoBehaviour
             if (keeperTimer <= 0f)
             {
                 diving = true;
+                diveFrames = 0;
+                divePrevZ = keeperBody.position.z;
                 keeperBody.WakeUp();
             }
             return;
@@ -347,6 +351,19 @@ public class Shootout : MonoBehaviour
         // hitting him rather than a result decided here.
         float z = keeperBody.position.z;
         float dz = keeperTargetZ - z;
+        // Every frame of the dive, the body's z, the transform's z and the step
+        // taken. A body that moves while the transform does not is being written
+        // to the wrong object; a body that moves and snaps back is being written
+        // over by something else each frame. Two columns settle which.
+        if (diveFrames < 40)
+        {
+            diveFrames++;
+            Debug.Log("DIVE_FRAME n=" + diveFrames + " bodyZ=" + z.ToString("F3") +
+                      " trZ=" + keeper.position.z.ToString("F3") +
+                      " step=" + (z - divePrevZ).ToString("F3") +
+                      " tgt=" + keeperTargetZ.ToString("F2") + " dt=" + dt.ToString("F3"));
+            divePrevZ = z;
+        }
         float step = Mathf.Min(Mathf.Abs(dz), KeeperSpeed * dt);
         if (step > 0.0005f)
         {
