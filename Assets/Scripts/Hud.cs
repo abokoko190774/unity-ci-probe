@@ -372,7 +372,7 @@ public class Hud : MonoBehaviour
 
         float inset = p.width * (44f / 596f);
         int teamSize = Px(18f, h);
-        int scoreSize = Px(62f, h);
+        int scoreSize = Px(72f, h);
         Color team = new Color(0.84f, 0.88f, 0.94f, 1f);
         Color white = Color.white;
 
@@ -382,8 +382,8 @@ public class Hud : MonoBehaviour
         Fill(new Rect(p.x + p.width - p.width * 0.025f, p.y + p.height * 0.19f, p.width * 0.010f, p.height * 0.60f),
              new Color(0.16f, 0.42f, 0.86f, 1f));
 
-        Rect you = new Rect(p.x + inset, p.y + p.height * 0.12f, p.width * 0.2f, p.height * 0.26f);
-        Rect youScore = new Rect(p.x + inset, p.y + p.height * 0.28f, p.width * 0.2f, p.height * 0.58f);
+        Rect you = new Rect(p.x + inset, p.y + p.height * 0.10f, p.width * 0.2f, p.height * 0.24f);
+        Rect youScore = new Rect(p.x + inset, p.y + p.height * 0.26f, p.width * 0.2f, p.height * 0.66f);
         Rect cpu = new Rect(p.x + p.width - inset - p.width * 0.2f, you.y, p.width * 0.2f, you.height);
         Rect cpuScore = new Rect(cpu.x, youScore.y, cpu.width, youScore.height);
 
@@ -393,13 +393,13 @@ public class Hud : MonoBehaviour
         Shadow(cpuScore, g.opponentScore.ToString(), scoreSize, white, TextAnchor.MiddleRight, true);
 
         float cx = p.x + p.width * 0.5f;
-        Fill(new Rect(cx - p.width * 0.155f, p.y + p.height * 0.14f, 1f, p.height * 0.70f), new Color(1f, 1f, 1f, 0.16f));
-        Fill(new Rect(cx + p.width * 0.155f, p.y + p.height * 0.14f, 1f, p.height * 0.70f), new Color(1f, 1f, 1f, 0.16f));
+        Fill(new Rect(cx - p.width * 0.155f, p.y + p.height * 0.12f, 1f, p.height * 0.72f), new Color(1f, 1f, 1f, 0.16f));
+        Fill(new Rect(cx + p.width * 0.155f, p.y + p.height * 0.12f, 1f, p.height * 0.72f), new Color(1f, 1f, 1f, 0.16f));
 
-        Tracked(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.10f, p.width * 0.30f, p.height * 0.26f),
+        Tracked(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.06f, p.width * 0.30f, p.height * 0.24f),
                 "1ST HALF", Px(11f, h), new Color(0.59f, 0.64f, 0.71f, 1f), Px(2.3f, h), TextAnchor.MiddleCenter, false);
-        int clockSize = Px(36f, h);
-        Shadow(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.28f, p.width * 0.30f, p.height * 0.56f),
+        int clockSize = Px(40f, h);
+        Shadow(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.26f, p.width * 0.30f, p.height * 0.64f),
                Clock(g.timeLeft), clockSize, white, TextAnchor.MiddleCenter, true);
 
         // possession: the strip fills from the side that has the ball
