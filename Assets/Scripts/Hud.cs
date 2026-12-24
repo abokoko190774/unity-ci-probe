@@ -518,8 +518,12 @@ public class Hud : MonoBehaviour
         if (pressAlpha <= 0.01f) return;
         Rect pill = PressRect(w, h);
         float a = pressAlpha;
-        GUI.color = new Color(1f, 1f, 1f, a);
+        // The pitch fills the frame, so there is no dead space to park this in:
+        // wherever it goes it sits over play. Instead the plate is translucent
+        // enough to read through, and the icon and label carry the contrast.
+        GUI.color = new Color(1f, 1f, 1f, a * 0.55f);
         Ui.Nine(Ui.PillDark, pill, Ui.PillBorder, Ui.PillPad);
+        GUI.color = new Color(1f, 1f, 1f, a * 0.92f);
         Ui.Icon(Ui.IconTarget, new Vector2(pill.x + pill.height * 0.52f, pill.center.y), pill.height * 0.44f);
         GUI.color = Color.white;
         Tracked(new Rect(pill.x + pill.height * 0.95f, pill.y, pill.width * 0.9f, pill.height), "PRESS", Px(19f, h),

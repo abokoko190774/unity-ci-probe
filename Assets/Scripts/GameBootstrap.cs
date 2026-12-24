@@ -996,7 +996,11 @@ public class GameBootstrap : MonoBehaviour
             {
                 if (team[i] == null) continue;
                 team[i].enabled = false;
-                team[i].ResetTo(new Vector3(0f, 0.9f, (i - 1) * 3f + (t == 0 ? 6f : -6f)));
+                // Parked in their own half, not in a row down the centre: a
+                // line of players at x=0 read as a formation bug in the corner
+                // frames when all it was is the test keeping them out of the way.
+                team[i].ResetTo(new Vector3((t == 0 ? 1f : -1f) * (GoalLineX * 0.55f),
+                                            0.9f, (i - 1) * 3.5f));
             }
         }
 
