@@ -128,6 +128,17 @@ adb logcat -d | grep -q "MATCH_START" && echo "MATCH_STARTED_ON_TAP" || echo "MA
 adb exec-out screencap -p > frames/01_kickoff.png
 adb logcat -d | grep -E "UI_TEX|UI_FONT" || echo "NO_UI_ASSET_LOG"
 
+# Socks A/B from one build: the kit pass is judged from two frames taken a
+# second apart in the same camera, so the only thing that differs is the socks.
+# X is a debug toggle in PlayerVisual; the marker is the proof it ran, because
+# two identical pictures would otherwise pass as a comparison.
+echo "== socks A/B"
+adb logcat -d | grep -q "SOCKS_STATE on=True" && echo "SOCKS_ON_BUILT" || echo "SOCKS_BUILD_FAILED"
+adb shell input keyevent 52
+sleep 0.8
+adb exec-out screencap -p > frames/01b_kickoff_nosocks.png
+adb logcat -d | grep -q "SOCKS_STATE on=False" && echo "SOCKS_OFF_SHOWN" || echo "SOCKS_TOGGLE_FAILED"
+
 echo "== pause screen"
 tap "$P_X" "$P_Y"
 sleep 1
@@ -355,6 +366,10 @@ check "$(has 'FOCUS_OK\|FOCUS_REGAINED')" "the game had focus when it was photog
 check "$(hasnt 'FOCUS_UNRECOVERED')" "focus was never lost for good"
 check "$(has 'BALL_RESTED_IN_NET')" "the net held the ball at least once"
 check "$(has 'CORNER_TEST_RESULT')" "the corner test reported"
+check "$(has 'SOCKS_ON_BUILT')" "the socks were built on the players"
+check "$(has 'SOCKS_OFF_SHOWN')" "the sock toggle ran, so the A/B frames are a comparison"
+check "$(hasnt 'SOCKS_TOGGLE_FAILED')" "the sock toggle did not fail"
+check "$(has 'SHADOW_ON')" "the contact shadow was built"
 echo "CHECKS_FAILED=$FAILS"
 if [ "$FAILS" -ne 0 ]; then
   echo "RUN_NOT_GREEN the artefact was not exercised as the checks require"

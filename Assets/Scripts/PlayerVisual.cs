@@ -21,6 +21,21 @@ public class PlayerVisual : MonoBehaviour
     GameObject model;
     Animation anim;
     Transform upperLegR, lowerLegR, upperLegL, lowerLegL, headBone;
+    Transform footL, footR;
+
+    // Kit detail. The asset pack has no socks, and bare legs from the shorts
+    // into the boots were the strongest "doll" cue at this camera distance, so
+    // the socks are our own geometry: a tapered cylinder rigidly parented to
+    // each lower-leg bone, which follows the knee without skinning.
+    GameObject sockRoot;
+    readonly List<GameObject> sockParts = new List<GameObject>();
+    bool socksOn;
+    Color sockKit;
+    int kitSeed;
+    GameObject shadow;
+    static Texture2D shadowTex;
+    static bool shadowFailed;
+    static int shadowCount;
     // The rig's head is nearly two fifths of the body, which at this camera
     // distance reads as a blob with a shirt. Shrinking it brings the legs and
     // the run cycle back into view.
@@ -33,6 +48,8 @@ public class PlayerVisual : MonoBehaviour
     {
         controller = pc;
         fallback = fallbackBody;
+        sockKit = kit;
+        kitSeed = Mathf.Abs(gameObject.name.GetHashCode());
         Load(kit, faceRight);
     }
 
@@ -83,7 +100,7 @@ public class PlayerVisual : MonoBehaviour
                 continue;
             }
             Material m = new Material(sh);
-            m.color = ColorFor(key, kit);
+            m.color = ColorFor(key, kit, kitSeed);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.12f);
             renderers[i].material = m;
             if (i < 8) Debug.Log("MODEL_MAT " + key + " -> " + m.color);
@@ -94,6 +111,10 @@ public class PlayerVisual : MonoBehaviour
         lowerLegR = FindBone("lowerleg.r");
         upperLegL = FindBone("upperleg.l");
         lowerLegL = FindBone("lowerleg.l");
+        footR = FindBone("foot.r");
+        footL = FindBone("foot.l");
+        BuildShadow();
+        BuildSocks();
 
         if (clips != null && clips.Length > 0)
         {
@@ -228,7 +249,7 @@ public class PlayerVisual : MonoBehaviour
         Object.Destroy(temp);
     }
 
-    static Color ColorFor(string matName, Color kit)
+    static Color ColorFor(string matName, Color kit, int seed)
     {
         if (matName.Contains("eyeshine")) return Color.white;
         if (matName.Contains("eye")) return new Color(0.02f, 0.012f, 0.008f);
@@ -237,7 +258,19 @@ public class PlayerVisual : MonoBehaviour
         if (matName.Contains("hair")) return new Color(0.11f, 0.045f, 0.02f);
         if (matName.Contains("mouth")) return new Color(0.38f, 0.07f, 0.05f);
         if (matName.Contains("belt")) return new Color(0.15f, 0.07f, 0.03f);
-        if (matName.Contains("boot")) return new Color(0.93f, 0.94f, 0.96f);
+        // Boots vary per player, which costs nothing here and stops the team
+        // reading as one kit sheet: four near-white and near-black pairs.
+        if (matName.Contains("boot"))
+        {
+            Color[] boots =
+            {
+                new Color(0.93f, 0.94f, 0.96f),
+                new Color(0.10f, 0.10f, 0.12f),
+                new Color(0.88f, 0.88f, 0.90f),
+                new Color(0.06f, 0.06f, 0.07f)
+            };
+            return boots[Mathf.Abs(seed) % boots.Length];
+        }
         if (matName.Contains("linen") || matName.Contains("collar")) return new Color(0.92f, 0.88f, 0.79f);
         if (matName.Contains("brow")) return new Color(0.11f, 0.045f, 0.02f);
         if (matName.Contains("shirt") || matName.Contains("tee")) return kit;
@@ -274,9 +307,197 @@ public class PlayerVisual : MonoBehaviour
         }
     }
 
+    // ---------- kit detail ----------
+
+    void ToggleSocks()
+    {
+        if (sockParts.Count == 0) BuildSocks();
+        socksOn = !socksOn;
+        for (int i = 0; i < sockParts.Count; i++)
+        {
+            if (sockParts[i] != null) sockParts[i].SetActive(socksOn);
+        }
+        Debug.Log("SOCKS_STATE on=" + socksOn + " parts=" + sockParts.Count);
+    }
+
+    // A sock from just below the knee down over the boot top, in the kit
+    // colour, with a pale turnover band at the top. Parented to the lower-leg
+    // bone so it follows the knee without being skinned, which is why it stops
+    // short of the joint: a rigid tube through a bending knee creases.
+    void BuildSocks()
+    {
+        if (socksOn) return;
+        Shader sh = Shader.Find("Legacy Shaders/Diffuse");
+        if (sh == null) sh = Shader.Find("Diffuse");
+        if (sh == null) sh = Shader.Find("Standard");
+        if (sh == null)
+        {
+            Debug.Log("SOCKS_NO_SHADER");
+            return;
+        }
+
+        Material sock = new Material(sh);
+        sock.color = Color.Lerp(sockKit, Color.white, 0.08f);
+        Material band = new Material(sh);
+        band.color = new Color(0.94f, 0.94f, 0.95f);
+
+        if (sockRoot == null)
+        {
+            sockRoot = new GameObject("Socks");
+            sockRoot.transform.SetParent(model.transform, false);
+        }
+
+        bool a = BuildSockLeg(lowerLegR, footR, sock, band, "r");
+        bool b = BuildSockLeg(lowerLegL, footL, sock, band, "l");
+        socksOn = a && b;
+        for (int i = 0; i < sockParts.Count; i++)
+        {
+            if (sockParts[i] != null) sockParts[i].SetActive(socksOn);
+        }
+        Debug.Log("SOCKS_STATE on=" + socksOn + " r=" + a + " l=" + b);
+    }
+
+    bool BuildSockLeg(Transform knee, Transform foot, Material sock, Material band, string tag)
+    {
+        if (knee == null || foot == null)
+        {
+            Debug.Log("SOCKS_NO_BONE " + tag);
+            return false;
+        }
+        float len = Vector3.Distance(knee.position, foot.position);
+        if (len < 0.03f)
+        {
+            Debug.Log("SOCKS_ZERO_LEN " + tag + " len=" + len.ToString("F3"));
+            return false;
+        }
+
+        Vector3 dir = (foot.position - knee.position).normalized;
+        // Two or three centimetres of clearance below the knee, scaled to the
+        // leg so a chibi leg does not end up all clearance.
+        float top = Mathf.Min(0.025f, len * 0.14f);
+        float bottom = Mathf.Min(0.02f, len * 0.10f);
+        float sockLen = len - top - bottom;
+        float radius = len * 0.33f;
+
+        Vector3 up = knee.position + dir * top;
+        Vector3 down = knee.position + dir * (top + sockLen);
+        Vector3 mid = (up + down) * 0.5f;
+        Quaternion rot = Quaternion.FromToRotation(Vector3.up, dir);
+        Vector3 parentScale = knee.lossyScale;
+
+        GameObject tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        tube.name = "Sock" + tag;
+        Collider c = tube.GetComponent<Collider>();
+        if (c != null) Destroy(c);
+        tube.transform.SetParent(knee, true);
+        tube.transform.position = mid;
+        tube.transform.rotation = rot;
+        tube.transform.localScale = new Vector3(radius * 2f / Mathf.Max(0.0001f, parentScale.x),
+                                               sockLen * 0.5f / Mathf.Max(0.0001f, parentScale.y),
+                                               radius * 2f / Mathf.Max(0.0001f, parentScale.z));
+        Renderer tr = tube.GetComponent<Renderer>();
+        if (tr != null)
+        {
+            tr.sharedMaterial = sock;
+            tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        sockParts.Add(tube);
+
+        float bandLen = sockLen * 0.22f;
+        GameObject turn = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        turn.name = "SockBand" + tag;
+        Collider bc = turn.GetComponent<Collider>();
+        if (bc != null) Destroy(bc);
+        turn.transform.SetParent(knee, true);
+        turn.transform.position = up + dir * (bandLen * 0.5f);
+        turn.transform.rotation = rot;
+        turn.transform.localScale = new Vector3(radius * 2.12f / Mathf.Max(0.0001f, parentScale.x),
+                                                bandLen * 0.5f / Mathf.Max(0.0001f, parentScale.y),
+                                                radius * 2.12f / Mathf.Max(0.0001f, parentScale.z));
+        Renderer br = turn.GetComponent<Renderer>();
+        if (br != null)
+        {
+            br.sharedMaterial = band;
+            br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        sockParts.Add(turn);
+
+        Debug.Log("SOCKS_LEG " + tag + " len=" + len.ToString("F3") + " radius=" + radius.ToString("F3") +
+                  " sockLen=" + sockLen.ToString("F3") + " scale=" + knee.lossyScale.x.ToString("F3"));
+        return true;
+    }
+
+    // A soft contact shadow under the feet. There is no shadow-casting light in
+    // this scene, and without something on the ground the players read as
+    // hovering; a baked radial gradient costs one draw call and cannot go wrong
+    // the way a real-time shadow can.
+    void BuildShadow()
+    {
+        if (shadow != null || shadowFailed) return;
+        Shader sh = Shader.Find("Sprites/Default");
+        if (sh == null) sh = Shader.Find("Unlit/Transparent");
+        if (sh == null) sh = Shader.Find("Legacy Shaders/Transparent/Diffuse");
+        if (sh == null)
+        {
+            shadowFailed = true;
+            Debug.Log("SHADOW_NO_SHADER");
+            return;
+        }
+        if (shadowTex == null) shadowTex = RadialTexture(64);
+
+        Material m = new Material(sh);
+        m.mainTexture = shadowTex;
+        if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
+
+        GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        q.name = "ContactShadow";
+        Collider c = q.GetComponent<Collider>();
+        if (c != null) Destroy(c);
+        Renderer r = q.GetComponent<Renderer>();
+        if (r != null)
+        {
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+        q.transform.SetParent(transform, false);
+        q.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+        q.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        q.transform.localScale = new Vector3(0.95f, 0.95f, 1f);
+        shadow = q;
+        shadowCount++;
+        Debug.Log("SHADOW_ON shader=" + sh.name + " n=" + shadowCount);
+    }
+
+    static Texture2D RadialTexture(int size)
+    {
+        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        t.wrapMode = TextureWrapMode.Clamp;
+        Color[] px = new Color[size * size];
+        float c = (size - 1) * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x - c) / c;
+                float dy = (y - c) / c;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.Clamp01(1f - d);
+                a = a * a * (3f - 2f * a);
+                px[y * size + x] = new Color(0f, 0f, 0f, a * 0.55f);
+            }
+        }
+        t.SetPixels(px);
+        t.Apply();
+        return t;
+    }
+
     void LateUpdate()
     {
         if (model == null || controller == null) return;
+        // The sock pass is judged from two frames of the same build, so the
+        // harness flips it with a key event rather than needing a rebuild.
+        if (Input.GetKeyDown(KeyCode.X)) ToggleSocks();
         if (headBone != null && Mathf.Abs(headBone.localScale.x - HeadScale) > 0.001f)
             headBone.localScale = Vector3.one * HeadScale;
         float speed = controller.PlanarSpeed();
