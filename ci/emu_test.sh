@@ -70,8 +70,27 @@ adb logcat -c || true
 mkdir -p frames
 adb shell dumpsys package "$PKG" | grep -E "versionCode|versionName|firstInstallTime|lastUpdateTime" | head -6 || true
 
-echo "== launch"
+# The first launch is measured, not assumed. A phone that has never run this
+# build is his first impression of it, and a first launch that sits on a black
+# screen is worse than any bug in the game. The app's data is cleared so this is
+# genuinely first launch, and three moments are timed from the launch: the
+# first line of the game's own log, the menu existing (records read off disk),
+# and the first drawn frame.
+echo "== cold boot timing"
+adb shell am force-stop "$PKG" || true
+adb shell pm clear "$PKG" || true
+adb logcat -c || true
+T0=$(date +%s)
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+BOOT_S=""; MENU_S=""; FRAME_S=""
+for i in $(seq 1 240); do
+  L=$(adb logcat -d 2>/dev/null)
+  if [ -z "$BOOT_S" ] && printf '%s' "$L" | grep -q "GAME_BOOT"; then BOOT_S=$(( $(date +%s) - T0 )); fi
+  if [ -z "$MENU_S" ] && printf '%s' "$L" | grep -q "PROGRESS_LOADED"; then MENU_S=$(( $(date +%s) - T0 )); fi
+  if [ -z "$FRAME_S" ] && printf '%s' "$L" | grep -q "DIAG t="; then FRAME_S=$(( $(date +%s) - T0 )); break; fi
+  sleep 0.5
+done
+echo "COLD_BOOT_S=${BOOT_S:-none} COLD_MENU_S=${MENU_S:-none} COLD_FRAME_S=${FRAME_S:-none}"
 
 for i in $(seq 1 60); do
   if adb logcat -d | grep -q "GAME_BOOT"; then echo "BOOTED after $((i * 2))s"; break; fi
@@ -509,6 +528,9 @@ check "$(has 'SFX_MUSIC on=False')" "the music stopped for the match"
 check "$(has 'crowd=True')" "the crowd bed was running during play"
 check "$(has 'GOAL_FRAMES=[1-9]')" "a goal was photographed when it happened"
 check "$(has 'vol=0.80')" "the volume reached the sources as a number"
+check "$(has 'COLD_FRAME_S=[0-9]')" "the cold boot reached a drawn frame (COLD_FRAME_S)"
+COLD_OK=$(grep -oE 'COLD_FRAME_S=[0-9]+' "$RUNLOG" | tail -1 | cut -d= -f2)
+check "$(if [ -n "$COLD_OK" ] && [ "$COLD_OK" -le 20 ]; then echo 1; else echo 0; fi)" "the cold boot reached a frame in under 20s"
 check "$(has 'SHOOTOUT_MODE_ENTERED')" "the shootout was entered from the mode menu"
 check "$(has 'SHOOTOUT_STARTED')" "the shootout set itself up"
 check "$(has 'SHOOTOUT_SHOT')" "a penalty was struck from the spot"
