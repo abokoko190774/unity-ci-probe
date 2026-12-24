@@ -196,6 +196,45 @@ adb logcat -d | grep -E "FATAL|AndroidRuntime|Unity.*Exception|E/Unity" | tail -
 adb logcat -d > logcat.txt || true
 ls -l frames
 
+# The comb pattern on the window edges has survived two rounds of shadow
+# settings, so the next question is whether it is shadows at all. This relaunches
+# the game with the no-shadows extra and takes the same frame three seconds after
+# PLAY. If the comb is still there with shadows off, shadows are not the cause and
+# no bias value will ever fix it; if it is gone, the settings are not landing.
+# It runs after logcat.txt is written so it cannot pollute the checks above.
+echo "=== shadow A/B ==="
+adb shell am force-stop "$PKG" || true
+sleep 2
+adb logcat -c || true
+ACT=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d "\r")
+echo "AB_ACT=$ACT"
+if [ -n "$ACT" ]; then
+  adb shell am start -n "$ACT" --ez noshadows true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+  for i in $(seq 1 40); do
+    if adb logcat -d | grep -q "MENU_SHOWN open=True"; then echo "AB_MENU_READY after $((i*2))s"; break; fi
+    sleep 2
+  done
+  sleep 2
+  adb shell input tap "$PX" "$PY"
+  for i in $(seq 1 15); do
+    if adb logcat -d | grep -q "PLAY_STARTED"; then echo "AB_PLAY_STARTED after ${i}s"; break; fi
+    sleep 1
+  done
+  sleep 3
+  adb exec-out screencap -p > frames/05b_window_noshadow.png
+  adb logcat -d | grep -oE "SHADOWS off=[A-Za-z]+" | tail -1 | sed -e "s/^/AB_/"
+  adb logcat -d > frames/logcat_ab.txt || true
+  A=$(md5sum frames/01_after_play.png 2>/dev/null | cut -d" " -f1)
+  B=$(md5sum frames/05b_window_noshadow.png 2>/dev/null | cut -d" " -f1)
+  if [ -n "$A" ] && [ "$A" = "$B" ]; then
+    echo "SHADOW_AB identical=True (the no-shadows run rendered the same picture)"
+  else
+    echo "SHADOW_AB identical=False"
+  fi
+else
+  echo "SHADOW_AB skipped no activity resolved"
+fi
+
 # A test that can pass without exercising the game is not evidence, so the run
 # states what it actually proved. Any FAIL here means the frames prove nothing.
 echo "=== CHECKS ==="
