@@ -53,6 +53,31 @@ ensure_alive() {
   return 1
 }
 
+# A frame that is byte-identical to the one before it proves nothing. The
+# emulator renders at about 2 fps, so a capture taken too soon after a gesture
+# can be the previous picture, and the run then reports evidence it does not
+# have. Every capture goes through shot(), which waits for the screen to change
+# and says so when it never does. A stuck capture fails the run.
+SHOT_FAILS=0
+PREV_MD5=""
+shot() { # shot <name> [tries]
+  local name="$1" tries="${2:-6}" i md5
+  for i in $(seq 1 "$tries"); do
+    adb exec-out screencap -p > "frames/$name.png"
+    md5=$(md5sum "frames/$name.png" | cut -d" " -f1)
+    if [ "$md5" != "$PREV_MD5" ]; then
+      PREV_MD5="$md5"
+      echo "SHOT $name md5=$md5 try=$i"
+      return 0
+    fi
+    echo "SHOT_SAME $name try=$i same picture as the last one, settling"
+    sleep 2
+  done
+  echo "SHOT_STUCK $name never changed after $tries captures"
+  SHOT_FAILS=$((SHOT_FAILS+1))
+  return 1
+}
+
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || true
 
 BOOTED=0
@@ -100,7 +125,7 @@ FX=${FIRE%,*}; FY=${FIRE#*,}
 SX=${STICK%,*}; SY=${STICK#*,}
 echo "TAP play=$PX,$PY fire=$FX,$FY stick=$SX,$SY"
 
-adb exec-out screencap -p > frames/00_menu.png
+shot 00_menu
 adb shell input tap "$PX" "$PY"
 PLAYED=0
 for i in $(seq 1 10); do
@@ -110,35 +135,35 @@ done
 [ "$PLAYED" = "0" ] && echo "PLAY_DID_NOT_START"
 adb logcat -d | grep -c "APP_CMD_DESTROY" | sed -e "s/^/APP_CMD_DESTROY_COUNT_AFTER_TAP=/"
 adb logcat -d | grep -oE "MENU_CLICK_BUTTON|MENU_TAP_FALLBACK [0-9]+" | head -3 | sed -e "s/^/MENU_PATH=/"
-adb exec-out screencap -p > frames/01_after_play.png
+shot 01_after_play
 
 # three weapon candidates are cycled at roughly +2s, +7s, +12s after PLAY
-sleep 2
-adb exec-out screencap -p > frames/01b_gun24.png
-sleep 5
-adb exec-out screencap -p > frames/01c_gun28.png
-sleep 5
-adb exec-out screencap -p > frames/01d_gun32.png
+sleep 3
+shot 01b_gun24
+sleep 6
+shot 01c_gun28
+sleep 6
+shot 01d_gun32
 
 # turn 90 degrees so the frames show whether the block surrounds the player
-adb shell input swipe 1100 360 300 360 500
-sleep 1
-adb exec-out screencap -p > frames/02_turn90.png
-adb shell input swipe 300 360 1100 360 500
-sleep 1
+adb shell input swipe 1100 360 300 360 900
+sleep 2
+shot 02_turn90 4 || { echo "TURN_NOT_REGISTERED retrying the drag"; SHOT_FAILS=$((SHOT_FAILS-1)); adb shell input swipe 1100 360 300 360 900; sleep 2; shot 02_turn90 4 || true; }
+adb shell input swipe 300 360 1100 360 900
+sleep 2
 
 # walk and fire
 if adb logcat -d | grep -q "DEATH_SCREEN"; then echo "DEAD_BEFORE_WALK"; else
   adb shell input swipe "$SX" "$SY" "$SX" "$((SY - 120))" 700
 fi
-sleep 1
-adb exec-out screencap -p > frames/03_walk.png
+sleep 2
+shot 03_walk
 
 if adb logcat -d | grep -q "DEATH_SCREEN"; then echo "DEAD_BEFORE_FIRE"; else
   adb shell input swipe "$FX" "$FY" "$FX" "$FY" 900
 fi
-sleep 1
-adb exec-out screencap -p > frames/03b_fire.png
+sleep 2
+shot 03b_fire
 
 # hold for the death screen: it is new, and a frame of it is evidence
 DEAD=0
@@ -148,7 +173,7 @@ for i in $(seq 1 12); do
 done
 [ "$DEAD" = "0" ] && echo "DEATH_SCREEN_NOT_SEEN"
 sleep 14
-adb exec-out screencap -p > frames/04_after_15s.png
+shot 04_after_15s
 adb shell pidof "$PKG" >/dev/null 2>&1 && echo "ALIVE_AFTER_SOAK" || echo "DEAD_AFTER_SOAK"
 
 adb logcat -d | grep -c "SHOT mag=" | sed -e "s/^/SHOT_COUNT=/"
@@ -210,4 +235,6 @@ check "$GR" "streets and street-level geometry were built"
 check "$NH" "nearest building is building-sized (h=$NEARH m, want >=8)"
 check "$SP" "spawn has at least 10 m clear of any footprint (gap=$SPAWN)"
 check "$BA" "barrel points forward (dir=$BARREL, z>0.7)"
+[ "$SHOT_FAILS" = "0" ] && SF=1 || SF=0
+check "$SF" "every frame changed after its gesture (stuck=$SHOT_FAILS)"
 echo "CHECKS_FAILED=$FAILS"
