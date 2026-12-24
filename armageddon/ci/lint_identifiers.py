@@ -27,6 +27,48 @@ def methods(src):
                     out.append((i,j)); break
     return out
 
+DECL2 = DECL  # same declaration shape, reused for the shadowing rule
+
+def blank_strings(s):
+    return re.sub(r'"(?:[^"\\]|\\.)*"', lambda m: '"' + ' ' * (len(m.group(0)) - 2) + '"', s)
+
+def shadow_issues(src):
+    """Names declared while an enclosing scope already has that name. This is
+    the CS0136 class - a loop counter named like the parameter it sits inside.
+    Tracks scope lifetimes with a stack, so sibling scopes with the same name
+    are correctly allowed."""
+    out = []
+    for a, b in methods(src):
+        body = blank_strings(src[a:b+1])
+        sig = src[max(0, a - 400):a]
+        params = set()
+        op = sig.rfind('(')
+        if op >= 0:
+            for part in sig[op:].split(','):
+                bits = part.replace('(', ' ').replace(')', ' ').strip().split()
+                if len(bits) >= 2:
+                    params.add(bits[-1].lstrip('&'))
+        items = [(m.start(), 'brace', m.group(0)) for m in re.finditer(r'[{}]', body)]
+        items += [(m.start(), 'decl', m.group(1)) for m in DECL2.finditer(body)]
+        items.sort()
+        stack = [set(params)]
+        for pos, kind, val in items:
+            if kind == 'brace':
+                if val == '{':
+                    stack.append(set())
+                elif len(stack) > 1:
+                    stack.pop()
+                continue
+            name = val
+            if any(name in sc for sc in stack):
+                out.append(f"{name} shadows an enclosing name")
+            # A for/foreach variable whose body has no braces would otherwise
+            # be registered in the enclosing scope and leak into later code.
+            prefix = body[max(0, pos - 40):pos]
+            if 'for (' not in prefix and 'foreach (' not in prefix:
+                stack[-1].add(name)
+    return sorted(set(out))
+
 def check(path):
     src=path.read_text()
     ms=methods(src)
@@ -56,13 +98,16 @@ def check(path):
             local.add(fm.group(1))
         if name not in local:
             bad.append(name)
-    return sorted(set(bad))
+    return sorted(set(bad)), shadow_issues(src)
 
 fail=0
 for p in sorted(pathlib.Path('.').rglob('*.cs')):
-    bad=check(p)
+    bad, shadow = check(p)
     if bad:
         print(f"{p}: used but not declared in scope -> {', '.join(bad)}")
         fail=1
-if not fail: print("LINT_OK no out-of-scope identifier in .ToString()")
+    if shadow:
+        print(f"{p}: shadowing -> {', '.join(shadow)}")
+        fail=1
+if not fail: print("LINT_OK no out-of-scope identifier, no shadowing")
 sys.exit(fail)

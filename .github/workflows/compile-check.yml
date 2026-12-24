@@ -1,0 +1,134 @@
+name: Compile check
+
+# Scripts only, no APK: opens the project with -quit so Unity compiles the
+# assembly and stops. A bundle that does not compile should never reach the
+# build, because a failed build costs twenty minutes plus an emulator run and
+# tells you the same thing this does in three.
+#
+# The editor install is cached, so after the first run this is dominated by the
+# project import rather than by installing Unity again.
+
+on:
+  workflow_call:
+    inputs:
+      project:
+        description: "Project folder: armageddon or football"
+        type: string
+        required: true
+      ref:
+        description: "Branch, tag or sha to check"
+        type: string
+        required: false
+        default: ""
+  workflow_dispatch:
+    inputs:
+      project:
+        description: "Project folder: armageddon or football"
+        type: string
+        required: true
+        default: "armageddon"
+      ref:
+        description: "Branch, tag or sha to check (blank = this branch)"
+        type: string
+        required: false
+        default: ""
+
+jobs:
+  compile:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref != '' && inputs.ref || github.sha }}
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android/sdk/ndk \
+            /usr/local/lib/android/sdk/emulator /usr/local/lib/android/sdk/system-images /opt/hostedtoolcache \
+            /usr/share/swift /opt/microsoft /opt/az /usr/local/aws-cli /usr/local/share/powershell \
+            /usr/local/lib/node_modules /opt/google/chrome /opt/google/chrome-beta /usr/lib/mono \
+            /usr/share/java /usr/local/go 2>/dev/null || true
+          docker image prune -af 2>/dev/null || true
+          sudo apt-get clean
+          df -h /
+
+      - name: Restore the editor
+        id: unity-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Unity
+            ~/.unity
+          key: unity-6000.0.64f1-android-${{ runner.os }}
+
+      - name: Install Unity CLI
+        if: steps.unity-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL https://public-cdn.cloud.unity3d.com/hub/prod/cli/install.sh | UNITY_CLI_HOME="$HOME/.unity" bash
+          echo "$HOME/.unity/bin" >> "$GITHUB_PATH"
+
+      - name: Install Unity 6000.0.64f1
+        if: steps.unity-cache.outputs.cache-hit != 'true'
+        run: |
+          "$HOME/.unity/bin/unity" install 6000.0.64f1 --yes --accept-eula --module android --child-modules
+          df -h /
+
+      - name: Licence
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set +e
+          export PATH="$HOME/.unity/bin:$PATH"
+          unity license status || true
+          if [ -f licenses/UnityEntitlementLicense.xml ]; then
+            unity license activate --file licenses/UnityEntitlementLicense.xml --json || true
+          fi
+          LC=$(find "$HOME/.config/unityhub/external-modules/licensingClient" -maxdepth 1 -type f -name 'Unity.Licensing.Client' | head -1)
+          if [ -n "$LC" ] && [ -n "$UNITY_PASSWORD" ]; then
+            chmod +x "$LC"
+            "$LC" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" > /tmp/lic.log 2>&1 || true
+          fi
+          unity license status || true
+
+      - name: Linter
+        run: |
+          if [ -f "${{ inputs.project }}/ci/lint_identifiers.py" ]; then
+            cd "${{ inputs.project }}"
+            python3 ci/lint_identifiers.py
+          else
+            echo "no linter for this project"
+          fi
+
+      - name: Compile
+        run: |
+          set +e
+          PROJECT="$PWD/${{ inputs.project }}"
+          EDITOR=$(find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' | head -1)
+          echo "editor: $EDITOR"
+          chmod +x "$EDITOR"
+          START=$(date +%s)
+          timeout 1200 "$EDITOR" -batchmode -nographics -quit -projectPath "$PROJECT" -logFile /tmp/compile.log
+          RC=$?
+          echo "unity exit: $RC after $(( $(date +%s) - START ))s"
+          # The exit code alone is not enough: Unity returns 0 in some failure
+          # paths. The compiler's own words are the evidence, so print them.
+          ERRORS=$(grep -E "error CS[0-9]+" /tmp/compile.log | sort -u)
+          if [ -n "$ERRORS" ]; then
+            echo "=== COMPILER ERRORS ==="
+            echo "$ERRORS"
+            echo "=== end ==="
+            exit 1
+          fi
+          if [ "$RC" -ne 0 ]; then
+            echo "=== unity failed with $RC and no CS error; tail of the log ==="
+            tail -60 /tmp/compile.log
+            exit 1
+          fi
+          if grep -qE "Scripts have compiler errors|Compilation failed" /tmp/compile.log; then
+            echo "=== unity reported a compile failure; tail ==="
+            tail -40 /tmp/compile.log
+            exit 1
+          fi
+          echo "COMPILE_OK"
