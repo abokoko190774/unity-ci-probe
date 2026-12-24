@@ -80,6 +80,73 @@ public class Hud : MonoBehaviour
         return new Rect(w - H(24f, h) - s, H(24f, h), s, s);
     }
 
+    // The menu the player is in before a match starts, and whether the new-game
+    // confirmation is up. Nothing here touches gameplay; it only decides which
+    // screen draws and what a tap on it does.
+    string screen = "start";
+    bool confirmNewGame;
+
+    static Rect ModeRect(int i, float w, float h)
+    {
+        float bw = Mathf.Min(w * 0.52f, h * 0.90f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * (0.34f + i * 0.13f), bw, h * 0.105f);
+    }
+
+    static Rect SettingsRect(float w, float h)
+    {
+        float bw = Mathf.Min(w * 0.52f, h * 0.90f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * (0.73f), bw, h * 0.095f);
+    }
+
+    static Rect PauseSettingsRect(float w, float h)
+    {
+        return new Rect(w * 0.5f - h * 0.22f, h * 0.775f, h * 0.21f, h * 0.09f);
+    }
+
+    static Rect PauseNewGameRect(float w, float h)
+    {
+        return new Rect(w * 0.5f + h * 0.01f, h * 0.775f, h * 0.21f, h * 0.09f);
+    }
+
+    static Rect PauseExitRect(float w, float h)
+    {
+        return new Rect(w * 0.5f - h * 0.10f, h * 0.885f, h * 0.20f, h * 0.08f);
+    }
+
+    static Rect ConfirmYesRect(float w, float h)
+    {
+        return new Rect(w * 0.5f - h * 0.30f, h * 0.60f, h * 0.28f, h * 0.10f);
+    }
+
+    static Rect ConfirmNoRect(float w, float h)
+    {
+        return new Rect(w * 0.5f + h * 0.02f, h * 0.60f, h * 0.28f, h * 0.10f);
+    }
+
+    static Rect VolumeRect(int i, float w, float h)
+    {
+        float bw = Mathf.Min(w * 0.14f, h * 0.24f);
+        return new Rect(w * 0.5f - bw * 2.1f + i * (bw * 1.4f), h * 0.40f, bw, h * 0.09f);
+    }
+
+    static Rect QualityRect(float w, float h)
+    {
+        float bw = Mathf.Min(w * 0.34f, h * 0.60f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * 0.55f, bw, h * 0.09f);
+    }
+
+    static Rect HandedRect(float w, float h)
+    {
+        float bw = Mathf.Min(w * 0.34f, h * 0.60f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * 0.68f, bw, h * 0.09f);
+    }
+
+    static Rect BackRect(float w, float h)
+    {
+        float bw = Mathf.Min(w * 0.34f, h * 0.60f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * 0.83f, bw, h * 0.09f);
+    }
+
     static Rect ResumeRect(float w, float h)
     {
         return new Rect(w * 0.5f - h * 0.22f, h * 0.52f, h * 0.44f, h * 0.11f);
@@ -114,6 +181,11 @@ public class Hud : MonoBehaviour
 
     void Start()
     {
+        // Records and settings come off disk before the first frame, so a
+        // tournament resumes on the round it was on and the volume is already
+        // what he set it to.
+        Progress.Load();
+        ApplyQuality();
         Ui.Load(this);
     }
 
@@ -184,15 +256,59 @@ public class Hud : MonoBehaviour
         if (!g.started)
         {
             Controls.Joy = Vector2.zero;
-            if (down) g.StartMatch();
+            if (!down) return;
+            if (screen == "start")
+            {
+                screen = "modes";
+                Sfx.I.Click();
+                return;
+            }
+            if (screen == "settings")
+            {
+                SettingsTap(pos, w, h);
+                return;
+            }
+            if (ModeRect(0, w, h).Contains(pos)) { g.StartMatch("quick"); Sfx.I.Click(); }
+            else if (ModeRect(1, w, h).Contains(pos)) { Progress.StartTournament(); g.StartMatch("tournament"); Sfx.I.Click(); }
+            else if (SettingsRect(w, h).Contains(pos)) { screen = "settings"; Sfx.I.Click(); }
             return;
         }
 
         if (g.paused)
         {
             Controls.Joy = Vector2.zero;
-            if (down && ResumeRect(w, h).Contains(pos)) g.SetPaused(false);
-            else if (down && RestartRect(w, h).Contains(pos)) { g.SetPaused(false); g.StartMatch(); }
+            if (down && confirmNewGame)
+            {
+                if (ConfirmYesRect(w, h).Contains(pos))
+                {
+                    confirmNewGame = false;
+                    g.SetPaused(false);
+                    Progress.ClearTournament();
+                    g.started = false;
+                    screen = "modes";
+                    Sfx.I.Click();
+                }
+                else if (ConfirmNoRect(w, h).Contains(pos))
+                {
+                    confirmNewGame = false;
+                    Sfx.I.Click();
+                }
+                return;
+            }
+            if (down && ResumeRect(w, h).Contains(pos)) { g.SetPaused(false); Sfx.I.Click(); }
+            else if (down && RestartRect(w, h).Contains(pos)) { g.SetPaused(false); g.StartMatch(g.mode); Sfx.I.Click(); }
+            else if (down && PauseSettingsRect(w, h).Contains(pos)) { screen = "settings"; Sfx.I.Click(); }
+            else if (down && PauseNewGameRect(w, h).Contains(pos))
+            {
+                if (Progress.TournamentInProgress) confirmNewGame = true;
+                else { g.SetPaused(false); g.started = false; screen = "modes"; }
+                Sfx.I.Click();
+            }
+            else if (down && PauseExitRect(w, h).Contains(pos))
+            {
+                Debug.Log("GAME_EXIT");
+                Application.Quit();
+            }
             return;
         }
 
@@ -326,7 +442,9 @@ public class Hud : MonoBehaviour
 
         if (!g.started)
         {
-            DrawStartScreen(g, w, h);
+            if (screen == "modes") DrawModeMenu(g, w, h);
+            else if (screen == "settings") DrawSettings(w, h);
+            else DrawStartScreen(g, w, h);
             return;
         }
 
@@ -673,6 +791,20 @@ public class Hud : MonoBehaviour
 
         DrawMenuButton(ResumeRect(w, h), "RESUME", Ui.PillGreen, w, h);
         DrawMenuButton(RestartRect(w, h), "RESTART", Ui.PillDark, w, h);
+        DrawMenuButton(PauseSettingsRect(w, h), "SETTINGS", Ui.PillDark, w, h);
+        DrawMenuButton(PauseNewGameRect(w, h), "NEW GAME", Ui.PillDark, w, h);
+        DrawMenuButton(PauseExitRect(w, h), "EXIT", Ui.PillRed, w, h);
+
+        if (confirmNewGame)
+        {
+            Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.88f));
+            Shadow(new Rect(0f, h * 0.36f, w, h * 0.10f), "ABANDON THE RUN?", Px(40f, h), Color.white, TextAnchor.MiddleCenter, true);
+            Tracked(new Rect(0f, h * 0.46f, w, h * 0.08f), "the tournament goes back to round one", Px(16f, h),
+                    new Color(0.82f, 0.87f, 0.94f), Px(1.4f, h), TextAnchor.MiddleCenter, false);
+            // No is under the thumb by default: a mis-tap must not wipe a run.
+            DrawMenuButton(ConfirmNoRect(w, h), "KEEP IT", Ui.PillGreen, w, h);
+            DrawMenuButton(ConfirmYesRect(w, h), "ABANDON", Ui.PillDark, w, h);
+        }
     }
 
     void DrawFullTime(GameBootstrap g, float w, float h)
@@ -699,5 +831,122 @@ public class Hud : MonoBehaviour
     static void Fill(Rect r, Color c)
     {
         Ui.Fill(r, c);
+    }
+
+    // ---------- mode menu and settings ----------
+
+    static Rect MusicRect(int i, float w, float h)
+    {
+        float bw = Mathf.Min(w * 0.14f, h * 0.24f);
+        return new Rect(w * 0.5f - bw * 2.1f + i * (bw * 1.4f), h * 0.475f, bw, h * 0.085f);
+    }
+
+    void DrawModeMenu(GameBootstrap g, float w, float h)
+    {
+        Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.86f));
+
+        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.34f, h * 0.62f), h * 0.08f,
+                             Mathf.Min(w * 0.68f, h * 1.24f), h * 0.80f);
+        Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
+
+        Shadow(new Rect(0f, h * 0.115f, w, h * 0.10f), "CHOOSE A MODE", Px(48f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
+
+        // The shootout is not in this build: a button that starts a normal match
+        // and calls itself a shootout is worse than a missing mode, so it comes
+        // when the keeper and the turn logic do.
+        string[] names = { "QUICK MATCH", "TOURNAMENT" };
+        string[] lines = { "one match, ninety seconds", "knockout, four rounds, win or go out" };
+        for (int i = 0; i < 2; i++)
+        {
+            Rect r = ModeRect(i, w, h);
+            DrawMenuButton(r, names[i], i == 0 ? Ui.PillGreen : Ui.PillDark, w, h);
+            Tracked(new Rect(r.x, r.y + r.height * 0.72f, r.width, r.height * 0.4f), lines[i], Px(13f, h),
+                    new Color(0.80f, 0.86f, 0.94f, 0.92f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
+        }
+
+        string best = "BEST ROUND " + Progress.RoundName(Progress.BestRound) +
+                      "   BEST SHOOTOUT " + Progress.BestShootout;
+        Tracked(new Rect(0f, h * 0.795f, w, h * 0.05f), best, Px(14f, h),
+                new Color(0.62f, 0.70f, 0.82f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
+
+        DrawMenuButton(SettingsRect(w, h), "SETTINGS", Ui.PillDark, w, h);
+    }
+
+    void DrawSettings(float w, float h)
+    {
+        Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.90f));
+
+        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.34f, h * 0.62f), h * 0.08f,
+                             Mathf.Min(w * 0.68f, h * 1.24f), h * 0.80f);
+        Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
+
+        Shadow(new Rect(0f, h * 0.115f, w, h * 0.10f), "SETTINGS", Px(48f, h), Color.white, TextAnchor.MiddleCenter, true);
+
+        float vol = Sfx.I != null ? Sfx.I.Volume : 0.8f;
+        float mus = Sfx.I != null ? Sfx.I.MusicLevel : 0.55f;
+
+        Tracked(new Rect(0f, h * 0.335f, w, h * 0.05f), "SOUND", Px(18f, h), new Color(0.80f, 0.86f, 0.94f),
+                Px(2.2f, h), TextAnchor.MiddleCenter, true);
+        for (int i = 0; i < 4; i++)
+        {
+            float v = 0.25f * (i + 1);
+            bool on = Mathf.Abs(vol - v) < 0.13f;
+            DrawMenuButton(VolumeRect(i, w, h), Mathf.RoundToInt(v * 100f) + "%", on ? Ui.PillGreen : Ui.PillDark, w, h);
+        }
+
+        Tracked(new Rect(0f, h * 0.415f, w, h * 0.05f), "MUSIC", Px(18f, h), new Color(0.80f, 0.86f, 0.94f),
+                Px(2.2f, h), TextAnchor.MiddleCenter, true);
+        for (int i = 0; i < 4; i++)
+        {
+            float v = 0.25f * (i + 1);
+            bool on = Mathf.Abs(mus - v) < 0.13f;
+            DrawMenuButton(MusicRect(i, w, h), Mathf.RoundToInt(v * 100f) + "%", on ? Ui.PillGreen : Ui.PillDark, w, h);
+        }
+
+        Tracked(new Rect(0f, h * 0.515f, w, h * 0.05f), "GRAPHICS", Px(18f, h), new Color(0.80f, 0.86f, 0.94f),
+                Px(2.2f, h), TextAnchor.MiddleCenter, true);
+        DrawMenuButton(QualityRect(w, h), Progress.Quality == 1 ? "HIGH" : "LOW",
+                       Progress.Quality == 1 ? Ui.PillGreen : Ui.PillDark, w, h);
+
+        DrawMenuButton(BackRect(w, h), "BACK", Ui.PillDark, w, h);
+    }
+
+    void SettingsTap(Vector2 pos, float w, float h)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            if (VolumeRect(i, w, h).Contains(pos))
+            {
+                if (Sfx.I != null) Sfx.I.SetVolume(0.25f * (i + 1));
+                return;
+            }
+            if (MusicRect(i, w, h).Contains(pos))
+            {
+                if (Sfx.I != null) Sfx.I.SetMusicLevel(0.25f * (i + 1));
+                return;
+            }
+        }
+        if (QualityRect(w, h).Contains(pos))
+        {
+            Progress.SetQuality(Progress.Quality == 1 ? 0 : 1);
+            ApplyQuality();
+            Sfx.I.Click();
+            return;
+        }
+        if (BackRect(w, h).Contains(pos))
+        {
+            screen = "start";
+            Sfx.I.Click();
+        }
+    }
+
+    // Graphics is a shadow setting he can see change on the frame he taps it:
+    // high keeps the soft shadows and the distance, low turns them off.
+    public static void ApplyQuality()
+    {
+        bool high = Progress.Quality == 1;
+        QualitySettings.shadows = high ? ShadowQuality.All : ShadowQuality.Disable;
+        QualitySettings.shadowDistance = high ? 40f : 20f;
+        Debug.Log("QUALITY high=" + high + " shadows=" + QualitySettings.shadows);
     }
 }

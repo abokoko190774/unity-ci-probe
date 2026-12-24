@@ -73,6 +73,7 @@ public class Sfx : MonoBehaviour
         musicClip = Build("menu_music", 9.6f, MusicFill);
         clickClip = Build("ui_click", 0.07f, ClickFill);
         musicSrc.clip = musicClip;
+        musicLevel = PlayerPrefs.GetFloat(MusicKey, 0.55f);
 
         StartCoroutine(LoadAll());
     }
@@ -183,12 +184,29 @@ public class Sfx : MonoBehaviour
 
     public float Volume { get { return master; } }
 
+    // Music has its own level on top of the master: a player who wants the crowd
+    // and the whistle but not the menu loop can have exactly that.
+    float musicLevel = 0.55f;
+    const string MusicKey = "settings.music";
+
+    public float MusicLevel { get { return musicLevel; } }
+
+    public void SetMusicLevel(float v)
+    {
+        musicLevel = Mathf.Clamp01(v);
+        PlayerPrefs.SetFloat(MusicKey, musicLevel);
+        PlayerPrefs.Save();
+        if (musicSrc != null) musicSrc.volume = musicOn ? master * musicLevel : 0f;
+        Click();
+        Debug.Log("SFX_MUSIC_LEVEL level=" + musicLevel.ToString("F2"));
+    }
+
     public void SetVolume(float v)
     {
         master = Mathf.Clamp01(v);
         PlayerPrefs.SetFloat(VolumeKey, master);
         PlayerPrefs.Save();
-        if (musicSrc != null) musicSrc.volume = musicOn ? master * 0.55f : 0f;
+        if (musicSrc != null) musicSrc.volume = musicOn ? master * musicLevel : 0f;
         if (crowd != null) crowd.volume = crowdLevel * master;
         // Heard on the frame you move it, so the slider is not a dead control.
         Click();
@@ -204,7 +222,7 @@ public class Sfx : MonoBehaviour
         if (musicSrc == null) return;
         if (on && !musicSrc.isPlaying) musicSrc.Play();
         if (!on) musicSrc.Stop();
-        musicSrc.volume = on ? master * 0.55f : 0f;
+        musicSrc.volume = on ? master * musicLevel : 0f;
         Debug.Log("SFX_MUSIC on=" + on + " volume=" + musicSrc.volume.ToString("F2"));
     }
 

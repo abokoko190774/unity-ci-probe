@@ -1328,6 +1328,18 @@ public class GameBootstrap : MonoBehaviour
     // ---------- match flow ----------
 
 
+    // A mode is a rule set, not a label: it changes the length of a match and,
+    // for the tournament, which round the difficulty comes from.
+    public string mode = "quick";
+
+    public void StartMatch(string modeName)
+    {
+        mode = modeName;
+        matchLength = modeName == "tournament" ? Progress.RoundSeconds : Progress.QuickMatchSeconds;
+        Debug.Log("MODE_START mode=" + mode + " length=" + matchLength);
+        StartMatch();
+    }
+
     public void StartMatch()
     {
         started = true;
@@ -1411,7 +1423,17 @@ public class GameBootstrap : MonoBehaviour
                 phase = "fulltime";
                 phaseTimer = 6f;
                 if (Sfx.I != null) Sfx.I.Whistle(true);
-                Debug.Log("MATCH_FULLTIME player=" + playerScore + " opponent=" + opponentScore);
+                Debug.Log("MATCH_FULLTIME player=" + playerScore + " opponent=" + opponentScore +
+                          " mode=" + mode);
+                // A tournament round is won or lost here, and the result is on
+                // disk before the screen changes: a kill on the result screen
+                // still leaves the run where it actually is.
+                if (mode == "tournament")
+                {
+                    bool won = playerScore > opponentScore;
+                    Progress.FinishRound(won);
+                    Debug.Log("TOURNAMENT_ROUND_RESULT won=" + won + " next=" + Progress.Round);
+                }
             }
         }
         else if (phase == "goal")
