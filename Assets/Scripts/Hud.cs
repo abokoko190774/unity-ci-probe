@@ -853,7 +853,9 @@ public class Hud : MonoBehaviour
                 Px(13f, h), new Color(0.72f, 0.80f, 0.90f), Px(1.8f, h), TextAnchor.MiddleCenter, false);
 
         if (!string.IsNullOrEmpty(s.Line))
-            Shadow(new Rect(0f, h * 0.38f, w, h * 0.18f), s.Line, Px(76f, h), new Color(1f, 0.88f, 0.22f), TextAnchor.MiddleCenter, true);
+            // High, in the dark band above the goal, so a goal, a save and a
+            // miss all read in the same place instead of landing on the keeper.
+            Shadow(new Rect(0f, h * 0.235f, w, h * 0.18f), s.Line, Px(76f, h), new Color(1f, 0.88f, 0.22f), TextAnchor.MiddleCenter, true);
         else if (!string.IsNullOrEmpty(s.Sub))
             Tracked(new Rect(0f, h * 0.196f, w, h * 0.05f), s.Sub, Px(17f, h),
                     new Color(0.86f, 0.91f, 0.97f), Px(1.8f, h), TextAnchor.MiddleCenter, false);
@@ -929,8 +931,11 @@ public class Hud : MonoBehaviour
                     new Color(0.80f, 0.86f, 0.94f, 0.92f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
         }
 
-        string best = "BEST ROUND " + Progress.RoundName(Progress.BestRound) +
-                      "   BEST SHOOTOUT " + Progress.BestShootout;
+        // A record he has not set reads as a dash, not as the word for a round
+        // he never reached: "BEST ROUND MATCH" reads as a broken label.
+        string bestRound = Progress.BestRound > 0 ? Progress.RoundName(Progress.BestRound) : "-";
+        string bestShootout = Progress.BestShootout > 0 ? Progress.BestShootout.ToString() : "-";
+        string best = "BEST ROUND " + bestRound + "   BEST SHOOTOUT " + bestShootout;
         Tracked(new Rect(0f, h * 0.690f, w, h * 0.05f), best, Px(14f, h),
                 new Color(0.62f, 0.70f, 0.82f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
 
