@@ -329,9 +329,18 @@ public class Shootout : MonoBehaviour
         if (!diving)
         {
             keeperTimer -= dt;
-            if (keeperTimer <= 0f) diving = true;
+            if (keeperTimer <= 0f)
+            {
+                diving = true;
+                keeperBody.WakeUp();
+            }
             return;
         }
+        // A keeper who has been standing on his line is asleep, and a sleeping
+        // body ignores a velocity set on it. He stood through every penalty
+        // until this line: the dive was being written to a body that was not
+        // listening, which is a statue with a movement routine behind it.
+        if (keeperBody.IsSleeping()) keeperBody.WakeUp();
         float z = keeperBody.position.z;
         float dz = keeperTargetZ - z;
         float vz = 0f;
