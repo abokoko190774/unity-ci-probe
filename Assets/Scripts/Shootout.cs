@@ -83,6 +83,9 @@ public class Shootout : MonoBehaviour
         g.opponentScore = 0;
         g.phase = "shootout";
         g.celebrating = false;
+        // No active player to mark from the spot: the ring belongs to open play
+        // and under a diving keeper it reads as a selection bug.
+        g.active = null;
         if (g.cam != null) baseFov = 50f;
         HoldAll();
         EnsureAimBar();
@@ -302,7 +305,10 @@ public class Shootout : MonoBehaviour
 
         keeperFromZ = keeper.position.z;
         keeperTimer = KeeperReaction;
-        float t = (Mathf.Abs(b.x) - GameBootstrap.GoalLineX) / Mathf.Max(0.1f, Mathf.Abs(dir.x * ShotSpeed));
+        // Distance still to travel, not "how far past the line the ball starts":
+        // the sign was inverted here, so on their penalties our keeper read the
+        // shot backwards and dived away from it.
+        float t = (GameBootstrap.GoalLineX - Mathf.Abs(b.x)) / Mathf.Max(0.1f, Mathf.Abs(dir.x * ShotSpeed));
         keeperTargetZ = Mathf.Clamp(b.z + dir.z * ShotSpeed * t,
                                     -GameBootstrap.GoalHalfWidth + 0.25f,
                                     GameBootstrap.GoalHalfWidth - 0.25f);

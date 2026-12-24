@@ -81,6 +81,21 @@ for i in $(seq 1 60); do
   fi
   sleep 2
 done
+# A cold emulator sometimes gives the first launch nothing at all: the app holds
+# focus, logs nothing, and the whole play section is then a photograph of a
+# screen that never started. One relaunch, recorded, before the run is called
+# dead - if the app is actually broken the retry fails too and the run stays red.
+if ! adb logcat -d | grep -q "GAME_BOOT"; then
+  echo "BOOT_RETRY the first launch logged nothing"
+  adb shell am force-stop "$PKG" || true
+  sleep 3
+  adb logcat -c || true
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+  for i in $(seq 1 60); do
+    if adb logcat -d | grep -q "GAME_BOOT"; then echo "BOOTED_ON_RETRY after $((i * 2))s"; break; fi
+    sleep 2
+  done
+fi
 adb logcat -d | grep -E "GAME_BOOT|BALL_READY" || echo "NO_BOOT_LOG"
 
 # Wait for the first simulated frame (DIAG is logged from Update every 0.5 s).
@@ -467,7 +482,7 @@ check() { if [ "$1" = "1" ]; then echo "PASS $2"; else echo "FAIL $2"; FAILS=$((
 has() { grep -q "$1" "$RUNLOG" && echo 1 || echo 0; }
 hasnt() { grep -q "$1" "$RUNLOG" && echo 0 || echo 1; }
 
-check "$(has 'BOOTED after')" "the game booted"
+check "$(has 'BOOTED after\|BOOTED_ON_RETRY')" "the game booted"
 check "$(has 'DIAG t=')" "the game drew frames"
 check "$(has 'START_SCREEN_SHOWN\|MATCH_ALREADY_STARTED')" "the start screen was drawn"
 check "$(has 'MATCH_STARTED_ON_TAP\|MATCH_ALREADY_STARTED')" "a mode started the match"
