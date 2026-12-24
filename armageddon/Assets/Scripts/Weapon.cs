@@ -74,10 +74,20 @@ public class Weapon : MonoBehaviour
             // a rifle modelled upright stands in the frame like a pole.
             Bounds lb = BoundsIn(m.transform, root.transform);
             Vector3 sz = lb.size;
+            Vector3 axisLocal = Vector3.forward;
             if (sz.y >= sz.x && sz.y >= sz.z)
-                m.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            {
+                // +90 about X maps +Y onto +Z. -90 would send the barrel
+                // backwards at the lens, which is what it did.
+                m.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                axisLocal = Vector3.up;
+            }
             else if (sz.x >= sz.z)
-                m.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            {
+                // -90 about Y maps +X onto +Z.
+                m.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+                axisLocal = Vector3.right;
+            }
 
             var rends = m.GetComponentsInChildren<Renderer>();
             if (rends.Length > 0)
@@ -106,7 +116,10 @@ public class Weapon : MonoBehaviour
                     r.sharedMaterial = mat;
                 }
                 SetLayer(m, ViewLayer);
-                Debug.Log("WEAPON_AXIS size=" + sz.x.ToString("F2") + "x" + sz.y.ToString("F2") + "x" + sz.z.ToString("F2"));
+                Vector3 barrel = root.transform.InverseTransformDirection(m.transform.TransformDirection(axisLocal));
+                Debug.Log("WEAPON_AXIS size=" + sz.x.ToString("F2") + "x" + sz.y.ToString("F2") + "x" + sz.z.ToString("F2") +
+                          " barrel=" + barrel.x.ToString("F2") + "," + barrel.y.ToString("F2") + "," + barrel.z.ToString("F2") +
+                          " (want ~0,0,1)");
                 w.cycling = true;
                 w.nextCandidateAt = Time.time + 5f;
                 Debug.Log("WEAPON_FIT len=" + len.ToString("F3") + " scale=" + k.ToString("F4") +

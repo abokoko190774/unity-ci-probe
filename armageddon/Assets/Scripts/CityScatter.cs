@@ -185,10 +185,21 @@ public static class CityScatter
 
     // A dense block around the spawn, so the first thing the player sees is a
     // place and not a horizon. Grid with jitter, streets left between rows.
+    static float minClear = 999f;
+
+    static float FootprintRadius(GameObject go)
+    {
+        var col = go.GetComponent<BoxCollider>();
+        if (col == null) return 0f;
+        Vector3 s = Vector3.Scale(col.size, go.transform.lossyScale);
+        return 0.5f * Mathf.Sqrt(s.x * s.x + s.z * s.z);
+    }
+
     static int BuildSpawnBlock(Transform parent, System.Random rng, List<Vector3> placed)
     {
         const float cell = 16f;
         int n = 0;
+        minClear = 999f;
         for (int gx = -5; gx <= 5; gx++)
         {
             for (int gz = -5; gz <= 5; gz++)
@@ -208,6 +219,17 @@ public static class CityScatter
 
                 float h = 12f + (float)rng.NextDouble() * 12f;   // a street of 12-24 m buildings
                 var go = PlaceBuilding(parent, rng, new Vector3(x, 0f, z), h, "_b", n);
+
+                // The cell may be far enough while the footprint reaches back to
+                // the spawn. Measure the real footprint and drop it if it does.
+                float rad = FootprintRadius(go);
+                float clear = Mathf.Sqrt((x - Spawn.x) * (x - Spawn.x) + (z - Spawn.z) * (z - Spawn.z)) - rad;
+                if (clear < 10f)
+                {
+                    Object.Destroy(go);
+                    continue;
+                }
+                minClear = Mathf.Min(minClear, clear);
                 placed.Add(new Vector3(x, 0f, z));
                 BlockBuildings.Add(go);
                 n++;
@@ -272,7 +294,7 @@ public static class CityScatter
         winMat.EnableKeyword("_EMISSION");
         winMat.SetColor("_EmissionColor", new Color(1.0f, 0.78f, 0.45f) * 1.3f);
 
-        int wins = 0, outside = 0;
+        int wins = 0, outside = 0, attempts = 0;
         var rng = new System.Random(4242);
         foreach (var bgo in BlockBuildings)
         {
@@ -311,6 +333,7 @@ public static class CityScatter
 
                 // A thin box rather than a quad: a quad is only visible from one
                 // side, and a back-facing window would simply vanish.
+                attempts++;
                 var q = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 q.name = "win";
                 q.transform.SetParent(bgo.transform, false);
@@ -328,7 +351,7 @@ public static class CityScatter
                 Vector3 world = q.transform.position;
                 Vector3 worldSize = Vector3.Scale(col.size, bgo.transform.lossyScale);
                 Bounds wb = new Bounds(bgo.transform.TransformPoint(col.center), worldSize);
-                wb.Expand(0.15f);
+                wb.Expand(0.35f);
                 if (!wb.Contains(world))
                 {
                     Object.Destroy(q);
@@ -339,8 +362,10 @@ public static class CityScatter
                 wins++;
             }
         }
-        Debug.Log("CITY_LIGHT lamps=" + lamps + " windows=" + wins + " outside=" + outside);
+        Debug.Log("CITY_LIGHT lamps=" + lamps + " windows=" + wins + " outside=" + outside +
+                  " attempts=" + attempts);
         ReportScale();
+        Debug.Log("SPAWN_CLEAR min_footprint_gap=" + minClear.ToString("F1") + " (want >= 10)");
     }
 
     // What the frames cannot tell me: how far and how tall the near buildings

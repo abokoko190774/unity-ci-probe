@@ -64,7 +64,7 @@ for i in $(seq 1 60); do
   fi
 done
 [ "$BOOTED" = "0" ] && echo "NO_BOOT_LOG"
-adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN|EVENTSYSTEM_READY|CITY |CITY_LIGHT|CITY_GROUND|WEAPON_FIT|WEAPON_AXIS|VIEWMODEL_CAM|SCALE_EYE" | head -12
+adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN|EVENTSYSTEM_READY|CITY |CITY_LIGHT|CITY_GROUND|SPAWN_CLEAR|WEAPON_FIT|WEAPON_AXIS|VIEWMODEL_CAM|SCALE_EYE" | head -14
 ensure_alive || echo "APP_DIED_ON_START"
 adb logcat -d | grep -c "APP_CMD_DESTROY" | sed -e "s/^/APP_CMD_DESTROY_COUNT=/"
 
@@ -176,6 +176,11 @@ grep -q "PLAY_STARTED" logcat.txt && P=1 || P=0
 grep -q "SCALE_NEAREST" logcat.txt && SC=1 || SC=0
 OUTSIDE=$(grep -o "outside=[0-9]*" logcat.txt | tail -1 | cut -d= -f2)
 grep -q "CITY_GROUND" logcat.txt && GR=1 || GR=0
+SPAWN=$(grep -o "min_footprint_gap=[0-9.]*" logcat.txt | tail -1 | cut -d= -f2)
+[ -n "$SPAWN" ] && python3 -c "import sys;sys.exit(0 if float('$SPAWN')>=10 else 1)" && SP=1 || SP=0
+BARREL=$(grep -o "barrel=[-0-9.,]*" logcat.txt | tail -1 | cut -d= -f2)
+BZ=$(echo "$BARREL" | cut -d, -f3)
+[ -n "$BZ" ] && python3 -c "import sys;sys.exit(0 if float('$BZ')>0.7 else 1)" && BA=1 || BA=0
 NEARH=$(grep -o "SCALE_NEAREST \[d=[0-9.]* h=[0-9.]*\]" logcat.txt | head -1 | sed 's/.*h=//;s/\]//')
 [ -n "$NEARH" ] && python3 -c "import sys;sys.exit(0 if float('$NEARH')>=8 else 1)" && NH=1 || NH=0
 [ "$OUTSIDE" = "0" ] && OU=1 || OU=0
@@ -203,4 +208,6 @@ check "$SC" "scale diagnostics logged"
 check "$OU" "no window ended up outside its building (outside=$OUTSIDE)"
 check "$GR" "streets and street-level geometry were built"
 check "$NH" "nearest building is building-sized (h=$NEARH m, want >=8)"
+check "$SP" "spawn has at least 10 m clear of any footprint (gap=$SPAWN)"
+check "$BA" "barrel points forward (dir=$BARREL, z>0.7)"
 echo "CHECKS_FAILED=$FAILS"
