@@ -312,7 +312,7 @@ adb exec-out screencap -p > frames/22_shootout_centre_result.png
 
 so_aim 2
 echo "-- penalty 2: the corner, stick held at full"
-steer 0 "$JR"
+steer 0 "$JR" 900
 sleep 0.4
 tap "$SH_X" "$SH_Y"
 adb exec-out screencap -p > frames/23_shootout_corner_strike.png
@@ -323,7 +323,7 @@ adb exec-out screencap -p > frames/24_shootout_corner_result.png
 
 for n in 3 4 5 6; do
   so_aim "$n" || break
-  steer 0 "$JR"
+  steer 0 "$JR" 900
   sleep 0.3
   tap "$SH_X" "$SH_Y"
   sleep 3.5
