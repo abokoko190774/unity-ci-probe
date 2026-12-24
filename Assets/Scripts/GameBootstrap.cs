@@ -699,18 +699,26 @@ public class GameBootstrap : MonoBehaviour
             // Both angles are high on purpose. At ground level the two players
             // doing the pressing stand between any camera and the ball, which is
             // what the first attempt showed: backs and a sliver of ball.
+            // Both cameras are inside the cage, so no wall or kerb is ever
+            // between the lens and the ball, and both sit closer to the corner
+            // than the stepped-back players are, which puts those players behind
+            // the camera rather than across the view.
             if (cornerView == 1)
             {
-                // Low and close, three-quarter into the pocket. The pressers have
-                // stepped back by now, so nothing is between the lens and the ball.
-                cam.transform.position = cp + new Vector3(1.6f, 1.5f, -1.6f);
-                cam.transform.LookAt(cp + new Vector3(0f, 0.10f, 0f));
+                cam.transform.position = cp + new Vector3(1.3f, 0.85f, -1.3f);
+                cam.transform.LookAt(cp + new Vector3(0f, 0.12f, 0f));
+            }
+            else if (cornerView == 2)
+            {
+                cam.transform.position = cp + new Vector3(0.6f, 2.8f, -0.6f);
+                cam.transform.LookAt(cp + new Vector3(0f, 0.12f, 0f));
             }
             else
             {
-                // Over the side netting, outside the touchline, looking down and in
-                // at the ball where it rests against the netting.
-                cam.transform.position = cp + new Vector3(0.3f, 1.7f, 2.0f);
+                // Straight down, four metres up. Nothing can stand between this
+                // camera and the ball, so there is always one angle that shows
+                // where the ball actually is.
+                cam.transform.position = cp + new Vector3(0.05f, 4.0f, -0.05f);
                 cam.transform.LookAt(cp + new Vector3(0f, 0.10f, 0f));
             }
             return;
@@ -1151,8 +1159,10 @@ public class GameBootstrap : MonoBehaviour
         if (cornerTimer > 5.2f && !cornerSteppedBack)
         {
             cornerSteppedBack = true;
-            if (cornerA != null) cornerA.ResetTo(cornerPoint + new Vector3(2.2f, 0.69f, 0f));
-            if (cornerB != null) cornerB.ResetTo(cornerPoint + new Vector3(0f, 0.69f, -2.2f));
+            // Four metres, not two: at two they were still between the camera and
+            // the corner, because both live on the same two axes out of it.
+            if (cornerA != null) cornerA.ResetTo(cornerPoint + new Vector3(4.0f, 0.69f, 0f));
+            if (cornerB != null) cornerB.ResetTo(cornerPoint + new Vector3(0f, 0.69f, -4.0f));
             Debug.Log("CORNER_STEPBACK pressers clear of the camera ball=" + Fmt(ball.position) +
                       " room=" + WallRoom(ball.position).ToString("F2"));
         }
@@ -1160,11 +1170,12 @@ public class GameBootstrap : MonoBehaviour
         // Close in on the pocket as the result is taken, and hold two angles so
         // the frames show the ball resting against the net from inside the pitch
         // and from outside through the side netting.
-        int wantView = cornerTimer < 5.4f ? 0 : (cornerTimer < 7.2f ? 1 : 2);
+        int wantView = cornerTimer < 5.4f ? 0 : (cornerTimer < 7.0f ? 1 : (cornerTimer < 8.6f ? 2 : 3));
         if (wantView != cornerView && cornerTimer >= 5.4f)
         {
             cornerView = wantView;
-            Debug.Log("CORNER_CLOSEUP view=" + (cornerView == 1 ? "A_inside" : "B_outside") +
+            string vn = cornerView == 1 ? "A_inside" : (cornerView == 2 ? "B_outside" : "C_topdown");
+            Debug.Log("CORNER_CLOSEUP view=" + vn +
                       " ball=" + Fmt(ball.position) + " room=" + WallRoom(ball.position).ToString("F2"));
         }
 
@@ -1184,7 +1195,7 @@ public class GameBootstrap : MonoBehaviour
                       " fromCorner=" + Flat(ball.position - cornerPoint).ToString("F2"));
         }
 
-        if (cornerTimer > 9.5f)
+        if (cornerTimer > 10.2f)
         {
             Debug.Log("CORNER_TEST_DONE held for two close angles ball=" + Fmt(ball.position) +
                       " room=" + WallRoom(ball.position).ToString("F2"));

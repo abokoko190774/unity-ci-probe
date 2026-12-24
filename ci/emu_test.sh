@@ -269,6 +269,11 @@ for i in $(seq 1 8); do
   sleep 1
 done
 adb exec-out screencap -p > frames/11_corner_close.png
+for i in $(seq 1 8); do
+  if adb logcat -d | grep -q "CORNER_CLOSEUP view=C_topdown"; then break; fi
+  sleep 1
+done
+adb exec-out screencap -p > frames/12_corner_top.png
 for i in $(seq 1 6); do
   if adb logcat -d | grep -q "CORNER_TEST_DONE"; then break; fi
   sleep 1
