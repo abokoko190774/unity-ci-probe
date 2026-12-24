@@ -269,11 +269,19 @@ adb logcat -d > frames/logcat_tight.txt || true
 
 echo "=== faceenemy launch ==="
 launch_extra face --ez faceenemy true | tee -a frames/extras.txt
-sleep 3
+# The lock happens at 2.5 s and the enemy walks straight at the player, closing
+# from 7.7 m to 0.9 m in six seconds, so a frame taken a fixed three seconds
+# after PLAY is either before the lock or a wall of torso. Wait for the FACE_ENEMY
+# line and photograph on it.
+for i in $(seq 1 40); do
+  if adb logcat -d | grep -q "FACE_ENEMY name="; then break; fi
+  sleep 0.5
+done
 adb exec-out screencap -p > frames/07_enemy.png
-for i in $(seq 1 10); do
+adb exec-out screencap -p > frames/07c_enemy.png
+for i in $(seq 1 20); do
   if adb logcat -d | grep -q "FACE_ENEMY_DONE"; then break; fi
-  sleep 1
+  sleep 0.5
 done
 adb exec-out screencap -p > frames/07b_enemy.png
 adb logcat -d | grep -oE "FACE_ENEMY[A-Z_]* name=[^ ]* dist=[^ ]* onscreen=[A-Za-z]+ screen=[^ ]* pos=[^ ]* held=[0-9.]+" | tail -3 | tee -a frames/extras.txt
