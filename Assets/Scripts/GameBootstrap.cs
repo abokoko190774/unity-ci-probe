@@ -473,15 +473,29 @@ public class GameBootstrap : MonoBehaviour
         // The goal's own netting is near white: against the dark cage the old
         // grey net read as a hole with a white outline around it, and the eye
         // could not tell which side of the goal the ball was on.
-        Color goalNet = new Color(0.97f, 0.98f, 0.95f);
-        NetPanel(root.transform, "NetBack", new Vector3(backX, GoalHeight * 0.5f, 0f),
-            new Vector3(0.02f, GoalHeight, GoalHalfWidth * 2f), goalNet);
-        NetPanel(root.transform, "NetSideA", new Vector3(midX, GoalHeight * 0.5f, GoalHalfWidth),
-            new Vector3(GoalDepth, GoalHeight, 0.02f), goalNet);
-        NetPanel(root.transform, "NetSideB", new Vector3(midX, GoalHeight * 0.5f, -GoalHalfWidth),
-            new Vector3(GoalDepth, GoalHeight, 0.02f), goalNet);
-        NetPanel(root.transform, "NetRoof", new Vector3(midX, GoalHeight, 0f),
-            new Vector3(GoalDepth, 0.02f, GoalHalfWidth * 2f), goalNet);
+        // Mid grey with a faint glow rather than near white: against the black
+        // beyond the cage a pale net and an absent net look the same at night,
+        // so the mesh has to catch light rather than be pale.
+        Color goalNet = new Color(0.70f, 0.73f, 0.70f);
+        Color goalGlow = new Color(0.42f, 0.45f, 0.42f) * 0.5f;
+        Material[] goalPanels =
+        {
+            NetPanel(root.transform, "NetBack", new Vector3(backX, GoalHeight * 0.5f, 0f),
+                new Vector3(0.02f, GoalHeight, GoalHalfWidth * 2f), goalNet),
+            NetPanel(root.transform, "NetSideA", new Vector3(midX, GoalHeight * 0.5f, GoalHalfWidth),
+                new Vector3(GoalDepth, GoalHeight, 0.02f), goalNet),
+            NetPanel(root.transform, "NetSideB", new Vector3(midX, GoalHeight * 0.5f, -GoalHalfWidth),
+                new Vector3(GoalDepth, GoalHeight, 0.02f), goalNet),
+            NetPanel(root.transform, "NetRoof", new Vector3(midX, GoalHeight, 0f),
+                new Vector3(GoalDepth, 0.02f, GoalHalfWidth * 2f), goalNet)
+        };
+        for (int gi = 0; gi < goalPanels.Length; gi++)
+        {
+            Material gm = goalPanels[gi];
+            if (gm == null) continue;
+            gm.EnableKeyword("_EMISSION");
+            gm.SetColor("_EmissionColor", goalGlow);
+        }
 
         // The back structure: two stays from the top of each post down to the
         // back of the net, and the bottom and top edges of the back. Without
@@ -538,13 +552,13 @@ public class GameBootstrap : MonoBehaviour
         NetPanel(parent, name, center, size, Color.white);
     }
 
-    void NetPanel(Transform parent, string name, Vector3 center, Vector3 size, Color tint)
+    Material NetPanel(Transform parent, string name, Vector3 center, Vector3 size, Color tint)
     {
         GameObject holder = NetRoot(parent, name, center, size);
         GameObject quad = Prim(PrimitiveType.Cube, "net", center, size, Quaternion.identity, netMat, false);
         quad.transform.SetParent(holder.transform, true);
         Renderer r = quad.GetComponent<Renderer>();
-        if (r == null) return;
+        if (r == null) return null;
         Vector2 tiling;
         if (size.x <= size.y && size.x <= size.z) tiling = new Vector2(size.z, size.y);
         else if (size.z <= size.x && size.z <= size.y) tiling = new Vector2(size.x, size.y);
@@ -554,6 +568,7 @@ public class GameBootstrap : MonoBehaviour
         m.mainTextureScale = tiling / NetTileMetres;
         r.sharedMaterial = m;
         NetMats.Add(m);
+        return m;
     }
 
     // A thin cylinder from a to b, used for the goal's back structure. Unity's
