@@ -62,7 +62,7 @@ for i in $(seq 1 60); do
   fi
 done
 [ "$BOOTED" = "0" ] && echo "NO_BOOT_LOG"
-adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN|EVENTSYSTEM_READY|CITY " | head -6
+adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN|EVENTSYSTEM_READY|CITY |CITY_LIGHT|WEAPON_FIT" | head -8
 ensure_alive || echo "APP_DIED_ON_START"
 adb logcat -d | grep -c "APP_CMD_DESTROY" | sed -e "s/^/APP_CMD_DESTROY_COUNT=/"
 
@@ -107,6 +107,7 @@ for i in $(seq 1 10); do
 done
 [ "$PLAYED" = "0" ] && echo "PLAY_DID_NOT_START"
 adb logcat -d | grep -c "APP_CMD_DESTROY" | sed -e "s/^/APP_CMD_DESTROY_COUNT_AFTER_TAP=/"
+adb logcat -d | grep -oE "MENU_CLICK_BUTTON|MENU_TAP_FALLBACK [0-9]+" | head -3 | sed -e "s/^/MENU_PATH=/"
 adb exec-out screencap -p > frames/01_after_play.png
 
 # walk and fire inside the grace window, before the player can plausibly die
@@ -137,7 +138,6 @@ adb logcat -d | grep -E "DIAG t=" | tail -8
 echo "--- errors ---"
 adb logcat -d | grep -E "FATAL|AndroidRuntime|Unity.*Exception|E/Unity" | tail -20
 adb logcat -d | grep -c "SHOT mag=" | sed -e "s/^/SHOT_COUNT=/"
-adb logcat -d | grep "SHOT mag=" | head -6
 adb logcat -d > logcat.txt || true
 ls -l frames
 

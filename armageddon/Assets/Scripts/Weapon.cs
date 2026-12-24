@@ -25,8 +25,8 @@ public class Weapon : MonoBehaviour
         root.transform.SetParent(cam, false);
         // Lower right, barrel into the scene, angled slightly inward, never
         // crossing the centre line.
-        root.transform.localPosition = new Vector3(0.26f, -0.30f, 0.55f);
-        root.transform.localRotation = Quaternion.Euler(-2f, 7f, 0f);
+        root.transform.localPosition = new Vector3(0.24f, -0.27f, 0.50f);
+        root.transform.localRotation = Quaternion.Euler(-2f, 14f, 0f);
 
         var prefab = Resources.Load<GameObject>("models/rifle");
         if (prefab != null)
@@ -47,7 +47,7 @@ public class Weapon : MonoBehaviour
                 var b = rends[0].bounds;
                 for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
                 float len = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-                float k = len > 0.0001f ? 0.33f / len : 1f;
+                float k = len > 0.0001f ? 0.38f / len : 1f;
                 m.transform.localScale = Vector3.one * k;
 
                 var tex = Resources.Load<Texture2D>("tex/vm_rifle");

@@ -88,12 +88,158 @@ public static class CityScatter
             props++;
         }
 
+        int block = BuildSpawnBlock(root.transform, rng, placed);
+        BuildLights(root.transform, placed);
         BuildWall(root.transform);
         BuildSkyline(root.transform);
 
         Debug.Log("CITY instances=" + instances + " props=" + props + " models_loaded=" + modelsLoaded +
                   " fallbacks=" + fallbacks + " tries=" + tries +
-                  " mapsize=" + (HalfW * 2f) + "x" + (HalfL * 2f));
+                  " mapsize=" + (HalfW * 2f) + "x" + (HalfL * 2f) + " spawnblock=" + block);
+    }
+
+    // A dense block around the spawn, so the first thing the player sees is a
+    // place and not a horizon. Grid with jitter, streets left between rows.
+    static int BuildSpawnBlock(Transform parent, System.Random rng, List<Vector3> placed)
+    {
+        const float cell = 16f;
+        int n = 0;
+        for (int gx = -5; gx <= 5; gx++)
+        {
+            for (int gz = -5; gz <= 5; gz++)
+            {
+                float x = Spawn.x + gx * cell + (float)(rng.NextDouble() * 3.0 - 1.5);
+                float z = Spawn.z + gz * cell + (float)(rng.NextDouble() * 3.0 - 1.5);
+                float d = new Vector2(x - Spawn.x, z - Spawn.z).magnitude;
+                if (d < 15f) continue;                       // never on the player
+                if (d > 105f) continue;                      // this is the near block only
+                if (rng.NextDouble() < 0.22) continue;        // gaps and cross streets
+                if ((gx % 2 == 0) && (gz % 2 == 0)) continue; // keep a street grid
+
+                bool clash = false;
+                foreach (var p in placed)
+                    if (Mathf.Abs(p.x - x) < 11f && Mathf.Abs(p.z - z) < 11f) { clash = true; break; }
+                if (clash) continue;
+
+                string name = Models[rng.Next(Models.Length)];
+                var prefab = Resources.Load<GameObject>("models/" + name);
+                GameObject go;
+                if (prefab != null)
+                {
+                    go = Object.Instantiate(prefab, parent);
+                    go.name = name + "_b" + n;
+                    go.transform.position = new Vector3(x, 0f, z);
+                    go.transform.rotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f);
+                    ApplyModelMaterial(go, name);
+                }
+                else
+                {
+                    go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    go.transform.SetParent(parent);
+                    go.transform.position = new Vector3(x, 0f, z);
+                    go.GetComponent<Renderer>().sharedMaterial = PlainMat();
+                }
+
+                float h = 10f + (float)rng.NextDouble() * 24f;
+                var r = go.GetComponentInChildren<Renderer>();
+                Vector3 size = r != null ? r.bounds.size : new Vector3(10f, 18f, 10f);
+                float sy = Mathf.Clamp(h / Mathf.Max(1f, size.y), 0.35f, 3.5f);
+                go.transform.localScale = new Vector3(go.transform.localScale.x, go.transform.localScale.y * sy, go.transform.localScale.z);
+
+                var b = go.AddComponent<BoxCollider>();
+                b.size = new Vector3(size.x, size.y, size.z);
+                b.center = new Vector3(0f, size.y * 0.5f, 0f);
+
+                placed.Add(new Vector3(x, 0f, z));
+                n++;
+            }
+        }
+
+        // Street furniture in the gaps so the block is not just boxes.
+        for (int i = 0; i < 46; i++)
+        {
+            string name = Props[rng.Next(Props.Length)];
+            var prefab = Resources.Load<GameObject>("models/" + name);
+            if (prefab == null) continue;
+            float a = (float)(rng.NextDouble() * Mathf.PI * 2.0);
+            float r = 16f + (float)rng.NextDouble() * 78f;
+            var go = Object.Instantiate(prefab, parent);
+            go.name = name + "_s" + i;
+            go.transform.position = new Vector3(Spawn.x + Mathf.Cos(a) * r, 0f, Spawn.z + Mathf.Sin(a) * r);
+            go.transform.rotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f);
+            ApplyModelMaterial(go, name);
+        }
+        return n;
+    }
+
+    // A night scene still needs a light source. Street lamps near the spawn and
+    // lit windows on the near block, so buildings read as buildings instead of
+    // black silhouettes.
+    static void BuildLights(Transform parent, List<Vector3> placed)
+    {
+        var warm = new Color(1.0f, 0.82f, 0.55f);
+        var poleMat = new Material(Shader.Find("Standard"));
+        poleMat.color = new Color(0.10f, 0.10f, 0.11f);
+
+        int lamps = 0;
+        for (int i = 0; i < 6; i++)
+        {
+            float a = i * 60f * Mathf.Deg2Rad;
+            float r = 24f + i * 4f;
+            var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pole.transform.SetParent(parent);
+            pole.transform.position = new Vector3(Spawn.x + Mathf.Cos(a) * r, 3f, Spawn.z + Mathf.Sin(a) * r);
+            pole.transform.localScale = new Vector3(0.18f, 3f, 0.18f);
+            pole.GetComponent<Renderer>().sharedMaterial = poleMat;
+            var col = pole.GetComponent<Collider>(); if (col != null) Object.Destroy(col);
+
+            var lampGo = new GameObject("Lamp" + i);
+            lampGo.transform.SetParent(parent);
+            lampGo.transform.position = new Vector3(pole.transform.position.x, 6.1f, pole.transform.position.z);
+            var lt = lampGo.AddComponent<Light>();
+            lt.type = LightType.Point;
+            lt.range = 26f;
+            lt.intensity = 2.6f;
+            lt.color = warm;
+            lt.shadows = LightShadows.None;
+            lamps++;
+        }
+
+        // Lit windows: bright quads on the faces that look back at the player.
+        var winMat = new Material(Shader.Find("Standard"));
+        winMat.color = new Color(1.0f, 0.86f, 0.62f);
+        winMat.EnableKeyword("_EMISSION");
+        winMat.SetColor("_EmissionColor", new Color(1.0f, 0.78f, 0.45f) * 1.3f);
+
+        int wins = 0;
+        var rng = new System.Random(4242);
+        foreach (var p in placed)
+        {
+            float d = new Vector2(p.x - Spawn.x, p.z - Spawn.z).magnitude;
+            if (d > 110f) continue;
+            if (rng.NextDouble() < 0.45) continue;
+            int count = 3 + rng.Next(6);
+            for (int i = 0; i < count; i++)
+            {
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                q.transform.SetParent(parent);
+                float y = 3f + (float)rng.NextDouble() * 16f;
+                float off = (float)(rng.NextDouble() * 6.0 - 3.0);
+                Vector3 toSpawn = (Spawn - p); toSpawn.y = 0f;
+                if (toSpawn.sqrMagnitude < 0.01f) toSpawn = Vector3.forward;
+                toSpawn.Normalize();
+                var face = p + toSpawn * 5.6f + Vector3.up * y;
+                face.x += off * -toSpawn.z;
+                face.z += off * toSpawn.x;
+                q.transform.position = face;
+                q.transform.rotation = Quaternion.LookRotation(-toSpawn, Vector3.up);
+                q.transform.localScale = new Vector3(1.1f, 1.5f, 1f);
+                var qc = q.GetComponent<Collider>(); if (qc != null) Object.Destroy(qc);
+                q.GetComponent<Renderer>().sharedMaterial = winMat;
+                wins++;
+            }
+        }
+        Debug.Log("CITY_LIGHT lamps=" + lamps + " windows=" + wins);
     }
 
     // The building GLBs carry no embedded texture; their colormaps shipped as

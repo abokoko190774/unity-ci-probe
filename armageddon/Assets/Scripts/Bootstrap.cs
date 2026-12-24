@@ -70,6 +70,14 @@ public class Bootstrap : MonoBehaviour
         sun.shadowStrength = 0.85f;
         sun.transform.rotation = Quaternion.Euler(42f, -48f, 0f);
 
+        // Cool moon key so unlit faces still read as surfaces at night.
+        var moon = new GameObject("Moon").AddComponent<Light>();
+        moon.type = LightType.Directional;
+        moon.intensity = 0.38f;
+        moon.color = new Color(0.55f, 0.68f, 0.95f);
+        moon.shadows = LightShadows.None;
+        moon.transform.rotation = Quaternion.Euler(26f, 152f, 0f);
+
         var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
         ground.name = "Ground";
         ground.transform.localScale = new Vector3(40f, 1f, 80f);

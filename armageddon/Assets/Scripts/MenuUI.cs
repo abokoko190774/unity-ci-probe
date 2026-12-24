@@ -84,7 +84,13 @@ public class MenuUI : MonoBehaviour
         img.raycastTarget = true;
         var b = img.gameObject.AddComponent<Button>();
         b.targetGraphic = img;
-        b.onClick.AddListener(action);
+        int idx = plateRects.Count;
+        b.onClick.AddListener(() =>
+        {
+            pendingPlate = -1;                 // the real button path won
+            Debug.Log("MENU_CLICK_BUTTON " + idx);
+            action();
+        });
 
         var border = Hud.Img(img.transform, "Edge", edge,
             Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -116,22 +122,45 @@ public class MenuUI : MonoBehaviour
         Debug.Log("PLAY_STARTED stage=" + GameState.stage);
     }
 
-    // Fallback input path. If the EventSystem is missing or misconfigured, the
-    // uGUI Button never fires and the menu becomes a picture. Hit-testing the
-    // plates directly means a tap on PLAY always starts the game.
+    static int pendingPlate = -1;
+    static float pendingAt;
+
+    // The real uGUI button path is the one that should win. This is the safety
+    // net: if a tap lands on a plate and no button click arrives within 350 ms,
+    // the plate's action fires anyway, so a broken EventSystem can never leave
+    // the menu as a picture. The log says which path fired.
     void Update()
     {
-        if (!IsOpen) return;
-        if (Input.touchCount == 0 && !Input.GetMouseButtonDown(0)) return;
-        Vector2 pos = Input.touchCount > 0 ? Input.GetTouch(0).position : (Vector2)Input.mousePosition;
-        if (Input.touchCount > 0 && Input.GetTouch(0).phase != TouchPhase.Began) return;
+        if (!IsOpen) { pendingPlate = -1; return; }
+
+        if (Input.touchCount > 0)
+        {
+            var t = Input.GetTouch(0);
+            if (t.phase == TouchPhase.Began) Arm(t.position);
+        }
+        else if (Input.GetMouseButtonDown(0))
+        {
+            Arm((Vector2)Input.mousePosition);
+        }
+
+        if (pendingPlate >= 0 && (Time.unscaledTime - pendingAt) > 0.35f)
+        {
+            int i = pendingPlate;
+            pendingPlate = -1;
+            Debug.Log("MENU_TAP_FALLBACK " + i);
+            plateActions[i].Invoke();
+        }
+    }
+
+    void Arm(Vector2 pos)
+    {
         for (int i = 0; i < plateRects.Count; i++)
         {
             if (plateRects[i] == null) continue;
             if (RectTransformUtility.RectangleContainsScreenPoint(plateRects[i], pos, null))
             {
-                Debug.Log("MENU_TAP_FALLBACK " + i);
-                plateActions[i].Invoke();
+                pendingPlate = i;
+                pendingAt = Time.unscaledTime;
                 return;
             }
         }
