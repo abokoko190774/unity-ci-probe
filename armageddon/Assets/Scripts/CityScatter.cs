@@ -283,6 +283,33 @@ public static class CityScatter
             }
         }
         Debug.Log("CITY_LIGHT lamps=" + lamps + " windows=" + wins + " outside=" + outside);
+        ReportScale();
+    }
+
+    // What the frames cannot tell me: how far and how tall the near buildings
+    // actually are, and how high the eye sits. Logged at build time.
+    static void ReportScale()
+    {
+        var cam = Camera.main;
+        if (cam != null)
+            Debug.Log("SCALE_EYE y=" + cam.transform.position.y.ToString("F2") +
+                      " x=" + cam.transform.position.x.ToString("F2") +
+                      " z=" + cam.transform.position.z.ToString("F2") +
+                      " fov=" + cam.fieldOfView.ToString("F0"));
+
+        var list = new List<KeyValuePair<float, string>>();
+        foreach (var b in BlockBuildings)
+        {
+            if (b == null) continue;
+            var r = b.GetComponentInChildren<Renderer>();
+            float h = r != null ? r.bounds.size.y : 0f;
+            float d = Vector3.Distance(new Vector3(Spawn.x, 0f, Spawn.z), new Vector3(b.transform.position.x, 0f, b.transform.position.z));
+            list.Add(new KeyValuePair<float, string>(d, "d=" + d.ToString("F1") + " h=" + h.ToString("F1")));
+        }
+        list.Sort((a, b) => a.Key.CompareTo(b.Key));
+        string s = "";
+        for (int i = 0; i < Mathf.Min(5, list.Count); i++) s += " [" + list[i].Value + "]";
+        Debug.Log("SCALE_NEAREST" + s + " block_count=" + BlockBuildings.Count);
     }
 
     // The building GLBs carry no embedded texture; their colormaps shipped as

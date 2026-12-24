@@ -62,7 +62,7 @@ for i in $(seq 1 60); do
   fi
 done
 [ "$BOOTED" = "0" ] && echo "NO_BOOT_LOG"
-adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN|EVENTSYSTEM_READY|CITY |CITY_LIGHT|WEAPON_FIT|VIEWMODEL_CAM" | head -10
+adb logcat -d | grep -E "GAME_BOOT|MENU_SHOWN|EVENTSYSTEM_READY|CITY |CITY_LIGHT|WEAPON_FIT|VIEWMODEL_CAM|SCALE_EYE" | head -10
 ensure_alive || echo "APP_DIED_ON_START"
 adb logcat -d | grep -c "APP_CMD_DESTROY" | sed -e "s/^/APP_CMD_DESTROY_COUNT=/"
 
@@ -110,18 +110,33 @@ adb logcat -d | grep -c "APP_CMD_DESTROY" | sed -e "s/^/APP_CMD_DESTROY_COUNT_AF
 adb logcat -d | grep -oE "MENU_CLICK_BUTTON|MENU_TAP_FALLBACK [0-9]+" | head -3 | sed -e "s/^/MENU_PATH=/"
 adb exec-out screencap -p > frames/01_after_play.png
 
-# walk and fire inside the grace window, before the player can plausibly die
+# three weapon candidates are cycled at roughly +2s, +7s, +12s after PLAY
+sleep 2
+adb exec-out screencap -p > frames/01b_gun24.png
+sleep 5
+adb exec-out screencap -p > frames/01c_gun28.png
+sleep 5
+adb exec-out screencap -p > frames/01d_gun32.png
+
+# turn 90 degrees so the frames show whether the block surrounds the player
+adb shell input swipe 1100 360 300 360 500
+sleep 1
+adb exec-out screencap -p > frames/02_turn90.png
+adb shell input swipe 300 360 1100 360 500
+sleep 1
+
+# walk and fire
 if adb logcat -d | grep -q "DEATH_SCREEN"; then echo "DEAD_BEFORE_WALK"; else
   adb shell input swipe "$SX" "$SY" "$SX" "$((SY - 120))" 700
 fi
 sleep 1
-adb exec-out screencap -p > frames/02_walk.png
+adb exec-out screencap -p > frames/03_walk.png
 
 if adb logcat -d | grep -q "DEATH_SCREEN"; then echo "DEAD_BEFORE_FIRE"; else
   adb shell input swipe "$FX" "$FY" "$FX" "$FY" 900
 fi
 sleep 1
-adb exec-out screencap -p > frames/03_fire.png
+adb exec-out screencap -p > frames/03b_fire.png
 
 # hold for the death screen: it is new, and a frame of it is evidence
 DEAD=0
@@ -133,6 +148,8 @@ done
 adb shell pidof "$PKG" >/dev/null 2>&1 && echo "ALIVE_AFTER_SOAK" || echo "DEAD_AFTER_SOAK"
 adb exec-out screencap -p > frames/04_after_15s.png
 
+echo "--- scale ---"
+adb logcat -d | grep -E "SCALE_EYE|SCALE_NEAREST|CITY_LIGHT|WEAPON_CANDIDATE|WEAPON_FIT" | head -12
 echo "--- DIAG ---"
 adb logcat -d | grep -E "DIAG t=" | tail -8
 echo "--- errors ---"
@@ -140,7 +157,7 @@ adb logcat -d | grep -E "FATAL|AndroidRuntime|Unity.*Exception|E/Unity" | tail -
 adb logcat -d | grep -c "SHOT mag=" | sed -e "s/^/SHOT_COUNT=/"
 echo "=== AUDIO ==="
 adb logcat -d | grep -cE "AudioTrack|AAudioStream|OpenSL|AudioFlinger" | sed -e "s/^/AUDIO_LINES=/"
-adb logcat -d | grep -E "AudioTrack|AAudioStream|OpenSLES|AudioFlinger" | head -8
+adb logcat -d | grep -E "AAUDIO_OK|AAudioStream_requestStart|AudioTrack" | head -4
 adb logcat -d > logcat.txt || true
 ls -l frames
 
@@ -152,6 +169,9 @@ check() { if [ "$1" = "1" ]; then echo "PASS $2"; else echo "FAIL $2"; FAILS=$((
 grep -q "GAME_BOOT" logcat.txt && B=1 || B=0
 grep -q "MENU_SHOWN open=True" logcat.txt && M=1 || M=0
 grep -q "PLAY_STARTED" logcat.txt && P=1 || P=0
+grep -q "SCALE_NEAREST" logcat.txt && SC=1 || SC=0
+OUTSIDE=$(grep -o "outside=[0-9]*" logcat.txt | tail -1 | cut -d= -f2)
+[ "$OUTSIDE" = "0" ] && OU=1 || OU=0
 FIRST=$(grep "DIAG t=" logcat.txt | head -1)
 LAST=$(grep "DIAG t=" logcat.txt | tail -1)
 echo "first DIAG: $FIRST"
@@ -172,4 +192,6 @@ check "$PG" "game was still in play mode at the end"
 check "$E" "enemies were alive (enemies=$ENEMIES)"
 check "$F" "frame loop ran (fps=$FPS)"
 check "$A" "firing consumed ammo ($A0 -> $A1)"
+check "$SC" "scale diagnostics logged"
+check "$OU" "no window ended up outside its building (outside=$OUTSIDE)"
 echo "CHECKS_FAILED=$FAILS"

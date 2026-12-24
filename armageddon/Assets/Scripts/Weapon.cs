@@ -11,6 +11,12 @@ public class Weapon : MonoBehaviour
 
     Transform camT;
     Transform model;
+    static readonly float[] Candidates = { 0.24f, 0.28f, 0.32f };
+    int candidate = 0;
+    float nextCandidateAt;
+    float fitLen = 1f;
+    bool cycling;
+    bool cycleStarted;
     Light flash;
     float nextShot;
     float recoilKick;
@@ -49,7 +55,7 @@ public class Weapon : MonoBehaviour
         w.camT = cam;
         root.layer = ViewLayer;
         root.transform.SetParent(vmGo.transform, false);
-        root.transform.localPosition = new Vector3(0.16f, -0.15f, 0.45f);
+        root.transform.localPosition = new Vector3(0.19f, -0.18f, 0.42f);
         root.transform.localRotation = Quaternion.Euler(-2f, 10f, 0f);
         Debug.Log("VIEWMODEL_CAM fov=45 layer=" + ViewLayer);
 
@@ -72,7 +78,8 @@ public class Weapon : MonoBehaviour
                 var b = rends[0].bounds;
                 for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
                 float len = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-                float k = len > 0.0001f ? 0.50f / len : 1f;
+                w.fitLen = len;
+                float k = len > 0.0001f ? Candidates[0] / len : 1f;
                 m.transform.localScale = Vector3.one * k;
 
                 var tex = Resources.Load<Texture2D>("tex/vm_rifle");
@@ -85,8 +92,10 @@ public class Weapon : MonoBehaviour
                     r.sharedMaterial = mat;
                 }
                 SetLayer(m, ViewLayer);
+                w.cycling = true;
+                w.nextCandidateAt = Time.time + 5f;
                 Debug.Log("WEAPON_FIT len=" + len.ToString("F3") + " scale=" + k.ToString("F4") +
-                          " tex=" + (tex != null));
+                          " tex=" + (tex != null) + " candidate_cm=" + (Candidates[0] * 100f));
             }
         }
         else
@@ -155,6 +164,33 @@ public class Weapon : MonoBehaviour
 
     void Update()
     {
+        // Three candidate sizes in the first fifteen seconds so one run gives
+        // three frames to judge by eye, then it settles on the middle one.
+        if (cycling && model != null)
+        {
+            if (!cycleStarted && Time.time > GameState.playStart + 0.8f)
+            {
+                cycleStarted = true;
+                candidate = 0;
+                model.localScale = Vector3.one * (fitLen > 0.0001f ? Candidates[0] / fitLen : 1f);
+                nextCandidateAt = Time.time + 5f;
+                Debug.Log("WEAPON_CANDIDATE cm=" + (Candidates[0] * 100f) + " t=" + Time.time.ToString("F1"));
+            }
+            else if (cycleStarted && Time.time > nextCandidateAt)
+            {
+                candidate++;
+                nextCandidateAt = Time.time + 5f;
+                if (candidate >= Candidates.Length)
+                {
+                    candidate = Candidates.Length - 1;
+                    cycling = false;
+                }
+                float k = fitLen > 0.0001f ? Candidates[candidate] / fitLen : 1f;
+                model.localScale = Vector3.one * k;
+                Debug.Log("WEAPON_CANDIDATE cm=" + (Candidates[candidate] * 100f) + " t=" + Time.time.ToString("F1"));
+            }
+        }
+
         recoilKick = Mathf.Lerp(recoilKick, 0f, Time.deltaTime * 9f);
         flash.intensity = Mathf.Lerp(flash.intensity, 0f, Time.deltaTime * 26f);
         if (model != null)
