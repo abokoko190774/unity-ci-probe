@@ -1,22 +1,22 @@
 using UnityEngine;
 
-// On-screen controls, score, clock, start screen and pause screen, drawn with
-// IMGUI so the trial needs no UI package. Touch hit-testing uses the same
-// rectangles that are drawn, so the emulator and a real phone behave the same.
+// On-screen controls, score, clock, start screen and pause screen.
 //
-// The controls are a floating joystick in the bottom left and three action
-// plates on the right: PASS, SHOOT, SKILL.
+// Nothing here is drawn from scratch: every panel, plate, icon and the typeface
+// itself are designed assets (see Ui), placed at the sizes the design sheet set
+// out. The layout is quoted at 720p and scaled by the screen height, so a 1080p
+// phone gets the same proportions a hand's width away.
+//
+// The controls are a floating joystick bottom left and an arc of action plates
+// around the right thumb: SHOOT nearest the thumb, PASS and SKILL on the arc,
+// and a contextual PRESS pill that only appears while the other side has the
+// ball.
 public class Hud : MonoBehaviour
 {
     const int PassBtn = 0;
     const int ShootBtn = 1;
     const int SkillBtn = 2;
     const int PressBtn = 3;
-
-    static Texture2D roundTex, shadowTex, triLeft, triRight, triUp, ballIcon, barTex, cardTex;
-    static Texture2D discTex, boltTex, chevTex;
-    static int builtForW, builtForH;
-    static int roundW, roundH;
 
     // joystick state
     bool joyActive;
@@ -25,41 +25,59 @@ public class Hud : MonoBehaviour
     float joyRadius;
 
     float passFlash, shootFlash, skillFlash, pressFlash;
+    float pressAlpha;
+    bool pressVisible;
     float goalFlash;
 
     // ---------- layout ----------
+    // Every number below is the position on the 1280x720 design sheet, divided
+    // by the screen height, so the cluster keeps its shape on any phone.
+
+    static float H(float v, float h) { return v * h / 720f; }
+    static int Px(float v, float h) { return Mathf.RoundToInt(v * h / 720f); }
+
+    // The board is 596x104 at 720p, top centre, 24 px down.
+    public static Rect ScoreRect(float w, float h)
+    {
+        float pw = Mathf.Min(w * 0.466f, h * 0.828f);
+        float ph = h * 0.1444f;
+        return new Rect((w - pw) * 0.5f, h * 0.0333f, pw, ph);
+    }
 
     static Rect JoyZone(float w, float h)
     {
-        return new Rect(w * 0.02f, h * 0.56f, w * 0.34f, h * 0.42f);
+        return new Rect(H(14f, h), H(374f, h), H(446f, h), H(331f, h));
     }
 
-    static Vector2 JoyHome(float w, float h)
-    {
-        return new Vector2(w * 0.155f, h * 0.775f);
-    }
-
-    static float JoyMax(float h) { return h * 0.095f; }
-    static float JoyBaseRadius(float h) { return h * 0.115f; }
-    static float JoyKnobRadius(float h) { return h * 0.050f; }
+    static Vector2 JoyHome(float w, float h) { return new Vector2(H(162f, h), H(548f, h)); }
+    static float JoyMax(float h) { return H(54f, h); }
+    static float JoyBaseRadius(float h) { return H(84f, h); }
+    static float JoyKnobRadius(float h) { return H(32f, h); }
 
     static Rect Plate(float cx, float cy, float r, float w, float h)
     {
-        float px = cx * w;
-        float py = cy * h;
-        float rad = r * h;
-        return new Rect(px - rad, py - rad, rad * 2f, rad * 2f);
+        float rad = H(r, h);
+        return new Rect(cx - rad, cy - rad, rad * 2f, rad * 2f);
     }
 
-    public static Rect PassRect(float w, float h) { return Plate(0.750f, 0.665f, 0.090f, w, h); }
-    public static Rect ShootRect(float w, float h) { return Plate(0.885f, 0.800f, 0.120f, w, h); }
-    public static Rect SkillRect(float w, float h) { return Plate(0.752f, 0.868f, 0.090f, w, h); }
-    public static Rect PressRect(float w, float h) { return Plate(0.626f, 0.760f, 0.085f, w, h); }
+    // The arc, anchored to the right edge in height units so it never drifts
+    // off a wide screen.
+    public static Rect PassRect(float w, float h) { return Plate(w - H(288f, h), H(624f, h), 56f, w, h); }
+    public static Rect ShootRect(float w, float h) { return Plate(w - H(130f, h), H(588f, h), 72f, w, h); }
+    public static Rect SkillRect(float w, float h) { return Plate(w - H(248f, h), H(486f, h), 52f, w, h); }
+
+    // PRESS is a pill above the arc, clear of a thumb already holding SHOOT.
+    static Rect PressRect(float w, float h)
+    {
+        float pw = H(192f, h);
+        float ph = H(66f, h);
+        return new Rect(w - H(232f, h) - pw * 0.5f, H(389f, h) - ph * 0.5f, pw, ph);
+    }
 
     static Rect PauseRect(float w, float h)
     {
-        float s = h * 0.085f;
-        return new Rect(w - s - h * 0.03f, h * 0.035f, s, s);
+        float s = H(54f, h);
+        return new Rect(w - H(24f, h) - s, H(24f, h), s, s);
     }
 
     static Rect ResumeRect(float w, float h)
@@ -72,16 +90,31 @@ public class Hud : MonoBehaviour
         return new Rect(w * 0.5f - h * 0.22f, h * 0.66f, h * 0.44f, h * 0.11f);
     }
 
-    static int PlateAt(Vector2 p, float w, float h)
+    static Rect MapCard(float w, float h)
+    {
+        return new Rect(H(20f, h), H(24f, h), H(216f, h), H(134f, h));
+    }
+
+    int PlateAt(Vector2 p, float w, float h)
     {
         Rect[] rs = { PassRect(w, h), ShootRect(w, h), SkillRect(w, h), PressRect(w, h) };
         for (int i = 0; i < rs.Length; i++)
         {
-            float pad = rs[i].width * 0.14f;
+            if (i == PressBtn && !pressVisible) continue;
+            // A circle, plus a little slop so a thumb that lands just outside
+            // the art still counts.
+            float pad = rs[i].width * 0.10f;
             Rect hit = new Rect(rs[i].x - pad, rs[i].y - pad, rs[i].width + pad * 2f, rs[i].height + pad * 2f);
             if (hit.Contains(p)) return i;
         }
         return -1;
+    }
+
+    // ---------- lifecycle ----------
+
+    void Start()
+    {
+        Ui.Load(this);
     }
 
     // ---------- input ----------
@@ -101,6 +134,10 @@ public class Hud : MonoBehaviour
         shootFlash = Mathf.Max(0f, shootFlash - Time.unscaledDeltaTime);
         skillFlash = Mathf.Max(0f, skillFlash - Time.unscaledDeltaTime);
         pressFlash = Mathf.Max(0f, pressFlash - Time.unscaledDeltaTime);
+        pressVisible = Defending(g);
+        // the pill fades in and out rather than popping under the thumb
+        float target = pressVisible ? 1f : 0f;
+        pressAlpha = Mathf.MoveTowards(pressAlpha, target, Time.unscaledDeltaTime * 7f);
 
         int n = Input.touchCount;
         if (n > 0)
@@ -167,6 +204,25 @@ public class Hud : MonoBehaviour
         }
     }
 
+    // The other side has the ball: the moment the press button is worth having.
+    static bool Defending(GameBootstrap g)
+    {
+        if (g == null || !g.started || g.paused || g.ball == null || g.phase != "play") return false;
+        Vector3 b = g.ball.position;
+        float home = 1e9f, away = 1e9f;
+        for (int i = 0; i < g.home.Length; i++)
+        {
+            if (g.home[i] == null) continue;
+            home = Mathf.Min(home, GameBootstrap.Flat(g.home[i].transform.position - b));
+        }
+        for (int i = 0; i < g.away.Length; i++)
+        {
+            if (g.away[i] == null) continue;
+            away = Mathf.Min(away, GameBootstrap.Flat(g.away[i].transform.position - b));
+        }
+        return away < home;
+    }
+
     // The joystick floats: it takes the thumb wherever the thumb lands inside its
     // zone, follows it while held, and snaps back to its home when released.
     void JoyTouch(int finger, TouchPhase phase, Vector2 p, float w, float h)
@@ -202,204 +258,45 @@ public class Hud : MonoBehaviour
         Controls.Joy = new Vector2(v.x, -v.y);
     }
 
-    // ---------- textures ----------
+    // ---------- type ----------
 
-    static Texture2D RoundedRect(int w, int h, int radius, Color fill, Color border)
+    static GUIStyle Style(int size, Color color, TextAnchor anchor, bool bold)
     {
-        Texture2D t = new Texture2D(w, h, TextureFormat.RGBA32, false);
-        t.wrapMode = TextureWrapMode.Clamp;
-        t.filterMode = FilterMode.Bilinear;
-        for (int y = 0; y < h; y++)
-        {
-            for (int x = 0; x < w; x++)
-            {
-                float dx = 0f, dy = 0f;
-                if (x < radius) dx = radius - x - 0.5f;
-                else if (x > w - radius - 1) dx = x - (w - radius - 1) + 0.5f;
-                if (y < radius) dy = radius - y - 0.5f;
-                else if (y > h - radius - 1) dy = y - (h - radius - 1) + 0.5f;
-                float d = Mathf.Sqrt(dx * dx + dy * dy);
-                float edge = radius - 0.5f;
-                Color c;
-                if (d > edge) c = new Color(0, 0, 0, 0);
-                else if (d > edge - 3f) c = border;
-                else c = fill;
-                t.SetPixel(x, y, c);
-            }
-        }
-        t.Apply();
-        return t;
+        GUIStyle st = new GUIStyle(GUI.skin.label);
+        st.font = bold ? Ui.Bold : Ui.Medium;
+        st.fontSize = size;
+        st.fontStyle = FontStyle.Normal;
+        st.alignment = anchor;
+        st.normal.textColor = color;
+        st.padding = new RectOffset(0, 0, 0, 0);
+        st.clipping = TextClipping.Overflow;
+        return st;
     }
 
-    static Texture2D Triangle(int size, int dir)
+    // IMGUI has no letter spacing, so tracked type is drawn a glyph at a time.
+    // The design uses it for the small caps, which is what makes them read as
+    // labels rather than as text.
+    static void Tracked(Rect r, string text, int size, Color color, float tracking, TextAnchor anchor, bool bold)
     {
-        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        t.wrapMode = TextureWrapMode.Clamp;
-        t.filterMode = FilterMode.Bilinear;
-        for (int y = 0; y < size; y++)
+        GUIStyle st = Style(size, color, anchor, bold);
+        if (tracking <= 0.01f) { GUI.Label(r, text, st); return; }
+        float total = -tracking;
+        for (int i = 0; i < text.Length; i++) total += st.CalcSize(new GUIContent(text[i].ToString())).x + tracking;
+        float x = r.x;
+        if (anchor == TextAnchor.MiddleCenter || anchor == TextAnchor.UpperCenter) x = r.x + (r.width - total) * 0.5f;
+        else if (anchor == TextAnchor.MiddleRight || anchor == TextAnchor.UpperRight) x = r.x + r.width - total;
+        for (int i = 0; i < text.Length; i++)
         {
-            for (int x = 0; x < size; x++)
-            {
-                float u = x / (float)(size - 1);
-                float v = y / (float)(size - 1);
-                bool inside;
-                if (dir == 0) inside = u > 0.18f && u < 0.82f && Mathf.Abs(v - 0.5f) < (0.82f - u) * 0.62f;
-                else if (dir == 1) inside = u > 0.18f && u < 0.82f && Mathf.Abs(v - 0.5f) < (u - 0.18f) * 0.62f;
-                else inside = v > 0.18f && v < 0.82f && Mathf.Abs(u - 0.5f) < (0.82f - v) * 0.62f;
-                t.SetPixel(x, y, inside ? Color.white : new Color(1, 1, 1, 0));
-            }
+            string c = text[i].ToString();
+            GUI.Label(new Rect(x, r.y, size * 3f, r.height), c, st);
+            x += st.CalcSize(new GUIContent(c)).x + tracking;
         }
-        t.Apply();
-        return t;
     }
 
-    // A drawn football: white disc, dark rim, five patches and a centre spot.
-    static Texture2D BallIcon(int size)
+    static void Shadow(Rect r, string text, int size, Color color, TextAnchor anchor, bool bold)
     {
-        size = Mathf.Clamp(size, 24, 160);
-        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        t.wrapMode = TextureWrapMode.Clamp;
-        t.filterMode = FilterMode.Bilinear;
-        Vector2 c = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
-        float r = size * 0.47f;
-        Vector2[] spots = new Vector2[6];
-        for (int i = 0; i < 5; i++)
-        {
-            float a = Mathf.PI * 2f * i / 5f - Mathf.PI * 0.5f;
-            spots[i] = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * 0.60f;
-        }
-        spots[5] = c;
-        float spotR = r * 0.19f;
-        Color ink = new Color(0.09f, 0.12f, 0.17f, 1f);
-        Color paper = new Color(0.98f, 0.98f, 0.96f, 1f);
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
-                float d = Vector2.Distance(p, c);
-                if (d > r) { t.SetPixel(x, y, new Color(1f, 1f, 1f, 0f)); continue; }
-                Color col = paper;
-                if (d > r - size * 0.055f) col = ink;
-                else
-                {
-                    for (int k = 0; k < spots.Length; k++)
-                    {
-                        if (Vector2.Distance(p, spots[k]) < spotR) { col = ink; break; }
-                    }
-                }
-                t.SetPixel(x, y, col);
-            }
-        }
-        t.Apply();
-        return t;
-    }
-
-    // Two forward chevrons: the pass plate.
-    static Texture2D Chevrons(int size)
-    {
-        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        t.wrapMode = TextureWrapMode.Clamp;
-        t.filterMode = FilterMode.Bilinear;
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float u = x / (float)(size - 1);
-                float v = y / (float)(size - 1);
-                bool inside = false;
-                for (int k = 0; k < 2; k++)
-                {
-                    float x0 = 0.14f + k * 0.34f;
-                    float wdt = 0.30f;
-                    float dx = u - x0;
-                    if (dx < 0f || dx > wdt) continue;
-                    float arm = dx / wdt;
-                    float up = 0.5f - arm * 0.30f;
-                    float dn = 0.5f + arm * 0.30f;
-                    if (Mathf.Abs(v - up) < 0.085f || Mathf.Abs(v - dn) < 0.085f) inside = true;
-                }
-                t.SetPixel(x, y, inside ? Color.white : new Color(1, 1, 1, 0));
-            }
-        }
-        t.Apply();
-        return t;
-    }
-
-    // A lightning bolt: the skill plate.
-    static Texture2D Bolt(int size)
-    {
-        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        t.wrapMode = TextureWrapMode.Clamp;
-        t.filterMode = FilterMode.Bilinear;
-        Vector2[] poly =
-        {
-            new Vector2(0.60f, 0.05f), new Vector2(0.20f, 0.56f), new Vector2(0.44f, 0.56f),
-            new Vector2(0.34f, 0.95f), new Vector2(0.80f, 0.42f), new Vector2(0.54f, 0.42f),
-            new Vector2(0.68f, 0.05f)
-        };
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                Vector2 p = new Vector2(x / (float)(size - 1), y / (float)(size - 1));
-                bool inside = false;
-                int j = poly.Length - 1;
-                for (int i = 0; i < poly.Length; i++)
-                {
-                    if ((poly[i].y > p.y) != (poly[j].y > p.y) &&
-                        p.x < (poly[j].x - poly[i].x) * (p.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
-                        inside = !inside;
-                    j = i;
-                }
-                t.SetPixel(x, y, inside ? Color.white : new Color(1, 1, 1, 0));
-            }
-        }
-        t.Apply();
-        return t;
-    }
-
-    // Solid disc with a soft edge, used for the joystick and the hint row.
-    static Texture2D Disc(int size)
-    {
-        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        t.wrapMode = TextureWrapMode.Clamp;
-        t.filterMode = FilterMode.Bilinear;
-        float c = (size - 1) * 0.5f;
-        float r = size * 0.48f;
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
-                float a = Mathf.Clamp01((r - d) / 1.5f);
-                t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
-            }
-        }
-        t.Apply();
-        return t;
-    }
-
-    static void EnsureTextures(int btnW, int btnH)
-    {
-        if (roundTex != null && builtForW == Screen.width && builtForH == Screen.height) return;
-        builtForW = Screen.width;
-        builtForH = Screen.height;
-        roundW = Mathf.Max(48, btnW);
-        roundH = Mathf.Max(48, btnH);
-        int radius = Mathf.RoundToInt(roundH * 0.30f);
-        roundTex = RoundedRect(roundW, roundH, radius, new Color(0.13f, 0.17f, 0.24f, 0.92f), new Color(0.55f, 0.62f, 0.72f, 0.95f));
-        shadowTex = RoundedRect(roundW, roundH, radius, new Color(0f, 0f, 0f, 0.35f), new Color(0f, 0f, 0f, 0.35f));
-        int ts = Mathf.RoundToInt(roundH * 0.5f);
-        triLeft = Triangle(ts, 1);
-        triRight = Triangle(ts, 0);
-        triUp = Triangle(ts, 2);
-        ballIcon = BallIcon(Mathf.RoundToInt(roundH * 0.62f));
-        barTex = RoundedRect(8, 8, 3, Color.white, Color.white);
-        cardTex = RoundedRect(160, 160, 26, Color.white, Color.white);
-        discTex = Disc(Mathf.RoundToInt(roundH * 0.9f));
-        chevTex = Chevrons(Mathf.RoundToInt(roundH * 0.52f));
-        boltTex = Bolt(Mathf.RoundToInt(roundH * 0.52f));
+        Tracked(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, size, new Color(0f, 0f, 0f, 0.55f), 0f, anchor, bold);
+        Tracked(r, text, size, color, 0f, anchor, bold);
     }
 
     // ---------- drawing ----------
@@ -411,11 +308,6 @@ public class Hud : MonoBehaviour
 
         float w = Screen.width;
         float h = Screen.height;
-        Rect shootRect = ShootRect(w, h);
-        EnsureTextures(Mathf.RoundToInt(shootRect.width), Mathf.RoundToInt(shootRect.height));
-
-        int big = Mathf.RoundToInt(h * 0.062f);
-        int mid = Mathf.RoundToInt(h * 0.042f);
 
         if (!g.started)
         {
@@ -423,25 +315,17 @@ public class Hud : MonoBehaviour
             return;
         }
 
-        DrawScoreAndClock(g, w, h, big, mid);
+        DrawScoreboard(g, w, h);
         DrawMinimap(g, w, h);
         DrawContextHint(g, w, h);
 
         DrawJoystick(w, h);
-        DrawPlate(PassRect(w, h), chevTex, "PASS", passFlash > 0f, 0.60f);
-        DrawPlate(ShootRect(w, h), ballIcon, "SHOOT", shootFlash > 0f, 1.00f);
-        DrawPlate(SkillRect(w, h), boltTex, "SKILL", skillFlash > 0f, 0.86f);
-        DrawPlate(PressRect(w, h), discTex, "PRESS", pressFlash > 0f, 0.55f);
+        DrawPlate(PassRect(w, h), Ui.PlateDark, Ui.IconChev, "PASS", passFlash > 0f, 0.34f, w, h);
+        DrawPlate(ShootRect(w, h), Ui.PlateShoot, Ui.IconBall, "SHOOT", shootFlash > 0f, 0.42f, w, h);
+        DrawPlate(SkillRect(w, h), Ui.PlateDark, Ui.IconBolt, "SKILL", skillFlash > 0f, 0.40f, w, h);
+        DrawPressPill(w, h);
 
-        // pause button
-        Rect pr = PauseRect(w, h);
-        DrawCard(pr, new Color(0.11f, 0.15f, 0.22f, 0.88f));
-        float barW = pr.width * 0.16f;
-        float barH = pr.height * 0.42f;
-        GUI.color = Color.white;
-        GUI.DrawTexture(new Rect(pr.x + pr.width * 0.30f, pr.y + pr.height * 0.29f, barW, barH), barTex);
-        GUI.DrawTexture(new Rect(pr.x + pr.width * 0.54f, pr.y + pr.height * 0.29f, barW, barH), barTex);
-        GUI.color = Color.white;
+        DrawPauseButton(w, h);
 
         if (g.paused)
         {
@@ -453,14 +337,9 @@ public class Hud : MonoBehaviour
         {
             goalFlash += Time.unscaledDeltaTime * 6f;
             float s = Mathf.Min(1f, 0.6f + Mathf.Sin(goalFlash) * 0.06f);
-            GUIStyle goal = new GUIStyle(GUI.skin.label);
-            goal.alignment = TextAnchor.MiddleCenter;
-            goal.fontSize = Mathf.RoundToInt(h * 0.13f * s);
-            goal.fontStyle = FontStyle.Bold;
-            goal.normal.textColor = new Color(0f, 0f, 0f, 0.75f);
-            GUI.Label(new Rect(4f, h * 0.34f + 4f, w, h * 0.22f), "GOAL!", goal);
-            goal.normal.textColor = new Color(1f, 0.88f, 0.22f);
-            GUI.Label(new Rect(0f, h * 0.34f, w, h * 0.22f), "GOAL!", goal);
+            int size = Mathf.RoundToInt(Px(94f, h) * s);
+            Rect band = new Rect(0f, h * 0.34f, w, h * 0.22f);
+            Shadow(band, "GOAL!", size, new Color(1f, 0.88f, 0.22f), TextAnchor.MiddleCenter, true);
         }
         else if (g.phase == "fulltime")
         {
@@ -468,69 +347,111 @@ public class Hud : MonoBehaviour
         }
     }
 
+    // The board: the score first, the clock second, and a possession strip that
+    // says who has the ball without a second number.
+    void DrawScoreboard(GameBootstrap g, float w, float h)
+    {
+        Rect p = ScoreRect(w, h);
+        GUI.color = Color.white;
+        Ui.Nine(Ui.PanelScore, p, Ui.PanelScoreBorder, Ui.PanelScorePad);
+
+        float inset = p.width * (44f / 596f);
+        int teamSize = Px(18f, h);
+        int scoreSize = Px(62f, h);
+        Color team = new Color(0.84f, 0.88f, 0.94f, 1f);
+        Color white = Color.white;
+
+        // team bars inside each end
+        Fill(new Rect(p.x + p.width * 0.015f, p.y + p.height * 0.19f, p.width * 0.010f, p.height * 0.60f),
+             new Color(0.82f, 0.16f, 0.16f, 1f));
+        Fill(new Rect(p.x + p.width - p.width * 0.025f, p.y + p.height * 0.19f, p.width * 0.010f, p.height * 0.60f),
+             new Color(0.16f, 0.42f, 0.86f, 1f));
+
+        Rect you = new Rect(p.x + inset, p.y + p.height * 0.12f, p.width * 0.2f, p.height * 0.26f);
+        Rect youScore = new Rect(p.x + inset, p.y + p.height * 0.28f, p.width * 0.2f, p.height * 0.58f);
+        Rect cpu = new Rect(p.x + p.width - inset - p.width * 0.2f, you.y, p.width * 0.2f, you.height);
+        Rect cpuScore = new Rect(cpu.x, youScore.y, cpu.width, youScore.height);
+
+        Tracked(you, "YOU", teamSize, team, Px(1.7f, h), TextAnchor.MiddleLeft, true);
+        Tracked(cpu, "CPU", teamSize, team, Px(1.7f, h), TextAnchor.MiddleRight, true);
+        Shadow(youScore, g.playerScore.ToString(), scoreSize, white, TextAnchor.MiddleLeft, true);
+        Shadow(cpuScore, g.opponentScore.ToString(), scoreSize, white, TextAnchor.MiddleRight, true);
+
+        float cx = p.x + p.width * 0.5f;
+        Fill(new Rect(cx - p.width * 0.155f, p.y + p.height * 0.14f, 1f, p.height * 0.70f), new Color(1f, 1f, 1f, 0.16f));
+        Fill(new Rect(cx + p.width * 0.155f, p.y + p.height * 0.14f, 1f, p.height * 0.70f), new Color(1f, 1f, 1f, 0.16f));
+
+        Tracked(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.10f, p.width * 0.30f, p.height * 0.26f),
+                "1ST HALF", Px(11f, h), new Color(0.59f, 0.64f, 0.71f, 1f), Px(2.3f, h), TextAnchor.MiddleCenter, false);
+        int clockSize = Px(36f, h);
+        Shadow(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.28f, p.width * 0.30f, p.height * 0.56f),
+               Clock(g.timeLeft), clockSize, white, TextAnchor.MiddleCenter, true);
+
+        // possession: the strip fills from the side that has the ball
+        float trackY = p.y + p.height * 0.895f;
+        float trackH = Mathf.Max(3f, p.height * 0.048f);
+        float left = p.x + p.width * 0.040f;
+        float right = p.x + p.width * 0.960f;
+        Fill(new Rect(left, trackY, right - left, trackH), new Color(1f, 1f, 1f, 0.13f));
+        float span = (right - left) * 0.58f;
+        Color hold = g.lastTouchPlayer ? new Color(0.86f, 0.24f, 0.22f, 1f) : new Color(0.30f, 0.55f, 0.95f, 1f);
+        Fill(g.lastTouchPlayer ? new Rect(left, trackY, span, trackH)
+                               : new Rect(right - span, trackY, span, trackH), hold);
+    }
+
+    static string Clock(float seconds)
+    {
+        int s = Mathf.Max(0, Mathf.CeilToInt(seconds));
+        return (s / 60).ToString("00") + ":" + (s % 60).ToString("00");
+    }
 
     // A small top-down map of the cage: your men, theirs, and the ball. Reads at
     // a glance which way the play is going, which a score line cannot.
     void DrawMinimap(GameBootstrap g, float w, float h)
     {
-        if (g.ball == null) return;
-        float mapW = h * 0.215f;
-        float mapH = mapW * (GameBootstrap.FieldHalfWidth / GameBootstrap.FieldHalfLength);
-        Rect box = new Rect(w * 0.022f, h * 0.022f, mapW, mapH);
-        Rect pad = new Rect(box.x - h * 0.012f, box.y - h * 0.012f, box.width + h * 0.024f, box.height + h * 0.024f);
+        Rect card = MapCard(w, h);
+        Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        GUI.color = new Color(0f, 0f, 0f, 0.40f);
-        GUI.DrawTexture(new Rect(pad.x + 2f, pad.y + 4f, pad.width, pad.height), cardTex);
-        GUI.color = new Color(0.05f, 0.07f, 0.11f, 0.80f);
-        GUI.DrawTexture(pad, cardTex);
-        GUI.color = new Color(0.55f, 0.62f, 0.72f, 0.35f);
-        GUI.DrawTexture(new Rect(box.x, box.y, box.width, 1.5f), barTex);
-        GUI.DrawTexture(new Rect(box.x, box.y + box.height - 1.5f, box.width, 1.5f), barTex);
-        GUI.DrawTexture(new Rect(box.x, box.y, 1.5f, box.height), barTex);
-        GUI.DrawTexture(new Rect(box.x + box.width - 1.5f, box.y, 1.5f, box.height), barTex);
-        GUI.color = new Color(1f, 1f, 1f, 0.10f);
-        GUI.DrawTexture(new Rect(box.x + box.width * 0.5f - 0.75f, box.y, 1.5f, box.height), barTex);
-        GUI.color = Color.white;
+        Rect box = new Rect(card.x + card.width * 0.065f, card.y + card.height * 0.105f,
+                            card.width * 0.87f, card.height * 0.79f);
+        Color line = new Color(0.47f, 0.55f, 0.65f, 0.35f);
+        Fill(new Rect(box.x, box.y, box.width, 1.5f), line);
+        Fill(new Rect(box.x, box.y + box.height - 1.5f, box.width, 1.5f), line);
+        Fill(new Rect(box.x, box.y, 1.5f, box.height), line);
+        Fill(new Rect(box.x + box.width - 1.5f, box.y, 1.5f, box.height), line);
+        Fill(new Rect(box.x + box.width * 0.5f - 0.75f, box.y, 1.5f, box.height), new Color(1f, 1f, 1f, 0.10f));
 
-        float dot = h * 0.014f;
+        float dot = card.height * 0.075f;
         for (int t = 0; t < 2; t++)
         {
-            PlayerController[] team = t == 0 ? g.home : g.away;
-            for (int i = 0; i < team.Length; i++)
+            PlayerController[] side = t == 0 ? g.home : g.away;
+            for (int i = 0; i < side.Length; i++)
             {
-                PlayerController p = team[i];
-                if (p == null) continue;
-                Vector2 m = MapPoint(p.transform.position, box);
+                if (side[i] == null) continue;
+                Vector2 m = MapPoint(side[i].transform.position, box);
                 GUI.color = t == 0 ? new Color(0.95f, 0.30f, 0.32f, 1f) : new Color(0.35f, 0.60f, 1f, 1f);
-                GUI.DrawTexture(new Rect(m.x - dot * 0.5f, m.y - dot * 0.5f, dot, dot), discTex);
+                Ui.Icon(Ui.Dot, m, dot);
+                GUI.color = Color.white;
             }
         }
-        if (g.active != null)
+        if (g.ball != null)
         {
-            Vector2 m = MapPoint(g.active.transform.position, box);
-            GUI.color = new Color(1f, 0.90f, 0.20f, 1f);
-            GUI.DrawTexture(new Rect(m.x - dot * 0.9f, m.y - dot * 0.9f, dot * 1.8f, dot * 1.8f), discTex);
-            GUI.color = new Color(0.05f, 0.07f, 0.11f, 1f);
-            GUI.DrawTexture(new Rect(m.x - dot * 0.42f, m.y - dot * 0.42f, dot * 0.84f, dot * 0.84f), discTex);
+            Vector2 m = MapPoint(g.ball.position, box);
+            GUI.color = new Color(1f, 0.92f, 0.35f, 1f);
+            Ui.Icon(Ui.Dot, m, dot * 1.25f);
+            GUI.color = Color.white;
         }
-        Vector2 b = MapPoint(g.ball.position, box);
-        GUI.color = Color.white;
-        GUI.DrawTexture(new Rect(b.x - dot * 0.45f, b.y - dot * 0.45f, dot * 0.9f, dot * 0.9f), discTex);
-        GUI.color = Color.white;
 
-        GUIStyle st = new GUIStyle(GUI.skin.label);
-        st.alignment = TextAnchor.UpperLeft;
-        st.fontSize = Mathf.RoundToInt(h * 0.024f);
-        st.fontStyle = FontStyle.Bold;
-        st.normal.textColor = new Color(0.80f, 0.86f, 0.95f, 0.95f);
-        GUI.Label(new Rect(pad.x + 2f, pad.y + pad.height + 2f, pad.width * 2.4f, h * 0.04f), "CAGE 3V3  \u00b7  STREET", st);
+        Tracked(new Rect(card.x + 2f, card.y + card.height + H(6f, h), card.width * 2.4f, H(22f, h)),
+                "CAGE 3V3  \u00b7  STREET", Px(15f, h), new Color(0.59f, 0.64f, 0.71f, 0.95f), Px(1.4f, h),
+                TextAnchor.MiddleLeft, false);
     }
 
     static Vector2 MapPoint(Vector3 world, Rect box)
     {
-        float u = Mathf.Clamp01((world.x + GameBootstrap.FieldHalfLength) / (GameBootstrap.FieldHalfLength * 2f));
-        float v = Mathf.Clamp01((world.z + GameBootstrap.FieldHalfWidth) / (GameBootstrap.FieldHalfWidth * 2f));
-        return new Vector2(box.x + u * box.width, box.y + (1f - v) * box.height);
+        float u = Mathf.InverseLerp(-GameBootstrap.FieldHalfLength, GameBootstrap.FieldHalfLength, world.x);
+        float v = Mathf.InverseLerp(-GameBootstrap.FieldHalfWidth, GameBootstrap.FieldHalfWidth, world.z);
+        return new Vector2(box.x + box.width * u, box.y + box.height * (1f - v));
     }
 
     // One line of plain advice that changes with the situation, instead of a
@@ -543,174 +464,101 @@ public class Hud : MonoBehaviour
         {
             float gap = GameBootstrap.Flat(g.ball.position - g.active.transform.position);
             bool behind = g.active.transform.position.x < g.ball.position.x;
-            if (gap < 1.6f && behind) hint = "SHOOT or PASS";
-            else if (gap < 1.6f && !behind) hint = "step behind the ball";
-            else if (g.ball.position.x > 4f) hint = "close him down";
-            else hint = "get to the ball";
+            if (gap < 1.6f && behind) hint = "SHOOT OR PASS";
+            else if (gap < 1.6f && !behind) hint = "STEP BEHIND THE BALL";
+            else if (g.ball.position.x > 4f) hint = "CLOSE HIM DOWN";
+            else hint = "GET TO THE BALL";
         }
         if (hint == null) return;
-
-        GUIStyle st = new GUIStyle(GUI.skin.label);
-        st.alignment = TextAnchor.MiddleCenter;
-        st.fontSize = Mathf.RoundToInt(h * 0.028f);
-        st.normal.textColor = new Color(0f, 0f, 0f, 0.45f);
-        GUI.Label(new Rect(2f, h * 0.905f + 2f, w, h * 0.05f), hint, st);
-        st.normal.textColor = new Color(0.90f, 0.94f, 1f, 0.85f);
-        GUI.Label(new Rect(0f, h * 0.905f, w, h * 0.05f), hint, st);
+        Tracked(new Rect(0f, h * 0.916f, w, h * 0.05f), hint, Px(15f, h),
+                new Color(0.85f, 0.89f, 0.95f, 0.80f), Px(2.6f, h), TextAnchor.MiddleCenter, false);
     }
 
     void DrawJoystick(float w, float h)
     {
         Vector2 basePos = joyActive ? joyBase : JoyHome(w, h);
-        Vector2 knob = joyActive ? joyKnob : basePos;
-        float br = JoyBaseRadius(h);
-        float kr = JoyKnobRadius(h);
-
-        GUI.color = new Color(1f, 1f, 1f, 0.10f);
-        GUI.DrawTexture(new Rect(basePos.x - br, basePos.y - br, br * 2f, br * 2f), discTex);
-        GUI.color = new Color(1f, 1f, 1f, 0.30f);
-        GUI.DrawTexture(new Rect(basePos.x - br * 0.98f, basePos.y - br * 0.98f, br * 1.96f, br * 1.96f), discTex);
-        GUI.color = new Color(0.05f, 0.08f, 0.13f, 0.55f);
-        GUI.DrawTexture(new Rect(basePos.x - br * 0.86f, basePos.y - br * 0.86f, br * 1.72f, br * 1.72f), discTex);
-
-        GUI.color = new Color(0f, 0f, 0f, 0.35f);
-        GUI.DrawTexture(new Rect(knob.x - kr + 2f, knob.y - kr + 4f, kr * 2f, kr * 2f), discTex);
-        GUI.color = joyActive ? new Color(1f, 0.92f, 0.55f, 0.95f) : new Color(0.86f, 0.90f, 0.96f, 0.85f);
-        GUI.DrawTexture(new Rect(knob.x - kr, knob.y - kr, kr * 2f, kr * 2f), discTex);
+        Vector2 knob = joyActive ? joyKnob : JoyHome(w, h);
         GUI.color = Color.white;
+        Ui.Disc(Ui.StickBase, basePos, JoyBaseRadius(h) * 2f, Ui.StickPad);
+        Ui.Disc(Ui.StickCap, knob, JoyKnobRadius(h) * 2f, Ui.CapPad);
     }
 
-    void DrawPlate(Rect r, Texture2D icon, string label, bool active, float iconScale)
+    void DrawPlate(Rect plate, Texture2D plateTex, Texture2D icon, string label, bool flash, float iconScale, float w, float h)
     {
-        GUI.color = new Color(0f, 0f, 0f, 0.35f);
-        GUI.DrawTexture(new Rect(r.x + 2f, r.y + 5f, r.width, r.height), roundTex);
-        GUI.color = active ? new Color(1f, 0.92f, 0.55f, 0.95f) : new Color(1f, 1f, 1f, 0.90f);
-        Rect body = active ? new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f) : r;
-        GUI.DrawTexture(body, roundTex);
+        Vector2 c = new Vector2(plate.center.x, plate.center.y);
+        float d = plate.width;
+        GUI.color = flash ? new Color(1f, 0.96f, 0.78f, 1f) : Color.white;
+        Ui.Disc(plateTex, c, d, Ui.PlatePad);
+        GUI.color = new Color(1f, 1f, 1f, 0.96f);
+        Ui.Icon(icon, new Vector2(c.x, c.y - d * 0.10f), d * iconScale);
         GUI.color = Color.white;
-
-        if (icon != null)
-        {
-            float iw = r.width * 0.52f * iconScale;
-            GUI.color = new Color(1f, 1f, 1f, 0.96f);
-            GUI.DrawTexture(new Rect(r.x + (r.width - iw) * 0.5f, r.y + (r.height - iw) * 0.40f, iw, iw), icon);
-            GUI.color = Color.white;
-        }
-
-        GUIStyle st = new GUIStyle(GUI.skin.label);
-        st.alignment = TextAnchor.MiddleCenter;
-        st.fontSize = Mathf.RoundToInt(r.height * 0.20f);
-        st.fontStyle = FontStyle.Bold;
-        st.normal.textColor = new Color(1f, 1f, 1f, 0.92f);
-        GUI.Label(new Rect(r.x, r.y + r.height * 0.70f, r.width, r.height * 0.28f), label, st);
+        Tracked(new Rect(plate.x, c.y + d * 0.17f, plate.width, d * 0.26f), label, Px(17f, h),
+                new Color(1f, 1f, 1f, 0.94f), Px(1.2f, h), TextAnchor.MiddleCenter, true);
     }
 
-    void DrawScoreAndClock(GameBootstrap g, float w, float h, int big, int mid)
+    // Only while the other side has the ball, and never under the thumb that is
+    // already on SHOOT: it sits above the arc and fades in.
+    void DrawPressPill(float w, float h)
     {
-        // One scoreboard bar: team colour chips either side of the score, with the
-        // clock in its own pill underneath and a bar that drains with the match.
-        float barW = w * 0.34f;
-        float barH = h * 0.098f;
-        Rect bar = new Rect((w - barW) * 0.5f, h * 0.014f, barW, barH);
-
-        GUI.color = new Color(0f, 0f, 0f, 0.45f);
-        GUI.DrawTexture(new Rect(bar.x + 3f, bar.y + 5f, bar.width, bar.height), cardTex);
-        GUI.color = new Color(0.05f, 0.07f, 0.11f, 0.92f);
-        GUI.DrawTexture(bar, cardTex);
-        GUI.color = new Color(1f, 1f, 1f, 0.10f);
-        GUI.DrawTexture(new Rect(bar.x + bar.width * 0.04f, bar.y + 2f, bar.width * 0.92f, 2f), barTex);
+        if (pressAlpha <= 0.01f) return;
+        Rect pill = PressRect(w, h);
+        float a = pressAlpha;
+        GUI.color = new Color(1f, 1f, 1f, a);
+        Ui.Nine(Ui.PillDark, pill, Ui.PillBorder, Ui.PillPad);
+        Ui.Icon(Ui.IconTarget, new Vector2(pill.x + pill.height * 0.52f, pill.center.y), pill.height * 0.44f);
         GUI.color = Color.white;
+        Tracked(new Rect(pill.x + pill.height * 0.95f, pill.y, pill.width * 0.9f, pill.height), "PRESS", Px(19f, h),
+                new Color(1f, 1f, 1f, a * 0.95f), Px(1.6f, h), TextAnchor.MiddleLeft, true);
+    }
 
-        float chipW = bar.width * 0.17f;
-        float chipH = bar.height * 0.56f;
-        float chipY = bar.y + (bar.height - chipH) * 0.5f;
-
-        GUI.color = new Color(0.82f, 0.16f, 0.18f, 1f);
-        GUI.DrawTexture(new Rect(bar.x + bar.width * 0.045f, chipY, chipW, chipH), cardTex);
-        GUI.color = new Color(0.16f, 0.42f, 0.86f, 1f);
-        GUI.DrawTexture(new Rect(bar.x + bar.width - bar.width * 0.045f - chipW, chipY, chipW, chipH), cardTex);
-        GUI.color = Color.white;
-
-        GUIStyle chip = new GUIStyle(GUI.skin.label);
-        chip.alignment = TextAnchor.MiddleCenter;
-        chip.fontSize = Mathf.RoundToInt(chipH * 0.52f);
-        chip.fontStyle = FontStyle.Bold;
-        chip.normal.textColor = Color.white;
-        GUI.Label(new Rect(bar.x + bar.width * 0.045f, chipY, chipW, chipH), "YOU", chip);
-        GUI.Label(new Rect(bar.x + bar.width - bar.width * 0.045f - chipW, chipY, chipW, chipH), "CPU", chip);
-
-        GUIStyle score = new GUIStyle(GUI.skin.label);
-        score.alignment = TextAnchor.MiddleCenter;
-        score.fontSize = Mathf.RoundToInt(bar.height * 0.62f);
-        score.fontStyle = FontStyle.Bold;
-        score.normal.textColor = new Color(0f, 0f, 0f, 0.55f);
-        string line = g.playerScore + "  -  " + g.opponentScore;
-        GUI.Label(new Rect(2f, 2f, w, bar.height), line, score);
-        score.normal.textColor = Color.white;
-        GUI.Label(new Rect(0f, 0f, w, bar.height), line, score);
-
-        // clock pill under the bar
-        float pillW = barW * 0.34f;
-        float pillH = h * 0.052f;
-        Rect pill = new Rect((w - pillW) * 0.5f, bar.y + bar.height + h * 0.008f, pillW, pillH);
-        GUI.color = new Color(0.05f, 0.07f, 0.11f, 0.86f);
-        GUI.DrawTexture(pill, cardTex);
-        GUI.color = Color.white;
-
-        GUIStyle clock = new GUIStyle(GUI.skin.label);
-        clock.alignment = TextAnchor.MiddleCenter;
-        clock.fontSize = Mathf.RoundToInt(pillH * 0.72f);
-        clock.fontStyle = FontStyle.Bold;
-        int total = Mathf.Max(0, Mathf.CeilToInt(g.timeLeft));
-        string tm = (total / 60).ToString("00") + ":" + (total % 60).ToString("00");
-        clock.normal.textColor = total <= 10 ? new Color(1f, 0.55f, 0.35f) : Color.white;
-        GUI.Label(pill, tm, clock);
-
-        float frac = Mathf.Clamp01(g.timeLeft / Mathf.Max(1f, g.matchLength));
-        Rect track = new Rect(pill.x, pill.y + pill.height + 2f, pill.width, h * 0.008f);
-        GUI.color = new Color(1f, 1f, 1f, 0.16f);
-        GUI.DrawTexture(track, barTex);
-        GUI.color = total <= 10 ? new Color(1f, 0.55f, 0.35f, 0.95f) : new Color(0.35f, 0.78f, 0.45f, 0.95f);
-        GUI.DrawTexture(new Rect(track.x, track.y, track.width * frac, track.height), barTex);
+    void DrawPauseButton(float w, float h)
+    {
+        Rect pr = PauseRect(w, h);
+        Ui.Nine(Ui.Card, pr, Ui.CardBorder, Ui.CardPad);
+        GUI.color = new Color(1f, 1f, 1f, 0.92f);
+        Ui.Icon(Ui.IconPause, new Vector2(pr.center.x, pr.center.y), pr.width * 0.46f);
         GUI.color = Color.white;
     }
 
     void DrawStartScreen(GameBootstrap g, float w, float h)
     {
-        GUI.color = new Color(0.02f, 0.04f, 0.07f, 0.58f);
-        GUI.DrawTexture(new Rect(0, 0, w, h), barTex);
-        GUI.color = Color.white;
+        Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.62f));
 
-        Rect card = new Rect(w * 0.24f, h * 0.10f, w * 0.52f, h * 0.70f);
-        DrawCard(card, new Color(0.04f, 0.07f, 0.12f, 0.92f));
+        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.34f, h * 0.62f), h * 0.10f,
+                             Mathf.Min(w * 0.68f, h * 1.24f), h * 0.76f);
+        Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Label(new Rect(0f, h * 0.15f, w, h * 0.20f), "CAGE 3v3", h * 0.140f, new Color(1f, 0.86f, 0.20f), true);
-        Label(new Rect(0f, h * 0.37f, w, h * 0.08f), "street football in a cage", h * 0.038f, new Color(0.80f, 0.86f, 0.96f), false);
+        Shadow(new Rect(0f, h * 0.155f, w, h * 0.20f), "CAGE 3V3", Px(100f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
+        Tracked(new Rect(0f, h * 0.345f, w, h * 0.06f), "STREET FOOTBALL IN A CAGE", Px(24f, h),
+                new Color(0.78f, 0.84f, 0.93f), Px(3.2f, h), TextAnchor.MiddleCenter, false);
 
-        float pulse = 0.88f + Mathf.Sin(Time.unscaledTime * 3.2f) * 0.12f;
-        Label(new Rect(0f, h * 0.46f, w, h * 0.10f), "TAP TO PLAY", h * 0.066f, new Color(1f, 1f, 1f, pulse), true);
+        float pulse = 0.55f + Mathf.Sin(Time.unscaledTime * 2.6f) * 0.35f;
+        Shadow(new Rect(0f, h * 0.435f, w, h * 0.10f), "TAP TO PLAY", Px(58f, h), new Color(1f, 1f, 1f, pulse), TextAnchor.MiddleCenter, true);
 
-        GUI.color = new Color(1f, 1f, 1f, 0.12f);
-        GUI.DrawTexture(new Rect(w * 0.30f, h * 0.595f, w * 0.40f, 2f), barTex);
-        GUI.color = Color.white;
+        Fill(new Rect(w * 0.32f, h * 0.560f, w * 0.36f, 2f), new Color(1f, 1f, 1f, 0.12f));
 
-        DrawHintRow(w, h, h * 0.655f);
-        Label(new Rect(0f, h * 0.725f, w, h * 0.06f), "first to the ball wins the cage", h * 0.027f, new Color(0.60f, 0.68f, 0.80f), false);
+        DrawHintRow(w, h, h * 0.640f);
+
+        Tracked(new Rect(0f, h * 0.735f, w, h * 0.06f), "FIRST TO THE BALL WINS THE CAGE", Px(18f, h),
+                new Color(0.58f, 0.66f, 0.78f), Px(2.4f, h), TextAnchor.MiddleCenter, false);
+
+        if (!Ui.Ready)
+        {
+            Tracked(new Rect(0f, h * 0.88f, w, h * 0.05f), "LOADING ART", Px(14f, h),
+                    new Color(0.55f, 0.60f, 0.68f, 0.8f), Px(2f, h), TextAnchor.MiddleCenter, false);
+        }
     }
 
     // The controls hint is the first thing read on the title screen, so it uses
     // the same plates the game draws instead of punctuation.
     void DrawHintRow(float w, float h, float cy)
     {
-        float isz = h * 0.046f;
-        float gap = h * 0.012f;
-        float between = h * 0.028f;
+        float isz = H(46f, h);
+        float gap = H(10f, h);
+        float between = H(30f, h);
+        int size = Px(20f, h);
 
-        GUIStyle st = new GUIStyle(GUI.skin.label);
-        st.alignment = TextAnchor.MiddleLeft;
-        st.fontSize = Mathf.RoundToInt(h * 0.028f);
-        st.fontStyle = FontStyle.Bold;
-        st.normal.textColor = new Color(0.88f, 0.92f, 0.97f);
+        GUIStyle st = Style(size, new Color(0.86f, 0.90f, 0.96f), TextAnchor.MiddleLeft, true);
 
         string[] labels = { "MOVE", "PASS", "SHOOT", "SKILL" };
         float[] widths = new float[4];
@@ -723,14 +571,17 @@ public class Hud : MonoBehaviour
         }
 
         float x = (w - total) * 0.5f;
-        float y = cy - isz * 0.5f;
         for (int i = 0; i < 4; i++)
         {
             GUI.color = Color.white;
-            if (i == 0) GUI.DrawTexture(new Rect(x, y, isz, isz), discTex);
-            else if (i == 1) GUI.DrawTexture(new Rect(x, y, isz, isz), chevTex);
-            else if (i == 2) GUI.DrawTexture(new Rect(x, y, isz, isz), ballIcon);
-            else GUI.DrawTexture(new Rect(x, y, isz, isz), boltTex);
+            if (i == 0)
+            {
+                Ui.Disc(Ui.StickBase, new Vector2(x + isz * 0.5f, cy), isz, Ui.StickPad);
+                Ui.Disc(Ui.StickCap, new Vector2(x + isz * 0.5f, cy), isz * 0.42f, Ui.CapPad);
+            }
+            else if (i == 1) Ui.Icon(Ui.IconChev, new Vector2(x + isz * 0.5f, cy), isz);
+            else if (i == 2) Ui.Icon(Ui.IconBall, new Vector2(x + isz * 0.5f, cy), isz);
+            else Ui.Icon(Ui.IconBolt, new Vector2(x + isz * 0.5f, cy), isz);
             x += isz + gap;
             GUI.Label(new Rect(x, cy - h * 0.030f, widths[i] + 6f, h * 0.060f), labels[i], st);
             x += widths[i] + between;
@@ -740,106 +591,57 @@ public class Hud : MonoBehaviour
 
     void DrawPauseScreen(float w, float h)
     {
-        GUI.color = new Color(0.02f, 0.04f, 0.07f, 0.66f);
-        GUI.DrawTexture(new Rect(0, 0, w, h), barTex);
-        GUI.color = Color.white;
+        Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.72f));
 
-        Rect card = new Rect(w * 0.29f, h * 0.12f, w * 0.42f, h * 0.74f);
-        DrawCard(card, new Color(0.04f, 0.07f, 0.12f, 0.95f));
+        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.23f, h * 0.42f), h * 0.11f,
+                             Mathf.Min(w * 0.46f, h * 0.84f), h * 0.74f);
+        Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Label(new Rect(0f, h * 0.16f, w, h * 0.10f), "PAUSED", h * 0.072f, Color.white, true);
-
-        GUI.color = new Color(1f, 1f, 1f, 0.14f);
-        GUI.DrawTexture(new Rect(card.x + card.width * 0.10f, h * 0.275f, card.width * 0.80f, 2f), barTex);
-        GUI.color = Color.white;
+        Shadow(new Rect(0f, h * 0.145f, w, h * 0.10f), "PAUSED", Px(64f, h), Color.white, TextAnchor.MiddleCenter, true);
+        Fill(new Rect(card.x + card.width * 0.12f, h * 0.275f, card.width * 0.76f, 2f), new Color(1f, 1f, 1f, 0.14f));
 
         GameBootstrap g = GameBootstrap.I;
         if (g != null)
         {
-            float chipH = h * 0.062f;
+            float chipH = h * 0.070f;
             float chipY = h * 0.305f;
-            float chipW = card.width * 0.24f;
-            GUI.color = new Color(0.82f, 0.16f, 0.18f, 1f);
-            GUI.DrawTexture(new Rect(card.x + card.width * 0.07f, chipY, chipW, chipH), cardTex);
-            GUI.color = new Color(0.16f, 0.42f, 0.86f, 1f);
-            GUI.DrawTexture(new Rect(card.x + card.width - card.width * 0.07f - chipW, chipY, chipW, chipH), cardTex);
-            GUI.color = Color.white;
-
-            GUIStyle chip = new GUIStyle(GUI.skin.label);
-            chip.alignment = TextAnchor.MiddleCenter;
-            chip.fontSize = Mathf.RoundToInt(chipH * 0.50f);
-            chip.fontStyle = FontStyle.Bold;
-            chip.normal.textColor = Color.white;
-            GUI.Label(new Rect(card.x + card.width * 0.07f, chipY, chipW, chipH), "YOU", chip);
-            GUI.Label(new Rect(card.x + card.width - card.width * 0.07f - chipW, chipY, chipW, chipH), "CPU", chip);
-
-            GUIStyle sc = new GUIStyle(GUI.skin.label);
-            sc.alignment = TextAnchor.MiddleCenter;
-            sc.fontSize = Mathf.RoundToInt(chipH * 0.78f);
-            sc.fontStyle = FontStyle.Bold;
-            sc.normal.textColor = Color.white;
-            GUI.Label(new Rect(0f, chipY, w, chipH), g.playerScore + "  -  " + g.opponentScore, sc);
+            Rect you = new Rect(card.x + card.width * 0.10f, chipY, chipH * 1.5f, chipH);
+            Rect cpu = new Rect(card.x + card.width * 0.90f - chipH * 1.5f, chipY, chipH * 1.5f, chipH);
+            Ui.Nine(Ui.PillRed, you, Ui.PillBorder, Ui.PillPad);
+            Ui.Nine(Ui.PillDark, cpu, Ui.PillBorder, Ui.PillPad);
+            Tracked(you, "YOU", Px(17f, h), Color.white, Px(1.4f, h), TextAnchor.MiddleCenter, true);
+            Tracked(cpu, "CPU", Px(17f, h), new Color(0.85f, 0.90f, 0.97f), Px(1.4f, h), TextAnchor.MiddleCenter, true);
+            Shadow(new Rect(card.x, chipY, card.width, chipH), g.playerScore + "  -  " + g.opponentScore,
+                   Px(46f, h), Color.white, TextAnchor.MiddleCenter, true);
         }
 
-        DrawMenuButton(ResumeRect(w, h), "RESUME", true);
-        DrawMenuButton(RestartRect(w, h), "RESTART", false);
+        DrawMenuButton(ResumeRect(w, h), "RESUME", Ui.PillGreen, w, h);
+        DrawMenuButton(RestartRect(w, h), "RESTART", Ui.PillDark, w, h);
     }
 
     void DrawFullTime(GameBootstrap g, float w, float h)
     {
-        GUI.color = new Color(0.02f, 0.04f, 0.07f, 0.66f);
-        GUI.DrawTexture(new Rect(0, 0, w, h), barTex);
-        GUI.color = Color.white;
+        Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.72f));
 
-        Rect card = new Rect(w * 0.24f, h * 0.12f, w * 0.52f, h * 0.74f);
-        DrawCard(card, new Color(0.04f, 0.07f, 0.12f, 0.94f));
+        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.26f, h * 0.48f), h * 0.11f,
+                             Mathf.Min(w * 0.52f, h * 0.96f), h * 0.74f);
+        Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Label(new Rect(0f, h * 0.18f, w, h * 0.12f), "FULL TIME", h * 0.080f, new Color(1f, 0.86f, 0.20f), true);
-        Label(new Rect(0f, h * 0.33f, w, h * 0.12f), "YOU " + g.playerScore + " - " + g.opponentScore + " CPU",
-              h * 0.062f, Color.white, true);
-        DrawMenuButton(RestartRect(w, h), "PLAY AGAIN", true);
+        Shadow(new Rect(0f, h * 0.165f, w, h * 0.12f), "FULL TIME", Px(76f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
+        Shadow(new Rect(0f, h * 0.315f, w, h * 0.12f), "YOU " + g.playerScore + " - " + g.opponentScore + " CPU",
+               Px(54f, h), Color.white, TextAnchor.MiddleCenter, true);
+
+        DrawMenuButton(RestartRect(w, h), "PLAY AGAIN", Ui.PillGreen, w, h);
     }
 
-    void Label(Rect r, string text, float size, Color color, bool bold)
+    void DrawMenuButton(Rect r, string label, Texture2D pill, float w, float h)
     {
-        GUIStyle st = new GUIStyle(GUI.skin.label);
-        st.alignment = TextAnchor.MiddleCenter;
-        st.fontSize = Mathf.RoundToInt(size);
-        st.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
-        st.normal.textColor = new Color(0f, 0f, 0f, 0.55f);
-        GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, st);
-        st.normal.textColor = color;
-        GUI.Label(r, text, st);
+        Ui.Nine(pill, r, Ui.PillBorder, Ui.PillPad);
+        Tracked(r, label, Px(26f, h), new Color(1f, 1f, 1f, 0.97f), Px(2.2f, h), TextAnchor.MiddleCenter, true);
     }
 
-    void DrawCard(Rect r, Color fill)
+    static void Fill(Rect r, Color c)
     {
-        GUI.color = new Color(0f, 0f, 0f, 0.45f);
-        GUI.DrawTexture(new Rect(r.x + 3f, r.y + 6f, r.width, r.height), cardTex);
-        GUI.color = fill;
-        GUI.DrawTexture(r, cardTex);
-        GUI.color = new Color(1f, 1f, 1f, 0.14f);
-        GUI.DrawTexture(new Rect(r.x + r.width * 0.06f, r.y + 2f, r.width * 0.88f, 2f), barTex);
-        GUI.color = Color.white;
-    }
-
-    void DrawMenuButton(Rect r, string label, bool primary)
-    {
-        GUI.color = new Color(0f, 0f, 0f, 0.40f);
-        GUI.DrawTexture(new Rect(r.x + 2f, r.y + 5f, r.width, r.height), cardTex);
-        GUI.color = primary ? new Color(0.18f, 0.66f, 0.36f, 0.98f) : new Color(0.16f, 0.21f, 0.30f, 0.98f);
-        GUI.DrawTexture(r, cardTex);
-        GUI.color = new Color(1f, 1f, 1f, primary ? 0.35f : 0.20f);
-        GUI.DrawTexture(new Rect(r.x + r.width * 0.08f, r.y + 2f, r.width * 0.84f, 2f), barTex);
-        GUI.color = Color.white;
-
-        GUIStyle st = new GUIStyle(GUI.skin.label);
-        st.alignment = TextAnchor.MiddleCenter;
-        st.fontSize = Mathf.RoundToInt(r.height * 0.40f);
-        st.fontStyle = FontStyle.Bold;
-        st.normal.textColor = new Color(0f, 0f, 0f, 0.45f);
-        GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), label, st);
-        st.normal.textColor = Color.white;
-        GUI.Label(r, label, st);
+        Ui.Fill(r, c);
     }
 }

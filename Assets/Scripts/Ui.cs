@@ -1,0 +1,160 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.Networking;
+
+// The HUD's art. Every plate, panel and glyph on the screen is a designed PNG
+// that ships in StreamingAssets/ui, and the type is a real face that ships in
+// Resources/fonts, so nothing on screen is a shape the game invents at run time:
+// the code only places and tints assets. Assets are authored at twice the size
+// they are drawn at 720p, so they stay sharp on a 1080p phone.
+//
+// Loading is asynchronous because StreamingAssets lives inside the APK on
+// Android. Input never waits for it: the hit rectangles are geometry, so the
+// controls work from the first frame even if a texture is late.
+public static class Ui
+{
+    public static Texture2D PanelScore, Card, PillDark, PillGreen, PillRed;
+    public static Texture2D PlateShoot, PlateDark, StickBase, StickCap;
+    public static Texture2D IconBall, IconChev, IconBolt, IconTarget, IconPause, IconPlay, Dot;
+
+    public static Font Bold, Medium;
+
+    public static bool Ready;
+
+    // Transparent shadow room baked around each shape, as a fraction of the
+    // shape's own size. Drawn rects are inflated by it so the visible disc
+    // lands exactly on its hit circle.
+    public const float PlatePad = 23f / 144f;
+    public const float StickPad = 22f / 168f;
+    public const float CapPad = 14f / 64f;
+
+    // 9-slice borders and shadow room in texture pixels. Nine() takes the
+    // visible rectangle, so these are what let the corner radius stay right at
+    // any size instead of shrinking with the whole texture.
+    public const float PanelScoreBorder = 44f, PanelScorePad = 24f;
+    public const float CardBorder = 48f, CardPad = 20f;
+    public const float PillBorder = 51f, PillPad = 18f;
+
+    static int ok, failed;
+
+    public static void Load(MonoBehaviour host)
+    {
+        Bold = Resources.Load<Font>("fonts/Rajdhani-Bold");
+        Medium = Resources.Load<Font>("fonts/Rajdhani-Medium");
+        if (Bold == null) Bold = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (Medium == null) Medium = Bold;
+        Debug.Log("UI_FONT bold=" + (Bold != null) + " medium=" + (Medium != null));
+        host.StartCoroutine(LoadAll());
+    }
+
+    static IEnumerator LoadAll()
+    {
+        yield return One("panel_score", delegate (Texture2D t) { PanelScore = t; });
+        yield return One("card", delegate (Texture2D t) { Card = t; });
+        yield return One("pill_dark", delegate (Texture2D t) { PillDark = t; });
+        yield return One("pill_green", delegate (Texture2D t) { PillGreen = t; });
+        yield return One("pill_red", delegate (Texture2D t) { PillRed = t; });
+        yield return One("plate_shoot", delegate (Texture2D t) { PlateShoot = t; });
+        yield return One("plate_dark", delegate (Texture2D t) { PlateDark = t; });
+        yield return One("stick_base", delegate (Texture2D t) { StickBase = t; });
+        yield return One("stick_cap", delegate (Texture2D t) { StickCap = t; });
+        yield return One("icon_ball", delegate (Texture2D t) { IconBall = t; });
+        yield return One("icon_chev", delegate (Texture2D t) { IconChev = t; });
+        yield return One("icon_bolt", delegate (Texture2D t) { IconBolt = t; });
+        yield return One("icon_target", delegate (Texture2D t) { IconTarget = t; });
+        yield return One("icon_pause", delegate (Texture2D t) { IconPause = t; });
+        yield return One("icon_play", delegate (Texture2D t) { IconPlay = t; });
+        yield return One("dot", delegate (Texture2D t) { Dot = t; });
+        Ready = failed == 0;
+        Debug.Log("UI_TEX ok=" + ok + " failed=" + failed + " ready=" + Ready);
+    }
+
+    static IEnumerator One(string name, System.Action<Texture2D> done)
+    {
+        string url = Application.streamingAssetsPath + "/ui/" + name + ".png";
+        using (UnityWebRequest req = UnityWebRequest.Get(url))
+        {
+            yield return req.SendWebRequest();
+            if (req.result != UnityWebRequest.Result.Success)
+            {
+                failed++;
+                Debug.Log("UI_TEX_FAILED " + name + " " + req.error);
+                yield break;
+            }
+            Texture2D t = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            if (!t.LoadImage(req.downloadHandler.data))
+            {
+                failed++;
+                Debug.Log("UI_TEX_DECODE_FAILED " + name);
+                yield break;
+            }
+            t.wrapMode = TextureWrapMode.Clamp;
+            t.filterMode = FilterMode.Bilinear;
+            ok++;
+            done(t);
+        }
+    }
+
+    // ---------- drawing ----------
+
+    public static void Fill(Rect r, Color c)
+    {
+        GUI.color = c;
+        GUI.DrawTexture(r, Texture2D.whiteTexture);
+        GUI.color = Color.white;
+    }
+
+    // Draws a rounded panel as a 9-slice, so the corners keep their radius
+    // whatever size the panel is stretched to. visible is the rectangle the
+    // panel should cover; border and pad are in texture pixels.
+    public static void Nine(Texture2D t, Rect visible, float border, float pad)
+    {
+        if (t == null || visible.width <= 0f || visible.height <= 0f) return;
+        // The rect that gets drawn includes the shadow room baked around the
+        // panel; the visible panel is inset from it.
+        float sx = visible.width / (t.width - 2f * pad);
+        float sy = visible.height / (t.height - 2f * pad);
+        Rect r = new Rect(visible.x - pad * sx, visible.y - pad * sy,
+                          visible.width + 2f * pad * sx, visible.height + 2f * pad * sy);
+        // Each slice keeps its share of the texture, so the slices always tile
+        // exactly. A pill's straight middle is zero tall, and it has to stay
+        // zero tall here too, or the two caps part and leave a seam.
+        float bx = r.width * border / t.width;
+        float by = r.height * border / t.height;
+        float[] sx0 = { 0f, border, t.width - border };
+        float[] sw = { border, t.width - 2f * border, border };
+        float[] sy0 = { 0f, border, t.height - border };
+        float[] sh = { border, t.height - 2f * border, border };
+        float[] dx = { r.x, r.x + bx, r.x + r.width - bx };
+        float[] dw = { bx, r.width - 2f * bx, bx };
+        float[] dy = { r.y, r.y + by, r.y + r.height - by };
+        float[] dh = { by, r.height - 2f * by, by };
+        for (int i = 0; i < 3; i++)
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                if (sw[i] <= 0f || sh[j] <= 0f || dw[i] <= 0f || dh[j] <= 0f) continue;
+                // texture v runs up, screen y runs down
+                GUI.DrawTextureWithTexCoords(
+                    new Rect(dx[i], dy[j], dw[i], dh[j]), t,
+                    new Rect(sx0[i] / t.width, (t.height - sy0[j] - sh[j]) / t.height,
+                             sw[i] / t.width, sh[j] / t.height));
+            }
+        }
+    }
+
+    // A round plate: the texture carries its own shadow, so the drawn rect is
+    // inflated by pad and the visible disc keeps the diameter asked for.
+    public static void Disc(Texture2D t, Vector2 centre, float dia, float pad)
+    {
+        if (t == null) return;
+        float full = dia * (1f + 2f * pad);
+        GUI.DrawTexture(new Rect(centre.x - full * 0.5f, centre.y - full * 0.5f, full, full), t);
+    }
+
+    public static void Icon(Texture2D t, Vector2 centre, float size)
+    {
+        if (t == null) return;
+        GUI.DrawTexture(new Rect(centre.x - size * 0.5f, centre.y - size * 0.5f, size, size), t);
+    }
+}

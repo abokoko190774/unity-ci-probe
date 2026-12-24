@@ -71,13 +71,15 @@ SW=${SW:-1280}
 SH=${SH:-720}
 echo "== screen ${SW}x${SH}"
 
-# The controls: a floating joystick bottom left, three plates on the right.
-J_X=$((SW * 155 / 1000)); J_Y=$((SH * 775 / 1000)); JR=$((SH * 95 / 1000))
-SH_X=$((SW * 885 / 1000)); SH_Y=$((SH * 800 / 1000))
-PA_X=$((SW * 750 / 1000)); PA_Y=$((SH * 665 / 1000))
-SK_X=$((SW * 752 / 1000)); SK_Y=$((SH * 868 / 1000))
-P_X=$((SW - SH * 85 / 2000 - SH * 30 / 1000))
-P_Y=$((SH * 35 / 1000 + SH * 42 / 1000))
+# The controls: a floating joystick bottom left, an arc of plates around the
+# right thumb, and the pause button in the top right corner. These are the
+# positions the HUD lays out in Hud.cs (quoted at 720p and scaled by height).
+J_X=$((SH * 225 / 1000)); J_Y=$((SH * 761 / 1000)); JR=$((SH * 54 / 1000))
+SH_X=$((SW - SH * 130 / 1000)); SH_Y=$((SH * 588 / 1000))
+PA_X=$((SW - SH * 288 / 1000)); PA_Y=$((SH * 624 / 1000))
+SK_X=$((SW - SH * 248 / 1000)); SK_Y=$((SH * 486 / 1000))
+P_X=$((SW - SH * 51 / 1000))
+P_Y=$((SH * 51 / 1000))
 echo "== joystick $J_X,$J_Y r=$JR shoot $SH_X,$SH_Y pass $PA_X,$PA_Y skill $SK_X,$SK_Y pause $P_X,$P_Y"
 
 tap() { adb shell input swipe "$1" "$2" "$1" "$2" 110; }
@@ -90,6 +92,7 @@ tap $((SW / 2)) $((SH / 2))
 sleep 2
 adb logcat -d | grep -q "MATCH_START" && echo "MATCH_STARTED_ON_TAP" || echo "MATCH_DID_NOT_START"
 adb exec-out screencap -p > frames/01_kickoff.png
+adb logcat -d | grep -E "UI_TEX|UI_FONT" || echo "NO_UI_ASSET_LOG"
 
 echo "== pause screen"
 tap "$P_X" "$P_Y"
