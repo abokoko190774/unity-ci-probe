@@ -15,6 +15,8 @@ public class Env : MonoBehaviour
     GameBootstrap g;
     Texture2D asphalt;
     Texture2D concrete;
+    Texture2D pitch;
+    Texture2D netTex;
 
     public void Init(GameBootstrap boot, bool withStadium)
     {
@@ -34,28 +36,50 @@ public class Env : MonoBehaviour
 
     IEnumerator LoadTextures()
     {
+        yield return LoadOne("tex/pitch.png", delegate (Texture2D t) { pitch = t; });
+        yield return LoadOne("tex/net.png", delegate (Texture2D t) { netTex = t; });
         yield return LoadOne("tex/asphalt.jpg", delegate (Texture2D t) { asphalt = t; });
         yield return LoadOne("tex/concrete.jpg", delegate (Texture2D t) { concrete = t; });
 
+        // The pitch is a designed turf texture, not a tinted photograph: the
+        // court is eight 3 m panels, so one tile across each panel makes 1.5 m
+        // mowing stripes that line up from panel to panel.
+        if (pitch != null)
+        {
+            pitch.filterMode = FilterMode.Trilinear;
+            Apply(g.courtMat, pitch, new Vector2(1f, 6f));
+            Apply(g.courtMat2, pitch, new Vector2(1f, 6f));
+            g.courtMat.color = Color.white;
+            g.courtMat2.color = new Color(0.97f, 0.99f, 0.97f);
+        }
+        if (netTex != null)
+        {
+            netTex.filterMode = FilterMode.Trilinear;
+            for (int i = 0; i < GameBootstrap.NetMats.Count; i++)
+                GameBootstrap.NetMats[i].mainTexture = netTex;
+            Debug.Log("ENV_NET panels=" + GameBootstrap.NetMats.Count + " " + netTex.width + "x" + netTex.height);
+        }
+
         if (asphalt != null)
         {
-            // The panels are about three metres by fourteen; four repeats each
-            // way puts the grain at roughly a hand's width, which is what makes
-            // a surface read as a surface instead of a colour.
-            // The asphalt photograph is dark; lifting the tint keeps the grain
-            // but stops the pitch reading as a black hole on a phone screen.
-            Apply(g.courtMat, asphalt, new Vector2(4f, 3f));
-            Apply(g.courtMat2, asphalt, new Vector2(4f, 3f));
+            // Outside the cage only. The court itself is turf above; if the turf
+            // failed to load this keeps the pitch from reading as a flat colour.
             Apply(g.baseMat, asphalt, new Vector2(6f, 6f));
-            g.courtMat.color = new Color(0.86f, 0.89f, 0.95f);
-            g.courtMat2.color = new Color(0.92f, 0.95f, 1f);
+            if (pitch == null)
+            {
+                Apply(g.courtMat, asphalt, new Vector2(4f, 3f));
+                Apply(g.courtMat2, asphalt, new Vector2(4f, 3f));
+                g.courtMat.color = new Color(0.86f, 0.89f, 0.95f);
+                g.courtMat2.color = new Color(0.92f, 0.95f, 1f);
+            }
         }
         if (concrete != null)
         {
             Apply(g.wallMat, concrete, new Vector2(4f, 2f));
             Apply(g.fenceMat, concrete, new Vector2(6f, 2f));
         }
-        Debug.Log("ENV_TEX asphalt=" + (asphalt != null) + " concrete=" + (concrete != null));
+        Debug.Log("ENV_TEX pitch=" + (pitch != null) + " net=" + (netTex != null) +
+                  " asphalt=" + (asphalt != null) + " concrete=" + (concrete != null));
     }
 
     IEnumerator LoadOne(string rel, System.Action<Texture2D> done)

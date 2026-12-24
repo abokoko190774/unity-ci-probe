@@ -241,7 +241,10 @@ public class PlayerVisual : MonoBehaviour
         if (matName.Contains("linen") || matName.Contains("collar")) return new Color(0.92f, 0.88f, 0.79f);
         if (matName.Contains("brow")) return new Color(0.11f, 0.045f, 0.02f);
         if (matName.Contains("shirt") || matName.Contains("tee")) return kit;
-        if (matName.Contains("trouser") || matName.Contains("short")) return kit * 0.72f;
+        // Shorts near white rather than a darker shade of the shirt: at this
+        // camera distance a red-on-red or blue-on-blue kit reads as one blob,
+        // while red-and-white against blue-and-white reads as two teams.
+        if (matName.Contains("trouser") || matName.Contains("short")) return Color.Lerp(kit, Color.white, 0.86f);
         return new Color(0.8f, 0.8f, 0.8f);
     }
 

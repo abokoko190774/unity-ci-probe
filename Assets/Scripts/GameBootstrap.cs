@@ -33,6 +33,10 @@ public class GameBootstrap : MonoBehaviour
     float celebrateTimer;
     float shake;
     public static Texture2D BallTexture;
+
+    // Net panels each own a material instance (their tiling differs), so they
+    // are collected here for Env to hand the texture to once it has loaded.
+    public static readonly System.Collections.Generic.List<Material> NetMats = new System.Collections.Generic.List<Material>();
     public int playerScore;
     public int opponentScore;
     public float matchLength = 120f;
@@ -245,7 +249,19 @@ public class GameBootstrap : MonoBehaviour
         ballMat = NewMat(new Color(0.98f, 0.98f, 0.95f), 0.30f);
         BallTexture = MakeBallTexture(128);
         ballMat.mainTexture = BallTexture;
-        netMat = NewMat(new Color(0.90f, 0.92f, 0.90f), 0.02f);
+        // The net is a textured panel with an alpha cutout, not a lattice of
+        // thin cubes: a hundred 3 cm cubes aliased into a white scribble at this
+        // camera distance. The cutout keeps it see-through and sorts correctly.
+        netMat = NewMat(new Color(0.88f, 0.90f, 0.86f), 0.06f);
+        netMat.SetFloat("_Mode", 1f);
+        netMat.SetOverrideTag("RenderType", "TransparentCutout");
+        netMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+        netMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
+        netMat.SetInt("_ZWrite", 1);
+        netMat.EnableKeyword("_ALPHATEST_ON");
+        netMat.DisableKeyword("_ALPHABLEND_ON");
+        netMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+        if (netMat.HasProperty("_Cutoff")) netMat.SetFloat("_Cutoff", 0.35f);
         homeMat = NewMat(new Color(0.86f, 0.14f, 0.14f), 0.15f);
         awayMat = NewMat(new Color(0.13f, 0.32f, 0.88f), 0.15f);
         skinMat = NewMat(new Color(0.85f, 0.68f, 0.52f), 0.10f);
@@ -446,14 +462,15 @@ public class GameBootstrap : MonoBehaviour
         float backX = lineX + sign * GoalDepth;
         float midX = lineX + sign * GoalDepth * 0.5f;
 
-        NetPanelZY(root.transform, "NetBack", new Vector3(backX, GoalHeight * 0.5f, 0f),
-            new Vector3(0.06f, GoalHeight, GoalHalfWidth * 2f), 16, 6);
-        NetPanelXY(root.transform, "NetSideA", new Vector3(midX, GoalHeight * 0.5f, GoalHalfWidth),
-            new Vector3(GoalDepth, GoalHeight, 0.06f), 7, 6);
-        NetPanelXY(root.transform, "NetSideB", new Vector3(midX, GoalHeight * 0.5f, -GoalHalfWidth),
-            new Vector3(GoalDepth, GoalHeight, 0.06f), 7, 6);
-        NetPanelXZ(root.transform, "NetRoof", new Vector3(midX, GoalHeight, 0f),
-            new Vector3(GoalDepth, 0.06f, GoalHalfWidth * 2f), 7, 16);
+        // Back, two sides and the roof; the thin axis is the way each one faces.
+        NetPanel(root.transform, "NetBack", new Vector3(backX, GoalHeight * 0.5f, 0f),
+            new Vector3(0.02f, GoalHeight, GoalHalfWidth * 2f));
+        NetPanel(root.transform, "NetSideA", new Vector3(midX, GoalHeight * 0.5f, GoalHalfWidth),
+            new Vector3(GoalDepth, GoalHeight, 0.02f));
+        NetPanel(root.transform, "NetSideB", new Vector3(midX, GoalHeight * 0.5f, -GoalHalfWidth),
+            new Vector3(GoalDepth, GoalHeight, 0.02f));
+        NetPanel(root.transform, "NetRoof", new Vector3(midX, GoalHeight, 0f),
+            new Vector3(GoalDepth, 0.02f, GoalHalfWidth * 2f));
 
         GameObject trig = new GameObject(sign > 0f ? "GoalTriggerRight" : "GoalTriggerLeft");
         trig.transform.SetParent(root.transform, true);
@@ -483,49 +500,26 @@ public class GameBootstrap : MonoBehaviour
         Prim(PrimitiveType.Cube, "net", pos, size, Quaternion.identity, netMat, false).transform.SetParent(parent, true);
     }
 
-    void NetPanelZY(Transform parent, string name, Vector3 center, Vector3 size, int cols, int rows)
-    {
-        GameObject go = NetRoot(parent, name, center, size);
-        for (int i = 0; i <= cols; i++)
-        {
-            float z = center.z - size.z * 0.5f + size.z * (float)i / (float)cols;
-            Strip(go.transform, new Vector3(center.x, center.y, z), new Vector3(0.03f, size.y, 0.03f));
-        }
-        for (int j = 0; j <= rows; j++)
-        {
-            float y = center.y - size.y * 0.5f + size.y * (float)j / (float)rows;
-            Strip(go.transform, new Vector3(center.x, y, center.z), new Vector3(0.03f, 0.03f, size.z));
-        }
-    }
+    // One mesh square is 10 cm, and the net texture holds four of them a tile,
+    // so a panel asks for its size divided by 0.4 m. Whichever axis is thin is
+    // the one the panel faces along.
+    const float NetTileMetres = 0.4f;
 
-    void NetPanelXY(Transform parent, string name, Vector3 center, Vector3 size, int cols, int rows)
+    void NetPanel(Transform parent, string name, Vector3 center, Vector3 size)
     {
-        GameObject go = NetRoot(parent, name, center, size);
-        for (int i = 0; i <= cols; i++)
-        {
-            float x = center.x - size.x * 0.5f + size.x * (float)i / (float)cols;
-            Strip(go.transform, new Vector3(x, center.y, center.z), new Vector3(0.03f, size.y, 0.03f));
-        }
-        for (int j = 0; j <= rows; j++)
-        {
-            float y = center.y - size.y * 0.5f + size.y * (float)j / (float)rows;
-            Strip(go.transform, new Vector3(center.x, y, center.z), new Vector3(size.x, 0.03f, 0.03f));
-        }
-    }
-
-    void NetPanelXZ(Transform parent, string name, Vector3 center, Vector3 size, int cols, int rows)
-    {
-        GameObject go = NetRoot(parent, name, center, size);
-        for (int i = 0; i <= cols; i++)
-        {
-            float x = center.x - size.x * 0.5f + size.x * (float)i / (float)cols;
-            Strip(go.transform, new Vector3(x, center.y, center.z), new Vector3(0.03f, 0.03f, size.z));
-        }
-        for (int j = 0; j <= rows; j++)
-        {
-            float z = center.z - size.z * 0.5f + size.z * (float)j / (float)rows;
-            Strip(go.transform, new Vector3(center.x, center.y, z), new Vector3(size.x, 0.03f, 0.03f));
-        }
+        GameObject holder = NetRoot(parent, name, center, size);
+        GameObject quad = Prim(PrimitiveType.Cube, "net", center, size, Quaternion.identity, netMat, false);
+        quad.transform.SetParent(holder.transform, true);
+        Renderer r = quad.GetComponent<Renderer>();
+        if (r == null) return;
+        Vector2 tiling;
+        if (size.x <= size.y && size.x <= size.z) tiling = new Vector2(size.z, size.y);
+        else if (size.z <= size.x && size.z <= size.y) tiling = new Vector2(size.x, size.y);
+        else tiling = new Vector2(size.x, size.z);
+        Material m = new Material(netMat);
+        m.mainTextureScale = tiling / NetTileMetres;
+        r.sharedMaterial = m;
+        NetMats.Add(m);
     }
 
     // ---------- ball ----------
