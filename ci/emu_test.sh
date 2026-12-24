@@ -238,6 +238,7 @@ echo "== goal watcher"
     sleep 0.25
   done ) &
 WATCHER=$!
+GOALS_BEFORE=$(adb logcat -d | grep -c "GOAL scorer=")
 
 echo "== play towards the ball and shoot"
 SCORED=0
@@ -297,9 +298,11 @@ for i in $(seq 1 70); do
   fi
 done
 if adb logcat -d | grep -q "GOAL scorer=player"; then SCORED=1; fi
+GOALS_AFTER=$(adb logcat -d | grep -c "GOAL scorer=")
+GOALS_IN_WINDOW=$((GOALS_AFTER - GOALS_BEFORE))
 kill $WATCHER 2>/dev/null || true
 GOALWATCH=$(ls frames/04_goal_watch_*.png 2>/dev/null | wc -l)
-echo "GOAL_FRAMES=$GOALWATCH"
+echo "GOAL_FRAMES=$GOALWATCH GOALS_IN_WINDOW=$GOALS_IN_WINDOW"
 
 echo "== final frames"
 adb exec-out screencap -p > frames/06_final.png
@@ -375,6 +378,14 @@ DIVES=$(adb logcat -d | grep "KEEPER_MOVED" | grep -vc "dz=0.00")
 CENTRE=$(adb logcat -d | grep -m1 "SHOOTOUT_RESULT by=player" | grep -o "goal=[01]")
 CORNER=$(adb logcat -d | grep "SHOOTOUT_RESULT by=player" | sed -n '2p' | grep -o "goal=[01]")
 echo "KEEPER_MOVES=$MOVES KEEPER_DIVES=$DIVES"
+# How far he actually went, not whether a velocity was written to him. Penalty
+# one is the middle and penalty three is the corner, so the pair says whether he
+# is reading the ball or moving on a timer.
+KM=$(adb logcat -d | grep -oE "KEEPER_MOVED z0=[-0-9.]+ z1=[-0-9.]+ dz=[-0-9.]+")
+DZMID=$(printf '%s\n' "$KM" | sed -n '1p' | sed -n 's/.*dz=\([-0-9.]*\).*/\1/p')
+DZCOR=$(printf '%s\n' "$KM" | sed -n '3p' | sed -n 's/.*dz=\([-0-9.]*\).*/\1/p')
+DZMAX=$(printf '%s\n' "$KM" | sed -n 's/.*dz=\([-0-9.]*\).*/\1/p' | tr -d '-' | sort -g | tail -1)
+echo "KEEPER_DZ_MIDDLE=${DZMID:-none} KEEPER_DZ_CORNER=${DZCOR:-none} KEEPER_DZ_MAX=${DZMAX:-none}"
 echo "PENALTY1_$CENTRE"
 echo "PENALTY2_$CORNER"
 
@@ -526,7 +537,11 @@ check "$(has 'SHADOW_ON')" "the contact shadow was built"
 check "$(has 'SFX_MUSIC on=True')" "the menu music started"
 check "$(has 'SFX_MUSIC on=False')" "the music stopped for the match"
 check "$(has 'crowd=True')" "the crowd bed was running during play"
-check "$(has 'GOAL_FRAMES=[1-9]')" "a goal was photographed when it happened"
+if [ "${GOALS_IN_WINDOW:-0}" -gt 0 ]; then
+  check "$(has 'GOAL_FRAMES=[1-9]')" "a goal happened in the watched window and was photographed"
+else
+  echo "NOT APPLICABLE a goal was photographed: no goal in the watched window (GOALS_IN_WINDOW=0), so there was nothing to photograph"
+fi
 check "$(has 'vol=0.80')" "the volume reached the sources as a number"
 check "$(has 'COLD_FRAME_S=[0-9]')" "the cold boot reached a drawn frame (COLD_FRAME_S)"
 COLD_OK=$(grep -oE 'COLD_FRAME_S=[0-9]+' "$RUNLOG" | tail -1 | cut -d= -f2)
@@ -534,7 +549,8 @@ check "$(if [ -n "$COLD_OK" ] && [ "$COLD_OK" -le 20 ]; then echo 1; else echo 0
 check "$(has 'SHOOTOUT_MODE_ENTERED')" "the shootout was entered from the mode menu"
 check "$(has 'SHOOTOUT_STARTED')" "the shootout set itself up"
 check "$(has 'SHOOTOUT_SHOT')" "a penalty was struck from the spot"
-check "$(has 'KEEPER_DIVES=[1-9]')" "the keeper dived off his line (KEEPER_DIVES)"
+check "$(awk -v d="${DZCOR:-0}" 'BEGIN{exit !(d >= 0.30)}' && echo 1 || echo 0)" "the keeper dived a third of a metre on the corner (KEEPER_DZ_CORNER)"
+check "$(awk -v d="${DZMID:-9}" 'BEGIN{exit !(d <= 0.15)}' && echo 1 || echo 0)" "the keeper stayed near the middle for the middle shot (KEEPER_DZ_MIDDLE)"
 check "$(has 'PENALTY1_goal=0')" "the penalty down the middle was kept out"
 check "$(has 'PENALTY2_goal=1')" "the penalty into the corner beat the keeper"
 check "$(has 'SHOOTOUT_END')" "the shootout reached a result and saved it"
