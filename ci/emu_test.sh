@@ -165,6 +165,7 @@ tap "$P_X" "$P_Y"
 sleep 1
 adb exec-out screencap -p > frames/02b_pause.png
 adb logcat -d | grep -q "MATCH_PAUSE paused=True" && echo "PAUSE_SHOWN" || echo "PAUSE_FAILED"
+adb logcat -d | grep -o "PAUSE_MENU items=[a-z,]*" | tail -1
 tap $((SW / 2)) $((SH * 575 / 1000))
 sleep 1
 adb logcat -d | grep -q "MATCH_PAUSE paused=False" && echo "RESUMED" || echo "RESUME_FAILED"
@@ -408,7 +409,7 @@ check "$(has 'SKILL_SHOWN')" "the skill fired"
 check "$(hasnt 'SKILL_FAILED')" "the skill did not fail"
 check "$(has 'FOCUS_OK\|FOCUS_REGAINED')" "the game had focus when it was photographed"
 check "$(hasnt 'FOCUS_UNRECOVERED')" "focus was never lost for good"
-check "$(has 'BALL_RESTED_IN_NET')" "the net held the ball at least once"
+check "$(has 'rested=[1-9]')" "the net held the ball at least once (rested=N)"
 check "$(has 'CORNER_TEST_RESULT')" "the corner test reported"
 check "$(has 'SOCKS_ON_SHOWN')" "the sock toggle built and showed the socks"
 check "$(hasnt 'SOCKS_TOGGLE_FAILED')" "the sock toggle did not fail"

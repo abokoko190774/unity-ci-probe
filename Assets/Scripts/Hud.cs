@@ -89,28 +89,28 @@ public class Hud : MonoBehaviour
     static Rect ModeRect(int i, float w, float h)
     {
         float bw = Mathf.Min(w * 0.52f, h * 0.90f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * (0.34f + i * 0.13f), bw, h * 0.105f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * (0.29f + i * 0.145f), bw, h * 0.10f);
     }
 
     static Rect SettingsRect(float w, float h)
     {
         float bw = Mathf.Min(w * 0.52f, h * 0.90f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * (0.73f), bw, h * 0.095f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * 0.775f, bw, h * 0.095f);
     }
 
     static Rect PauseSettingsRect(float w, float h)
     {
-        return new Rect(w * 0.5f - h * 0.22f, h * 0.775f, h * 0.21f, h * 0.09f);
+        return new Rect(w * 0.5f - h * 0.22f, h * 0.675f, h * 0.21f, h * 0.09f);
     }
 
     static Rect PauseNewGameRect(float w, float h)
     {
-        return new Rect(w * 0.5f + h * 0.01f, h * 0.775f, h * 0.21f, h * 0.09f);
+        return new Rect(w * 0.5f + h * 0.01f, h * 0.675f, h * 0.21f, h * 0.09f);
     }
 
     static Rect PauseExitRect(float w, float h)
     {
-        return new Rect(w * 0.5f - h * 0.10f, h * 0.885f, h * 0.20f, h * 0.08f);
+        return new Rect(w * 0.5f - h * 0.10f, h * 0.800f, h * 0.20f, h * 0.08f);
     }
 
     static Rect ConfirmYesRect(float w, float h)
@@ -149,12 +149,12 @@ public class Hud : MonoBehaviour
 
     static Rect ResumeRect(float w, float h)
     {
-        return new Rect(w * 0.5f - h * 0.22f, h * 0.52f, h * 0.44f, h * 0.11f);
+        return new Rect(w * 0.5f - h * 0.22f, h * 0.42f, h * 0.44f, h * 0.10f);
     }
 
     static Rect RestartRect(float w, float h)
     {
-        return new Rect(w * 0.5f - h * 0.22f, h * 0.66f, h * 0.44f, h * 0.11f);
+        return new Rect(w * 0.5f - h * 0.22f, h * 0.545f, h * 0.44f, h * 0.10f);
     }
 
     static Rect MapCard(float w, float h)
@@ -774,8 +774,8 @@ public class Hud : MonoBehaviour
         }
         Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.72f));
 
-        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.23f, h * 0.42f), h * 0.11f,
-                             Mathf.Min(w * 0.46f, h * 0.84f), h * 0.74f);
+        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.23f, h * 0.42f), h * 0.09f,
+                             Mathf.Min(w * 0.46f, h * 0.84f), h * 0.84f);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
         Shadow(new Rect(0f, h * 0.145f, w, h * 0.10f), "PAUSED", Px(64f, h), Color.white, TextAnchor.MiddleCenter, true);
@@ -867,13 +867,13 @@ public class Hud : MonoBehaviour
         {
             Rect r = ModeRect(i, w, h);
             DrawMenuButton(r, names[i], i == 0 ? Ui.PillGreen : Ui.PillDark, w, h);
-            Tracked(new Rect(r.x, r.y + r.height * 0.72f, r.width, r.height * 0.4f), lines[i], Px(13f, h),
+            Tracked(new Rect(r.x, r.y + r.height * 1.06f, r.width, r.height * 0.4f), lines[i], Px(13f, h),
                     new Color(0.80f, 0.86f, 0.94f, 0.92f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
         }
 
         string best = "BEST ROUND " + Progress.RoundName(Progress.BestRound) +
                       "   BEST SHOOTOUT " + Progress.BestShootout;
-        Tracked(new Rect(0f, h * 0.795f, w, h * 0.05f), best, Px(14f, h),
+        Tracked(new Rect(0f, h * 0.700f, w, h * 0.05f), best, Px(14f, h),
                 new Color(0.62f, 0.70f, 0.82f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
 
         DrawMenuButton(SettingsRect(w, h), "SETTINGS", Ui.PillDark, w, h);
