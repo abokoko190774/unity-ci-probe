@@ -83,6 +83,7 @@ public class GameBootstrap : MonoBehaviour
     float cornerMinRoom;
     int cornerView;
     bool cornerResultLogged;
+    bool cornerSteppedBack;
     Vector3 cornerPoint;
     PlayerController cornerA, cornerB;
 
@@ -700,17 +701,16 @@ public class GameBootstrap : MonoBehaviour
             // what the first attempt showed: backs and a sliver of ball.
             if (cornerView == 1)
             {
-                // From inside the pitch, off the corner's diagonal and above the
-                // pressers, looking down into the pocket.
-                cam.transform.position = cp + new Vector3(2.4f, 3.0f, -2.4f);
+                // Low and close, three-quarter into the pocket. The pressers have
+                // stepped back by now, so nothing is between the lens and the ball.
+                cam.transform.position = cp + new Vector3(1.6f, 1.5f, -1.6f);
                 cam.transform.LookAt(cp + new Vector3(0f, 0.10f, 0f));
             }
             else
             {
-                // From above the side netting, outside the touchline, looking down
-                // and in, so the goal's back panel is behind the camera instead of
-                // filling the frame the way it did from behind the goal.
-                cam.transform.position = cp + new Vector3(0.8f, 2.6f, 3.0f);
+                // Over the side netting, outside the touchline, looking down and in
+                // at the ball where it rests against the netting.
+                cam.transform.position = cp + new Vector3(0.3f, 1.7f, 2.0f);
                 cam.transform.LookAt(cp + new Vector3(0f, 0.10f, 0f));
             }
             return;
@@ -1090,6 +1090,7 @@ public class GameBootstrap : MonoBehaviour
         cornerMaxDist = 0f;
         cornerMinRoom = 99f;
         cornerResultLogged = false;
+        cornerSteppedBack = false;
         cornerView = 0;
         cornerTimer = 0f;
         cornerLogTimer = 0f;
@@ -1143,11 +1144,24 @@ public class GameBootstrap : MonoBehaviour
                       " room=" + WallRoom(ball.position).ToString("F2"));
         }
 
+        // The two pressers stand exactly where a camera would have to be, which
+        // is why two earlier attempts photographed their backs. They step back
+        // after the result is taken - the measurement is already logged by then,
+        // so this changes the photograph and not the physics.
+        if (cornerTimer > 5.2f && !cornerSteppedBack)
+        {
+            cornerSteppedBack = true;
+            if (cornerA != null) cornerA.ResetTo(cornerPoint + new Vector3(2.2f, 0.69f, 0f));
+            if (cornerB != null) cornerB.ResetTo(cornerPoint + new Vector3(0f, 0.69f, -2.2f));
+            Debug.Log("CORNER_STEPBACK pressers clear of the camera ball=" + Fmt(ball.position) +
+                      " room=" + WallRoom(ball.position).ToString("F2"));
+        }
+
         // Close in on the pocket as the result is taken, and hold two angles so
         // the frames show the ball resting against the net from inside the pitch
         // and from outside through the side netting.
-        int wantView = cornerTimer < 4.5f ? 0 : (cornerTimer < 7.0f ? 1 : 2);
-        if (wantView != cornerView && cornerTimer >= 4.5f)
+        int wantView = cornerTimer < 5.4f ? 0 : (cornerTimer < 7.2f ? 1 : 2);
+        if (wantView != cornerView && cornerTimer >= 5.4f)
         {
             cornerView = wantView;
             Debug.Log("CORNER_CLOSEUP view=" + (cornerView == 1 ? "A_inside" : "B_outside") +

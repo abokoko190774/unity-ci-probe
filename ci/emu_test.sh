@@ -222,6 +222,13 @@ for i in $(seq 1 10); do
   if adb logcat -d | grep -q "CORNER_TEST_RESULT"; then break; fi
   sleep 1
 done
+# Wait for the first close angle rather than capturing the moment the result is
+# logged: the pressers step back in between, and a frame taken during that is a
+# picture of two players walking away.
+for i in $(seq 1 8); do
+  if adb logcat -d | grep -q "CORNER_CLOSEUP view=A_inside"; then break; fi
+  sleep 1
+done
 adb exec-out screencap -p > frames/10_corner_end.png
 # The test holds two close angles on the pocket after the result, so the frames
 # show the ball resting against the net rather than only approaching it.
