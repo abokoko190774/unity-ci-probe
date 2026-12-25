@@ -270,8 +270,15 @@ public class Shootout : MonoBehaviour
             aimMat.EnableKeyword("_EMISSION");
             aimMat.SetColor("_EmissionColor", new Color(1f, 0.78f, 0.18f) * 0.9f);
         }
-        aimVert = ReticleBar("aim_v", new Vector3(0.05f, 0.42f, 0.06f));
-        aimHoriz = ReticleBar("aim_h", new Vector3(0.05f, 0.06f, 0.42f));
+        // Drawn over everything: the keeper stands between the lens and the
+        // goal, so a reticle that obeys depth sits behind his chest exactly when
+        // the shot is going at him. The aim has to be readable while he is in
+        // the way, not only after he has dived out of it.
+        if (aimMat.HasProperty("_ZTest"))
+            aimMat.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Always);
+        aimMat.renderQueue = 3100;
+        aimVert = ReticleBar("aim_v", new Vector3(0.06f, 0.50f, 0.06f));
+        aimHoriz = ReticleBar("aim_h", new Vector3(0.06f, 0.06f, 0.50f));
         aimBar.SetActive(false);
     }
 
