@@ -1017,7 +1017,7 @@ public class Hud : MonoBehaviour
                     Px(14f, h), stateCol, Px(1.6f, h), TextAnchor.MiddleRight, false);
         }
 
-        Tracked(new Rect(0f, h * 0.635f, w, h * 0.030f), "win and you go through   lose and the run ends",
+        Tracked(new Rect(0f, h * 0.635f, w, h * 0.030f), "win to go through   a draw or a loss ends the run",
                 Px(13f, h), new Color(0.72f, 0.80f, 0.90f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
 
         DrawMenuButton(TournPlayRect(w, h), cur == 0 ? "START ROUND ONE" : "PLAY ROUND " + cur, Ui.PillGreen, w, h);
