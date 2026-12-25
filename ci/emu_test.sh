@@ -164,6 +164,9 @@ echo "== joystick $J_X,$J_Y r=$JR shoot $SH_X,$SH_Y pass $PA_X,$PA_Y skill $SK_X
 
 tap() { adb shell input swipe "$1" "$2" "$1" "$2" 110; }
 steer() { adb shell input swipe "$J_X" "$J_Y" $((J_X + $1)) $((J_Y - $2)) "$3"; }
+# Aiming is a drag on the pitch: from the middle of the frame toward a corner,
+# released. dx/dy are percent of the screen, so drag_aim 14 10 is right and high.
+drag_aim() { adb shell input swipe $((SW * 50 / 100)) $((SH * 58 / 100)) $((SW * (50 + $1) / 100)) $((SH * (58 - $2) / 100)) 450; }
 
 echo "== start screen"
 ensure_focus start_screen
@@ -383,11 +386,12 @@ sleep 3
 adb exec-out screencap -p > frames/22_shootout_centre_result.png
 
 so_aim 2
-echo "-- penalty 2: the corner, stick held at full"
-steer "$JR" 0 900
-sleep 0.4
+echo "-- penalty 2: a drag to the right corner, released to shoot"
+drag_aim 14 9
+sleep 0.5
+cat "$LCF" | grep "SHOOTOUT_SHOT aim=" | tail -1 > frames/aim_drag_right.txt
+cat frames/aim_drag_right.txt
 ALIVE2=$(cat "$LCF" | grep -c "DIAG t=")
-tap "$SH_X" "$SH_Y"
 adb exec-out screencap -p > frames/23_shootout_corner_strike.png
 sleep 0.4
 ALIVE3=$(cat "$LCF" | grep -c "DIAG t=")
@@ -405,9 +409,7 @@ n=3
 while [ "$n" -le 16 ]; do
   cat "$LCF" | grep -q "SHOOTOUT_END" && break
   so_aim "$n" || break
-  steer "$JR" 0 900
-  sleep 0.3
-  tap "$SH_X" "$SH_Y"
+  if [ $((n % 2)) -eq 1 ]; then drag_aim -15 8; else drag_aim 15 8; fi
   sleep 2.5
   n=$((n + 1))
 done
@@ -597,6 +599,16 @@ check "$(has 'COLD_FRAME_S=[0-9]')" "the cold boot reached a drawn frame (COLD_F
 COLD_OK=$(grep -oE 'COLD_FRAME_S=[0-9]+' "$RUNLOG" | tail -1 | cut -d= -f2)
 check "$(if [ -n "$COLD_OK" ] && [ "$COLD_OK" -le 20 ]; then echo 1; else echo 0; fi)" "the cold boot reached a frame in under 20s"
 check "$(has 'TOURNAMENT_SHOWN')" "the tournament screen drew its ladder"
+AIM_DRAG_LINE=$(cat frames/aim_drag_right.txt 2>/dev/null)
+AIM_DRAG_VAL=$(echo "$AIM_DRAG_LINE" | sed -n 's/.*aim=\([-0-9.]*\).*/\1/p')
+echo "AIM_DRAG_VAL=$AIM_DRAG_VAL"
+AIM_DRAG_OK=no
+if [ -n "$AIM_DRAG_VAL" ]; then
+  AIM_DRAG_OK=$(awk -v a="$AIM_DRAG_VAL" 'BEGIN { v = a < 0 ? -a : a; print (v > 0.30) ? "yes" : "no" }')
+fi
+check "$AIM_DRAG_OK" "a drag on the pitch moved the aim off the middle ($AIM_DRAG_VAL)"
+AIM_SIGNS=$(cat "$LCF" | sed -n 's/.*SHOOTOUT_SHOT aim=\([-0-9.]*\).*/\1/p' | awk '{ if ($1 > 0.30) p=1; if ($1 < -0.30) n=1 } END { print (p && n) ? "yes" : "no" }')
+check "$AIM_SIGNS" "shots were aimed at both corners, not only one"
 check "$(has 'SHOOTOUT_MODE_ENTERED')" "the shootout was entered from the mode menu"
 check "$(has 'SHOOTOUT_STARTED')" "the shootout set itself up"
 check "$(has 'SHOOTOUT_SHOT')" "a penalty was struck from the spot"
