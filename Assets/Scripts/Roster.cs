@@ -30,17 +30,17 @@ public static class Roster
     public static readonly Entry[] All =
     {
         new Entry("صاروخ", "سريع", "الانطلاقة",
-                  "بيسبق آخر مدافع، وضعيف في الالتحام", "#f2c14e"),
+                  "بيسبق آخر مدافع، وضعيف في الالتحام", "#e8b23c"),
         new Entry("حيطة", "سند", "التثبيت",
-                  "بيحتفظ بالكورة، وبطيء في اللف", "#8fb3d9"),
+                  "بيحتفظ بالكورة، وبطيء في اللف", "#c9622a"),
         new Entry("نحلة", "مراوغ", "الرقصة",
-                  "تحكم قريب، وبتتزق بسهولة", "#f7e6a6"),
+                  "تحكم قريب، وبتتزق بسهولة", "#8a8f3c"),
         new Entry("مطرقة", "مدمر", "الدفعة",
-                  "بيستعيد الكورة، وبيعمل أخطاء", "#d8592e"),
+                  "بيستعيد الكورة، وبيعمل أخطاء", "#8e2f2a"),
         new Entry("ثعلب", "مخادع", "الخدعة",
-                  "المهارة ليه، وأضعف تسديدة", "#c08a55"),
+                  "المهارة ليه، وأضعف تسديدة", "#7d3560"),
         new Entry("صخرة", "صندوق", "الصدمة",
-                  "قوي وبطيء، والأفضل في الهوا", "#cfd6de"),
+                  "قوي وبطيء، والأفضل في الهوا", "#9a6b34"),
     };
 
     public static int Count { get { return All.Length; } }
@@ -59,12 +59,18 @@ public static class Roster
         return All[((index % All.Length) + All.Length) % All.Length];
     }
 
+    // The accent as it goes on the model, which is not the raw portrait colour:
+    // the portraits are painted dark and their colours sit close to both kits at
+    // collar size, so each one is lifted a fifth toward white to stay readable
+    // against the red and the blue. The hue is the portrait's, the value is the
+    // pitch's. The card will use the raw hex, where the portrait sits beside it
+    // and there is nothing to fight.
     public static UnityEngine.Color AccentFor(int index)
     {
         Entry e = For(index);
         string hex = e != null ? e.Accent : "#ffffff";
         UnityEngine.Color c;
-        if (UnityEngine.ColorUtility.TryParseHtmlString(hex, out c)) return c;
-        return UnityEngine.Color.white;
+        if (!UnityEngine.ColorUtility.TryParseHtmlString(hex, out c)) c = UnityEngine.Color.white;
+        return UnityEngine.Color.Lerp(c, UnityEngine.Color.white, 0.20f);
     }
 }
