@@ -11,7 +11,13 @@ public class Weapon : MonoBehaviour
 
     Transform camT;
     Transform model;
-    static readonly float[] Candidates = { 0.24f, 0.28f, 0.32f };
+    // Rifle length in metres, cycled once per run so one emulator pass shows
+    // three framings and the last one is what the player keeps. The old set
+    // was 24/28/32 cm and the 28 cm frame (01c of run 51759623420) was a wall
+    // of gun across half the screen, because the stock sat between the lens
+    // and the mount rather than in front of it.
+    static readonly float[] Candidates = { 0.34f, 0.46f, 0.40f };
+    Vector3 unitCentre;
     int candidate = 0;
     float nextCandidateAt;
     float fitLen = 1f;
@@ -55,7 +61,7 @@ public class Weapon : MonoBehaviour
         w.camT = cam;
         root.layer = ViewLayer;
         root.transform.SetParent(vmGo.transform, false);
-        root.transform.localPosition = new Vector3(0.19f, -0.18f, 0.42f);
+        root.transform.localPosition = new Vector3(0.22f, -0.20f, 0.40f);
         root.transform.localRotation = Quaternion.Euler(-2f, 10f, 0f);
         Debug.Log("VIEWMODEL_CAM fov=45 layer=" + ViewLayer);
 
@@ -95,9 +101,15 @@ public class Weapon : MonoBehaviour
                 Bounds lb2 = BoundsIn(m.transform, root.transform);
                 float len = Mathf.Max(0.01f, lb2.size.z);
                 w.fitLen = len;
-                m.transform.localScale = Vector3.one * (Candidates[0] / len);
+                float scale0 = Candidates[0] / len;
+                m.transform.localScale = Vector3.one * scale0;
                 Bounds lb3 = BoundsIn(m.transform, root.transform);
-                m.transform.localPosition = -lb3.center;   // grip at the root origin
+                // The whole rifle belongs in FRONT of the mount: the stock end
+                // at the root, the barrel running away from the lens. Centring
+                // the model on the root put half the gun between the lens and
+                // the mount, and the near end was magnified into a wall.
+                w.unitCentre = lb3.center / scale0;
+                w.Place();
 
                 var tex = Resources.Load<Texture2D>("tex/vm_rifle");
                 foreach (var r in rends)
@@ -153,6 +165,19 @@ public class Weapon : MonoBehaviour
         w.shotClip = Resources.Load<AudioClip>("audio/shot");
         w.reloadClip = Resources.Load<AudioClip>("audio/reload");
         return w;
+    }
+
+    // Where the model sits for the current size. Recomputed whenever the size
+    // changes, because the mount offset is half the rifle's length.
+    Vector3 Mount()
+    {
+        float s = model != null ? model.localScale.x : 1f;
+        return -(unitCentre * s) + Vector3.forward * (fitLen * s * 0.5f);
+    }
+
+    void Place()
+    {
+        if (model != null) model.localPosition = Mount();
     }
 
     // Combined renderer bounds expressed in another transform's space.
@@ -217,7 +242,7 @@ public class Weapon : MonoBehaviour
     void Update()
     {
         // Three candidate sizes in the first fifteen seconds so one run gives
-        // three frames to judge by eye, then it settles on the middle one.
+        // three frames to judge by eye; the last one is what the player keeps.
         if (cycling && model != null)
         {
             if (!cycleStarted && Time.time > GameState.playStart + 0.8f)
@@ -225,6 +250,7 @@ public class Weapon : MonoBehaviour
                 cycleStarted = true;
                 candidate = 0;
                 model.localScale = Vector3.one * (fitLen > 0.0001f ? Candidates[0] / fitLen : 1f);
+                Place();
                 nextCandidateAt = Time.time + 5f;
                 Debug.Log("WEAPON_CANDIDATE cm=" + (Candidates[0] * 100f) + " t=" + Time.time.ToString("F1"));
             }
@@ -239,6 +265,7 @@ public class Weapon : MonoBehaviour
                 }
                 float k = fitLen > 0.0001f ? Candidates[candidate] / fitLen : 1f;
                 model.localScale = Vector3.one * k;
+                Place();
                 Debug.Log("WEAPON_CANDIDATE cm=" + (Candidates[candidate] * 100f) + " t=" + Time.time.ToString("F1"));
             }
         }
@@ -246,8 +273,13 @@ public class Weapon : MonoBehaviour
         recoilKick = Mathf.Lerp(recoilKick, 0f, Time.deltaTime * 9f);
         flash.intensity = Mathf.Lerp(flash.intensity, 0f, Time.deltaTime * 26f);
         if (model != null)
+        {
+            // Toward the mount, not toward zero: lerping to zero was what
+            // dragged the rifle back on top of the mount every frame and put
+            // the stock in front of the camera.
             model.localPosition = Vector3.Lerp(model.localPosition,
-                new Vector3(0f, 0f, -recoilKick * 0.05f), Time.deltaTime * 18f);
+                Mount() + new Vector3(0f, 0f, -recoilKick * 0.05f), Time.deltaTime * 18f);
+        }
         if (camT != null)
             camT.localRotation *= Quaternion.Euler(-recoilKick * 0.4f, 0f, 0f);
     }

@@ -39,6 +39,17 @@
   M1 item a frame can prove), and a separate launch that opens and resumes the
   pause page. UI_RECTS now also reports the pause plate.
 
+## code30 (the rifle sat on top of the camera)
+- The recoil lerp in `Weapon.Update` pulled the model toward `(0,0,-kick)`
+  every frame, i.e. back onto the mount, undoing the mount offset that had just
+  been computed. That is why the 28 cm frame (01c of run 51759623420) is a wall
+  of gun across half the screen: half the rifle was between the lens and the
+  mount. The lerp now targets the mount.
+- The model is mounted with its stock end at the root and the barrel running
+  away from the camera, and the mount offset is recomputed on every size change.
+- Candidates are 34/46/40 cm now, and the run settles on 40 cm. Three frames
+  per run still show three framings.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.
