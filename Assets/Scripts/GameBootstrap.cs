@@ -732,8 +732,10 @@ public class GameBootstrap : MonoBehaviour
         PlayerController pc = root.AddComponent<PlayerController>();
         pc.Init(this, rb, ai, slot);
 
+        int roster = Roster.IndexFor(ai, slot);
+        pc.RosterIndex = roster;
         PlayerVisual pv = root.AddComponent<PlayerVisual>();
-        pv.Init(pc, fallbackGroup, ai ? Hex("#1f5a8d") : Hex("#a03028"), !ai);
+        pv.Init(pc, fallbackGroup, ai ? Hex("#1f5a8d") : Hex("#a03028"), !ai, roster);
         return pc;
     }
 

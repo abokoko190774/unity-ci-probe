@@ -614,6 +614,7 @@ public class Hud : MonoBehaviour
         }
 
         DrawMinimap(g, w, h);
+        DrawPlayerNames(g, w, h);
         DrawContextHint(g, w, h);
 
         DrawJoystick(w, h);
@@ -852,6 +853,46 @@ public class Hud : MonoBehaviour
         GUI.color = new Color(1f, 1f, 1f, 0.92f);
         Ui.Icon(Ui.IconPause, new Vector2(pr.center.x, pr.center.y), pr.width * 0.46f);
         GUI.color = Color.white;
+    }
+
+    // Six players on the pitch and no way to tell one from another was the whole
+    // complaint, so the name goes where the eye already is: over the head. The
+    // archetype rides under it only for the man you are controlling, because six
+    // names plus six archetypes is a wall of type over a small pitch. Both are
+    // Arabic and go through the shaper; the label is identity, not interface
+    // chrome, which is why it can be Arabic while the HUD around it is not.
+    void DrawPlayerNames(GameBootstrap g, float w, float h)
+    {
+        Camera cam = Camera.main;
+        if (cam == null || g == null) return;
+        NameTeam(g.home, g, cam, w, h);
+        NameTeam(g.away, g, cam, w, h);
+    }
+
+    void NameTeam(PlayerController[] team, GameBootstrap g, Camera cam, float w, float h)
+    {
+        if (team == null) return;
+        for (int i = 0; i < team.Length; i++)
+        {
+            PlayerController p = team[i];
+            if (p == null) continue;
+            Roster.Entry who = Roster.For(p.RosterIndex);
+            if (who == null) continue;
+            Vector3 head = p.transform.position + new Vector3(0f, GameBootstrap.HumanHeight * 0.62f, 0f);
+            Vector3 sp = cam.WorldToScreenPoint(head);
+            if (sp.z <= 0f) continue;
+            float x = sp.x;
+            float y = h - sp.y;
+            if (x < -140f || x > w + 140f || y < -40f || y > h + 40f) continue;
+            bool mine = p == g.active;
+            int size = Px(mine ? 24f : 21f, h);
+            Color col = mine ? Ui.Gold : Ui.GoldDim(0.70f);
+            ArabicLine(new Rect(x - 130f, y - size * 1.35f, 260f, size * 1.7f), who.Name,
+                       size, col, TextAnchor.MiddleCenter, true);
+            if (mine)
+                ArabicLine(new Rect(x - 130f, y + size * 0.30f, 260f, size * 1.5f), who.Archetype,
+                           Px(17f, h), Ui.GoldDim(0.58f), TextAnchor.MiddleCenter, false);
+        }
     }
 
     void DrawStartScreen(GameBootstrap g, float w, float h)

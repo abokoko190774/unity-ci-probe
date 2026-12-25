@@ -59,6 +59,7 @@ public class PlayerController : MonoBehaviour
     public bool IsAi { get { return ai; } }
 
     public int Slot { get { return slot; } }
+    public int RosterIndex;
 
     public Vector3 FacingDir()
     {

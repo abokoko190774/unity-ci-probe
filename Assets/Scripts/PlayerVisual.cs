@@ -49,12 +49,21 @@ public class PlayerVisual : MonoBehaviour
     float kickTimer;
     Quaternion kickFrom;
 
-    public void Init(PlayerController pc, GameObject fallbackBody, Color kit, bool faceRight)
+    int rosterIndex;
+    Color accent = Color.white;
+
+    public void Init(PlayerController pc, GameObject fallbackBody, Color kit, bool faceRight, int roster)
     {
         controller = pc;
         fallback = fallbackBody;
         sockKit = kit;
+        rosterIndex = roster;
+        accent = Roster.AccentFor(roster);
         kitSeed = Mathf.Abs(gameObject.name.GetHashCode());
+        Roster.Entry who = Roster.For(roster);
+        if (who != null)
+            Debug.Log("ROSTER idx=" + roster + " name=" + who.Name + " archetype=" + who.Archetype +
+                      " zone=" + who.Accent);
         Load(kit, faceRight);
     }
 
@@ -105,7 +114,7 @@ public class PlayerVisual : MonoBehaviour
                 continue;
             }
             Material m = new Material(sh);
-            m.color = ColorFor(key, kit, kitSeed);
+            m.color = ColorFor(key, kit, kitSeed, accent);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.12f);
             renderers[i].material = m;
             if (i < 8) Debug.Log("MODEL_MAT " + key + " -> " + m.color);
@@ -256,6 +265,11 @@ public class PlayerVisual : MonoBehaviour
 
     static Color ColorFor(string matName, Color kit, int seed)
     {
+        return ColorFor(matName, kit, seed, Color.white);
+    }
+
+    static Color ColorFor(string matName, Color kit, int seed, Color accent)
+    {
         if (matName.Contains("eyeshine")) return new Color(0.96f, 0.94f, 0.90f);
         if (matName.Contains("eye")) return new Color(0.02f, 0.012f, 0.008f);
         if (matName.Contains("leglower")) return Color.Lerp(kit, new Color(0.03f, 0.03f, 0.05f), 0.25f);
@@ -265,18 +279,13 @@ public class PlayerVisual : MonoBehaviour
         if (matName.Contains("belt")) return new Color(0.15f, 0.07f, 0.03f);
         // Boots vary per player, which costs nothing here and stops the team
         // reading as one kit sheet: four near-white and near-black pairs.
-        if (matName.Contains("boot"))
-        {
-            Color[] boots =
-            {
-                new Color(0.93f, 0.94f, 0.96f),
-                new Color(0.10f, 0.10f, 0.12f),
-                new Color(0.88f, 0.88f, 0.90f),
-                new Color(0.06f, 0.06f, 0.07f)
-            };
-            return boots[Mathf.Abs(seed) % boots.Length];
-        }
-        if (matName.Contains("linen") || matName.Contains("collar")) return new Color(0.79f, 0.74f, 0.80f);
+        // The colour zone. Three small surfaces carry the player's own colour and
+        // the kit keeps the team's: the collar band at the neck, the belt at the
+        // waist, and the boots. Small on purpose - an accent as loud as the shirt
+        // would make the two teams read as four.
+        if (matName.Contains("boot")) return Color.Lerp(accent, new Color(0.06f, 0.06f, 0.07f), 0.25f);
+        if (matName.Contains("belt")) return Color.Lerp(accent, new Color(0.05f, 0.04f, 0.03f), 0.45f);
+        if (matName.Contains("linen") || matName.Contains("collar")) return accent;
         if (matName.Contains("brow")) return new Color(0.11f, 0.045f, 0.02f);
         if (matName.Contains("shirt") || matName.Contains("tee")) return kit;
         // Shorts near white rather than a darker shade of the shirt: at this

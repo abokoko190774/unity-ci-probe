@@ -87,7 +87,11 @@ drawer_dump() {
 }
 adb shell input keyevent KEYCODE_HOME || true
 sleep 2
-adb shell input swipe 640 700 640 180 300 || true
+# The swipe has to start above the navigation bar. The first attempt began at
+# y=700 on a 720-tall screen, which is inside the nav bar, so the system took it
+# as a gesture and the workspace never saw it - the dump came back on the home
+# screen. y=600 is workspace, and the nav bar's home button sits at y=671.
+adb shell input swipe 640 600 640 120 250 || true
 sleep 3
 adb exec-out screencap -p > frames/00_launcher.png
 DRAWER_HIT=$(drawer_dump)
@@ -636,6 +640,15 @@ hasnt() { grep -q "$1" "$RUNLOG" && echo 0 || echo 1; }
 
 check "$(has 'BOOTED after\|BOOTED_ON_RETRY')" "the game booted"
 check "$(has 'DIAG t=')" "the game drew frames"
+# The six players are the answer to "anonymous red and blue figures", so the run
+# has to show six of them were built with a roster entry, not just that the pitch
+# has bodies on it. Counted by distinct index, because the log line is written
+# once per player and a duplicate would hide a missing one.
+# logcat.txt, not run.log: ROSTER is written by the game, and the run log only
+# holds what this script printed. A check that greps the wrong file passes for
+# the wrong reason.
+ROSTER_DISTINCT=$(grep -o 'ROSTER idx=[0-9]' logcat.txt 2>/dev/null | sort -u | wc -l | tr -d ' ')
+check "$([ "${ROSTER_DISTINCT:-0}" -ge 6 ] && echo 1 || echo 0)" "all six roster players were built (ROSTER_DISTINCT=$ROSTER_DISTINCT)"
 check "$(has 'START_SCREEN_SHOWN\|MATCH_ALREADY_STARTED')" "the start screen was drawn"
 check "$(has 'MATCH_STARTED_ON_TAP\|MATCH_ALREADY_STARTED')" "a mode started the match"
 check "$(has 'MODE_QUICK_ENTERED')" "quick match was entered from the mode menu"
