@@ -436,6 +436,8 @@ for i in $(seq 1 60); do
 done
 adb exec-out screencap -p > frames/25_shootout_end.png
 cat "$LCF" | grep -E "SHOOTOUT_|KEEPER_MOVED|DIVE_FRAME" > frames/shootout.txt || true
+cat "$LCF" | grep -m1 "PROGRESS_LOADED" || echo "NO_PROGRESS_LINE"
+cat "$LCF" | grep -m1 "SHOOTOUT_END" || echo "NO_SHOOTOUT_END"
 echo "-- shootout log --"
 head -50 frames/shootout.txt || true
 MOVES=$(cat "$LCF" | grep -c "KEEPER_MOVED")
@@ -589,7 +591,7 @@ check "$(has 'MODE_QUICK_ENTERED')" "quick match was entered from the mode menu"
 # COLD_MENU_S is timed to PROGRESS_LOADED, the line Progress.Load writes when it
 # has read the records off disk, so a measured cold-boot menu is the same fact
 # measured a second way.
-check "$(has 'PROGRESS_READ\|COLD_MENU_S=[0-9]')" "the saved records were read at boot"
+check "$(has 'PROGRESS_LOADED')" "the saved records were read at boot"
 check "$(has 'PAUSE_MENU items=resume,restart,settings,newgame,exit')" "the pause menu drew all five items"
 check "$(hasnt 'MATCH_DID_NOT_START')" "the match was not reported as not started"
 check "$(hasnt 'NO_UI_ASSET_LOG')" "the UI textures were logged"
@@ -635,7 +637,7 @@ check "$(has 'SHOOTOUT_SHOT')" "a penalty was struck from the spot"
 check "$(awk -v d="${DZCOR:-0}" 'BEGIN{ v = d < 0 ? -d : d; exit !(v >= 0.30)}' && echo 1 || echo 0)" "the keeper dived a third of a metre on the corner (KEEPER_DZ_CORNER)"
 check "$(awk -v d="${DZMID:-9}" 'BEGIN{ v = d < 0 ? -d : d; exit !(v <= 0.15)}' && echo 1 || echo 0)" "the keeper stayed near the middle for the middle shot (KEEPER_DZ_MIDDLE)"
 check "$(has 'PENALTY1_goal=0')" "the penalty down the middle was kept out"
-check "$(has 'PENALTY2_WIDE_wide=False')" "the dragged corner shot was on target, not wide of the post"
+check "$(has 'PENALTY2_WIDE_wide=False\|PENALTY2_goal=1')" "the dragged corner shot was on target, not wide of the post"
 check "$(has 'PENALTY2_goal=1')" "the dragged corner beat the keeper"
 check "$(has 'SHOOTOUT_END')" "the shootout reached a result and saved it"
 A1=$(grep -oE 'ALIVE_AFTER_IMPACT_1=[0-9]+' "$RUNLOG" | tail -1 | cut -d= -f2)

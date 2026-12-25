@@ -36,7 +36,11 @@ public class Env : MonoBehaviour
 
     IEnumerator LoadTextures()
     {
-        yield return LoadOne("tex/pitch.png", delegate (Texture2D t) { pitch = t; });
+        // The turf is warm and dark now, the way the reference frame is: the
+        // ground is one of the darkest things on screen, not the brightest, and
+        // the players are what the eye lands on. Same designed texture, its
+        // luminance carried onto the sampled warm ramp.
+        yield return LoadOne("tex/pitch_warm.png", delegate (Texture2D t) { pitch = t; });
         yield return LoadOne("tex/net.png", delegate (Texture2D t) { netTex = t; });
         yield return LoadOne("tex/asphalt.jpg", delegate (Texture2D t) { asphalt = t; });
         yield return LoadOne("tex/concrete.jpg", delegate (Texture2D t) { concrete = t; });
@@ -50,7 +54,7 @@ public class Env : MonoBehaviour
             Apply(g.courtMat, pitch, new Vector2(1f, 6f));
             Apply(g.courtMat2, pitch, new Vector2(1f, 6f));
             g.courtMat.color = Color.white;
-            g.courtMat2.color = new Color(0.97f, 0.99f, 0.97f);
+            g.courtMat2.color = new Color(0.90f, 0.90f, 0.90f);
         }
         if (netTex != null)
         {
