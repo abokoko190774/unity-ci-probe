@@ -865,7 +865,7 @@ public class Hud : MonoBehaviour
         Ui.Icon(Ui.IconTarget, new Vector2(pill.x + pill.height * 0.52f, pill.center.y), pill.height * 0.44f);
         GUI.color = Color.white;
         ArabicLine(new Rect(pill.x + pill.height * 0.95f, pill.y, pill.width * 0.9f, pill.height), Word("PRESS"), Px(19f, h),
-                new Color(1f, 1f, 1f, a * 0.95f), Px(1.6f, h), TextAnchor.MiddleLeft, true);
+                new Color(1f, 1f, 1f, a * 0.95f), TextAnchor.MiddleLeft, true);
     }
 
     void DrawPauseButton(float w, float h)

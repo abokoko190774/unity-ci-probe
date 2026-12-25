@@ -66,6 +66,15 @@ fi
 
 echo "== install"
 adb install -r -g "$APK" || { echo "INSTALL_FAILED"; exit 1; }
+
+# The launcher, not the APK. An icon is the one thing that can be perfect in the
+# resources and still be wrong on the phone, because the launcher decides how it
+# masks and crops it. Photographed before the game is ever started.
+echo "== launcher icon"
+adb shell input keyevent KEYCODE_HOME || true
+sleep 3
+adb exec-out screencap -p > frames/00_launcher.png
+adb shell dumpsys package "$PKG" 2>/dev/null | grep -iE "versionName|icon" | head -4 || true
 adb logcat -c || true
 # One continuous logcat stream into a file, and every read below reads that
 # file. `cat "$LCF"` on this emulator hands back a buffer that lags the app by
