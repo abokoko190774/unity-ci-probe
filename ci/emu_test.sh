@@ -325,11 +325,13 @@ echo "== shootout"
 adb shell am force-stop "$PKG" || true
 sleep 2
 adb logcat -c || true
+T2=$(date +%s)
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-for i in $(seq 1 30); do
+for i in $(seq 1 60); do
   cat "$LCF" | grep -q "DIAG t=" && break
-  sleep 2
+  sleep 1
 done
+echo "SECOND_LAUNCH_FRAME_S=$(( $(date +%s) - T2 ))"
 ensure_focus shootout
 tap $((SW / 2)) $((SH / 2))
 sleep 1
@@ -387,7 +389,7 @@ for n in 3 4 5 6; do
   tap "$SH_X" "$SH_Y"
   sleep 3.5
 done
-for i in $(seq 1 25); do
+for i in $(seq 1 60); do
   cat "$LCF" | grep -q "SHOOTOUT_END" && break
   sleep 2
 done
@@ -403,10 +405,11 @@ echo "KEEPER_MOVES=$MOVES KEEPER_DIVES=$DIVES"
 # How far he actually went, not whether a velocity was written to him. Penalty
 # one is the middle and penalty three is the corner, so the pair says whether he
 # is reading the ball or moving on a timer.
-KM=$(cat "$LCF" | grep -oE "KEEPER_MOVED z0=[-0-9.]+ z1=[-0-9.]+ dz=[-0-9.]+")
+KM=$(cat "$LCF" | grep -oE "KEEPER_FINAL dz=[-0-9.]+ target=[-0-9.]+")
 DZMID=$(printf '%s\n' "$KM" | sed -n '1p' | sed -n 's/.*dz=\([-0-9.]*\).*/\1/p')
 DZCOR=$(printf '%s\n' "$KM" | sed -n '3p' | sed -n 's/.*dz=\([-0-9.]*\).*/\1/p')
 DZMAX=$(printf '%s\n' "$KM" | sed -n 's/.*dz=\([-0-9.]*\).*/\1/p' | tr -d '-' | sort -g | tail -1)
+echo "KEEPER_FINALS=$(printf '%s\n' "$KM" | tr '\n' ' ')"
 echo "KEEPER_DZ_MIDDLE=${DZMID:-none} KEEPER_DZ_CORNER=${DZCOR:-none} KEEPER_DZ_MAX=${DZMAX:-none}"
 echo "PENALTY1_$CENTRE"
 echo "PENALTY2_$CORNER"

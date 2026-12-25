@@ -439,10 +439,21 @@ public class Shootout : MonoBehaviour
         }
     }
 
+    // How far he had travelled when the penalty was decided - the ball arrives
+    // at about 0.43 s, so a reading at 0.3 s understates the dive he actually
+    // made. This is the number that says whether a corner beats him.
+    void LogKeeperFinal()
+    {
+        if (keeper == null) return;
+        Debug.Log("KEEPER_FINAL dz=" + (keeper.position.z - keeperFromZ).ToString("F2") +
+                  " target=" + keeperTargetZ.ToString("F2") + " t=" + flightElapsed.ToString("F2"));
+    }
+
     public void OnGoal(bool playerScored)
     {
         if (!Running) return;
         if (state != "flight" && state != "cpu_flight") return;
+        LogKeeperFinal();
         if (PlayerTurn)
         {
             PlayerGoals++;
@@ -469,6 +480,7 @@ public class Shootout : MonoBehaviour
 
     void Missed()
     {
+        LogKeeperFinal();
         if (PlayerTurn) PlayerTaken++; else CpuTaken++;
         bool wide = Mathf.Abs(g.ball.position.z) > GameBootstrap.GoalHalfWidth - 0.12f;
         if (PlayerTurn) Line = wide ? "WIDE" : "SAVED";
