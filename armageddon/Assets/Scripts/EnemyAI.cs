@@ -83,7 +83,7 @@ public class EnemyAI : MonoBehaviour
         root.transform.position = pos;
         if (i < 3) Debug.Log("ENEMY_SPAWN name=" + root.name + " tries=" + tries + " free=" + free);
 
-        var prefab = Resources.Load<GameObject>("models/character_male_a");
+        var prefab = Resources.Load<GameObject>("models/enemy_h");
         bool modelDrawn = false;
         if (prefab != null)
         {
@@ -189,6 +189,62 @@ public class EnemyAI : MonoBehaviour
             else
             {
                 modelDrawn = true;
+
+                // He is a rigged soldier and his bind pose is a T-pose, which
+                // reads as a scarecrow with his arms out. Give him a clip if one
+                // is reachable, and if not, put his arms down.
+                string clipsSeen = "";
+                Animation anim = m.GetComponentInChildren<Animation>();
+                if (anim == null)
+                {
+                    var clips = Resources.LoadAll<AnimationClip>("models/enemy_h");
+                    if (clips != null && clips.Length > 0)
+                    {
+                        anim = m.AddComponent<Animation>();
+                        foreach (var cl in clips)
+                        {
+                            if (cl == null) continue;
+                            anim.AddClip(cl, cl.name);
+                            clipsSeen += cl.name + ",";
+                        }
+                    }
+                }
+                else
+                {
+                    foreach (AnimationState st0 in anim) clipsSeen += st0.name + ",";
+                }
+                string playing = "none";
+                if (anim != null)
+                {
+                    foreach (AnimationState st1 in anim)
+                    {
+                        string nm = st1.name.ToLower();
+                        if (nm.Contains("walk")) { playing = st1.name; break; }
+                        if (playing == "none" && nm.Contains("run")) playing = st1.name;
+                    }
+                    if (playing != "none")
+                    {
+                        anim.Play(playing);
+                        anim[playing].time = UnityEngine.Random.Range(0f, 0.9f);
+                        anim[playing].speed = 0.9f;
+                    }
+                }
+                if (playing == "none")
+                {
+                    int arms = 0;
+                    foreach (var bt in m.GetComponentsInChildren<Transform>())
+                    {
+                        string nm = bt.name.ToLower();
+                        if (!nm.Contains("arm")) continue;
+                        if (!(nm.Contains("upper") || nm.Contains("shoulder"))) continue;
+                        float dir = (nm.Contains("left") || nm.Contains("_l")) ? -1f : 1f;
+                        bt.localRotation = bt.localRotation * Quaternion.Euler(0f, 0f, 58f * dir);
+                        arms++;
+                    }
+                    playing = "posed arms=" + arms;
+                }
+                if (i < 3) Debug.Log("ENEMY_ANIM name=" + root.name + " clips=" + clipsSeen +
+                                     " playing=" + playing);
             }
             // The body goes on either way. The mesh reports a correct 1.8 m
             // bounds box at the man's own position (ENEMY_MESH offset=0.0
@@ -235,8 +291,8 @@ public class EnemyAI : MonoBehaviour
                     if (glen > 0.01f) gun.transform.localScale = Vector3.one * (0.62f / glen);
                     if (!modelDrawn) foreach (var g in gr) g.sharedMaterial = kit;
                 }
-                gun.transform.localPosition = new Vector3(0.10f, 1.28f, 0.34f);
-                gun.transform.localRotation = Quaternion.Euler(0f, 0f, 0f);
+                gun.transform.localPosition = new Vector3(0.17f, 1.20f, 0.30f);
+                gun.transform.localRotation = Quaternion.Euler(-6f, 8f, 0f);
             }
         }
         else
@@ -467,37 +523,74 @@ public class EnemyAI : MonoBehaviour
     // is the M1 bar and the one thing a soldier has to be.
     static void BuildBody(Transform root)
     {
-        var bm = new Material(Shader.Find("Standard"));
-        bm.color = new Color(0.30f, 0.33f, 0.29f);
-        bm.SetFloat("_Glossiness", 0.2f);
+        // A soldier at 1.8 m: boots, two legs, a torso with a plate carrier, two
+        // arms holding the rifle, a helmet with a brim, a face and a pack. Ten
+        // primitives, because that is what a carried-over soldier costs when the
+        // rigged model cannot be used, and the silhouette is what reads at 14 m.
+        var uniform = new Material(Shader.Find("Standard"));
+        uniform.color = new Color(0.30f, 0.32f, 0.26f);
+        uniform.SetFloat("_Glossiness", 0.15f);
+        uniform.EnableKeyword("_EMISSION");
+        uniform.SetColor("_EmissionColor", new Color(0.06f, 0.065f, 0.055f));
 
-        var torso = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        torso.name = "Torso";
-        torso.transform.SetParent(root, false);
-        torso.transform.localPosition = new Vector3(0f, 0.95f, 0f);
-        torso.transform.localScale = new Vector3(0.52f, 0.62f, 0.34f);
-        Destroy(torso.GetComponent<Collider>());
-        torso.GetComponent<Renderer>().sharedMaterial = bm;
+        var vestMat = new Material(Shader.Find("Standard"));
+        vestMat.color = new Color(0.17f, 0.19f, 0.15f);
+        vestMat.SetFloat("_Glossiness", 0.12f);
+        vestMat.EnableKeyword("_EMISSION");
+        vestMat.SetColor("_EmissionColor", new Color(0.045f, 0.05f, 0.04f));
 
-        var legs = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        legs.name = "Legs";
-        legs.transform.SetParent(root, false);
-        legs.transform.localPosition = new Vector3(0f, 0.45f, 0f);
-        legs.transform.localScale = new Vector3(0.40f, 0.42f, 0.30f);
-        Destroy(legs.GetComponent<Collider>());
-        legs.GetComponent<Renderer>().sharedMaterial = bm;
+        var bootMat = new Material(Shader.Find("Standard"));
+        bootMat.color = new Color(0.10f, 0.10f, 0.09f);
+        bootMat.SetFloat("_Glossiness", 0.25f);
 
-        var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        head.name = "Head";
-        head.transform.SetParent(root, false);
-        head.transform.localPosition = new Vector3(0f, 1.50f, 0f);
-        head.transform.localScale = new Vector3(0.24f, 0.26f, 0.24f);
-        Destroy(head.GetComponent<Collider>());
-        var hm = new Material(Shader.Find("Standard"));
-        // A dark helmet, not a pale ball: the tan head read as a bright yellow
-        // helmet at 14 m, which is the "Atari" tell more than the shapes are.
-        hm.color = new Color(0.24f, 0.26f, 0.22f);
-        head.GetComponent<Renderer>().sharedMaterial = hm;
+        var faceMat = new Material(Shader.Find("Standard"));
+        faceMat.color = new Color(0.42f, 0.34f, 0.27f);
+        faceMat.SetFloat("_Glossiness", 0.1f);
+
+        var helmetMat = new Material(Shader.Find("Standard"));
+        helmetMat.color = new Color(0.24f, 0.26f, 0.21f);
+        helmetMat.SetFloat("_Glossiness", 0.18f);
+        helmetMat.EnableKeyword("_EMISSION");
+        helmetMat.SetColor("_EmissionColor", new Color(0.05f, 0.055f, 0.045f));
+
+        SoldierPart(root, "BootL", PrimitiveType.Cube, new Vector3(-0.12f, 0.06f, 0.03f),
+                    new Vector3(0.14f, 0.12f, 0.27f), bootMat, 0f);
+        SoldierPart(root, "BootR", PrimitiveType.Cube, new Vector3(0.12f, 0.06f, 0.03f),
+                    new Vector3(0.14f, 0.12f, 0.27f), bootMat, 0f);
+        SoldierPart(root, "LegL", PrimitiveType.Capsule, new Vector3(-0.12f, 0.42f, 0f),
+                    new Vector3(0.17f, 0.30f, 0.17f), uniform, 0f);
+        SoldierPart(root, "LegR", PrimitiveType.Capsule, new Vector3(0.12f, 0.42f, 0f),
+                    new Vector3(0.17f, 0.30f, 0.17f), uniform, 0f);
+        SoldierPart(root, "Torso", PrimitiveType.Cube, new Vector3(0f, 1.06f, 0f),
+                    new Vector3(0.42f, 0.52f, 0.26f), uniform, 0f);
+        SoldierPart(root, "Carrier", PrimitiveType.Cube, new Vector3(0f, 1.10f, 0.02f),
+                    new Vector3(0.45f, 0.34f, 0.30f), vestMat, 0f);
+        SoldierPart(root, "ArmL", PrimitiveType.Cube, new Vector3(-0.26f, 1.16f, 0.06f),
+                    new Vector3(0.13f, 0.44f, 0.15f), uniform, 22f);
+        SoldierPart(root, "ArmR", PrimitiveType.Cube, new Vector3(0.26f, 1.16f, 0.06f),
+                    new Vector3(0.13f, 0.44f, 0.15f), uniform, 22f);
+        SoldierPart(root, "Pack", PrimitiveType.Cube, new Vector3(0f, 1.12f, -0.18f),
+                    new Vector3(0.34f, 0.38f, 0.16f), vestMat, 0f);
+        SoldierPart(root, "Face", PrimitiveType.Cube, new Vector3(0f, 1.56f, 0.02f),
+                    new Vector3(0.18f, 0.17f, 0.18f), faceMat, 0f);
+        SoldierPart(root, "Helmet", PrimitiveType.Sphere, new Vector3(0f, 1.66f, 0f),
+                    new Vector3(0.27f, 0.23f, 0.29f), helmetMat, 0f);
+        SoldierPart(root, "Brim", PrimitiveType.Cube, new Vector3(0f, 1.60f, 0.10f),
+                    new Vector3(0.26f, 0.04f, 0.14f), helmetMat, 0f);
+    }
+
+    static void SoldierPart(Transform root, string partName, PrimitiveType kind,
+                            Vector3 at, Vector3 size, Material mat, float tiltX)
+    {
+        var part = GameObject.CreatePrimitive(kind);
+        part.name = partName;
+        part.transform.SetParent(root, false);
+        part.transform.localPosition = at;
+        part.transform.localScale = size;
+        if (tiltX != 0f) part.transform.localRotation = Quaternion.Euler(tiltX, 0f, 0f);
+        var c = part.GetComponent<Collider>();
+        if (c != null) Destroy(c);
+        part.GetComponent<Renderer>().sharedMaterial = mat;
     }
 
     static AudioClip hitClip, deathClip, enemyShotClip, playerHurtClip;

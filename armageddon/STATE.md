@@ -155,6 +155,19 @@
   rooftop unit for silhouette variety. Spawn-block heights are 18-34 m instead
   of 12-24 m. Roofs use the concrete texture, so they are not flat colour.
 
+## code42 (the soldier is the carried-over military model)
+- `character_male_a` is a cartoon civilian (red vest, cap, T-pose). It draws,
+  which is why the box body had been hiding a working model, but it is not a
+  soldier. `enemy_h.glb` is: one skinned mesh, a camouflage/plate-carrier/boot
+  texture atlas, and run and walk clips. That is the enemy now.
+- A rigged model binds in a T-pose, which reads as a scarecrow, so he gets a
+  walk clip if one is reachable and has his arms rotated down if it is not;
+  `ENEMY_ANIM clips=... playing=...` says which happened.
+- `BuildBody` is the fallback for a model that fails, and it is now a soldier:
+  boots, two legs, torso, plate carrier, two arms, pack, face, helmet and brim
+  in uniform olive with a faint self-lit tone so a backlit man is not a cut-out.
+  The scene lighting is untouched.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.
