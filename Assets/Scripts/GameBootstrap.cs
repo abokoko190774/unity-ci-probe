@@ -751,7 +751,7 @@ public class GameBootstrap : MonoBehaviour
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = Hex("#0c1226");
         cam.transform.position = CameraPos;
-        cam.transform.LookAt(new Vector3(0f, 0.6f, 0f));
+        cam.transform.LookAt(new Vector3(0f, 0.7f, 0f));
 
         // A warm key from the floodlights and a small cool fill behind, rather
         // than one cold blue light from everywhere: the old single light was the
@@ -798,9 +798,15 @@ public class GameBootstrap : MonoBehaviour
     // frame, and the price is that the whole cage no longer fits at once, so the
     // camera slides along the pitch with the ball and the minimap carries the
     // far end.
-    static readonly Vector3 CameraPos = new Vector3(0f, 6.2f, -10.6f);
-    const float CameraPan = 5.5f;
+    // Back and up, and it moves. The close lens made the goal read oversized and
+    // left no room to see the play: a camera that sits on top of the pitch makes
+    // everything in it look wrong. From here the whole cage is in frame at rest
+    // and the lens follows the ball, so the picture changes as the play does.
+    static readonly Vector3 CameraPos = new Vector3(0f, 8.8f, -14.2f);
+    const float CameraPan = 6.0f;
+    const float CameraLift = 2.0f;
     float camX;
+    float camZ;
 
     void FollowBall(float dt)
     {
@@ -841,21 +847,26 @@ public class GameBootstrap : MonoBehaviour
         // The slide, not a chase: it tracks the ball along the pitch and stops at
         // the ends, so the goal being attacked is always on screen and the lens
         // never looks past a wall.
-        // He defends -x and attacks +x, so the resting position leans that way: at
-        // kickoff the goal he is attacking is already in frame, because the first
-        // thing a player does is look for it and decide which way he is facing.
-        const float AttackBias = 2.2f;
-        float wantX = AttackBias;
-        if (ball != null) wantX = Mathf.Clamp(AttackBias + ball.position.x * 0.85f, -CameraPan, CameraPan);
-        camX = Mathf.Lerp(camX, wantX, Mathf.Clamp01(dt * 3.5f));
-        Vector3 p = CameraPos + new Vector3(camX, 0f, 0f);
+        // Follow the ball, damped, and never far enough to lose either goal: at
+        // rest both are in frame, which is what tells him which way he is facing
+        // on the first look.
+        float wantX = 0f;
+        float wantZ = 0f;
+        if (ball != null)
+        {
+            wantX = Mathf.Clamp(ball.position.x * 0.70f, -CameraPan, CameraPan);
+            wantZ = Mathf.Clamp(ball.position.z * 0.35f, -CameraLift, CameraLift);
+        }
+        camX = Mathf.Lerp(camX, wantX, Mathf.Clamp01(dt * 2.5f));
+        camZ = Mathf.Lerp(camZ, wantZ, Mathf.Clamp01(dt * 2.5f));
+        Vector3 p = CameraPos + new Vector3(camX, 0f, camZ);
         if (shake > 0f)
         {
             shake = Mathf.Max(0f, shake - dt * 0.9f);
             p += new Vector3(Random.Range(-shake, shake), Random.Range(-shake, shake) * 0.6f, 0f);
         }
         cam.transform.position = p;
-        cam.transform.LookAt(new Vector3(camX, 0.6f, 0f));
+        cam.transform.LookAt(new Vector3(camX, 0.7f, camZ * 0.5f));
     }
 
 
@@ -1879,6 +1890,9 @@ public class GameBootstrap : MonoBehaviour
                   " cpu0=" + Fmt(away[0].transform.position) +
                   " score=" + playerScore + "-" + opponentScore +
                   " time=" + timeLeft.ToString("F1") + " screen=" + Screen.width + "x" + Screen.height +
+                  // The lens itself, so a frame can be tied to where the camera
+                  // actually was rather than to where it was supposed to be.
+                  " cam=" + Fmt(cam.transform.position) +
                   // What the player is actually hearing, not what is on disk:
                   // a loaded clip that never plays is how ten licensed sounds
                   // came back as "no music".
