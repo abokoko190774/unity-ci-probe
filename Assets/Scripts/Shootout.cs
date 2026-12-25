@@ -283,9 +283,10 @@ public class Shootout : MonoBehaviour
         if (aimMat.HasProperty("_ZTest"))
             aimMat.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Always);
         aimMat.renderQueue = 3100;
-        aimVert = ReticleBar("aim_v", new Vector3(0.06f, 0.50f, 0.06f));
-        aimHoriz = ReticleBar("aim_h", new Vector3(0.06f, 0.06f, 0.50f));
+        aimVert = ReticleBar("aim_v", new Vector3(0.05f, 0.44f, 0.05f));
+        aimHoriz = ReticleBar("aim_h", new Vector3(0.05f, 0.05f, 0.44f));
         aimBar.SetActive(false);
+        Debug.Log("AIM_RETICLE x=" + (GameBootstrap.GoalLineX - 1.5f).ToString("F2") + " bars=2");
     }
 
     Transform ReticleBar(string name, Vector3 scale)
@@ -405,7 +406,13 @@ public class Shootout : MonoBehaviour
         if (aimBar != null)
         {
             aimBar.SetActive(true);
-            float x = sign * (GameBootstrap.GoalLineX - 0.08f);
+            // In front of the keeper, not on the goal line. The depth-test bypass
+            // I tried on the material does not take on the Standard shader: the
+            // frame showed the cross bar's two ends peeking out either side of a
+            // centred keeper and the middle of it hidden behind him, which is the
+            // one moment the aim has to be readable. A metre and a half nearer the
+            // lens cannot be occluded by anything on the goal line.
+            float x = sign * (GameBootstrap.GoalLineX - 1.5f);
             aimBar.transform.position = new Vector3(x, AimY, AimZ);
         }
     }

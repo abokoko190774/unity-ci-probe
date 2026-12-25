@@ -467,6 +467,29 @@ public class Hud : MonoBehaviour
         }
     }
 
+    // One Arabic line, drawn the only way IMGUI can draw it: shaped first, then
+    // handed to the label in the Arabic face. No letter spacing - tracking an
+    // Arabic word pulls the joined letters apart, which is the whole thing the
+    // shaping was for.
+    static void ArabicLine(Rect r, string raw, int size, Color color, TextAnchor anchor, bool bold)
+    {
+        Font f = bold ? Ui.ArBold : Ui.ArRegular;
+        if (f == null) return;
+        GUIStyle st = Style(size, color, anchor, false);
+        st.font = f;
+        GUI.Label(r, Ui.Ar(raw), st);
+    }
+
+    static string CodePoints(string s)
+    {
+        if (s == null) return "null";
+        System.Text.StringBuilder b = new System.Text.StringBuilder();
+        for (int i = 0; i < s.Length; i++) b.Append(((int)s[i]).ToString("X4")).Append(' ');
+        return b.ToString().Trim();
+    }
+
+    static bool loggedArabicTest;
+
     static void Shadow(Rect r, string text, int size, Color color, TextAnchor anchor, bool bold)
     {
         Tracked(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, size, new Color(0f, 0f, 0f, 0.55f), 0f, anchor, bold);
@@ -811,6 +834,22 @@ public class Hud : MonoBehaviour
         {
             Tracked(new Rect(0f, h * 0.88f, w, h * 0.05f), "LOADING ART", Px(14f, h),
                     new Color(0.55f, 0.60f, 0.68f, 0.8f), Px(2f, h), TextAnchor.MiddleCenter, false);
+        }
+
+        // The Arabic pipeline test. Two real interface strings through the shaper
+        // and the Noto face: if the letters join and the lam-alef ligature forms,
+        // the eight approved screens are safe to build on this. Logged as code
+        // points so the shaping is evidence in the log and not only in the pixels.
+        ArabicLine(new Rect(0f, h * 0.500f, w, h * 0.05f), "الإعدادات", Px(30f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+        ArabicLine(new Rect(0f, h * 0.552f, w, h * 0.05f), "اخرج من المباراة", Px(26f, h), Ui.Cream, TextAnchor.MiddleCenter, false);
+        if (!loggedArabicTest)
+        {
+            loggedArabicTest = true;
+            string a = "الإعدادات";
+            string b = "اخرج من المباراة";
+            Debug.Log("AR_TEST raw_a=" + CodePoints(a) + " shaped_a=" + CodePoints(Ui.Ar(a)) +
+                      " raw_b=" + CodePoints(b) + " shaped_b=" + CodePoints(Ui.Ar(b)) +
+                      " font=" + (Ui.ArBold != null) + " changed=" + (a != Ui.Ar(a)));
         }
     }
 

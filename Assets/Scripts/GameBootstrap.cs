@@ -319,8 +319,8 @@ public class GameBootstrap : MonoBehaviour
         SetCombine(ballPhys, "bounceCombine", "Minimum");
 
         groundPhys = new PhysicsMaterial("grass");
-        groundPhys.dynamicFriction = 0.50f;
-        groundPhys.staticFriction = 0.55f;
+        groundPhys.dynamicFriction = 0.56f;
+        groundPhys.staticFriction = 0.60f;
         groundPhys.bounciness = 0.35f;
         SetCombine(groundPhys, "frictionCombine", "Average");
         SetCombine(groundPhys, "bounceCombine", "Average");
@@ -641,7 +641,10 @@ public class GameBootstrap : MonoBehaviour
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.maxAngularVelocity = 60f;
-        Rb.SetDamping(rb, 0.25f, 0.4f);
+        // Less air drag, more spin drag: a struck ball keeps its pace through the
+        // air and then loses it on the turf as the roll dies, rather than either
+        // gliding forever or stopping the moment it is touched.
+        Rb.SetDamping(rb, 0.22f, 0.60f);
         GameObject shadow = Prim(PrimitiveType.Cylinder, "BallShadow", new Vector3(0f, 0.015f, 0f),
             new Vector3(BallRadius * 2.6f, 0.004f, BallRadius * 2.6f), Quaternion.identity, shadowMat, false);
         ballShadow = shadow.transform;

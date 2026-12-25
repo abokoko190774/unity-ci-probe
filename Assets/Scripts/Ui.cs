@@ -18,6 +18,10 @@ public static class Ui
     public static Texture2D IconBall, IconChev, IconBolt, IconTarget, IconPause, IconPlay, Dot;
 
     public static Font Bold, Medium;
+    // Arabic is a separate font and a separate pipeline: Noto Kufi Arabic is the
+    // face the approved design is set in, and every Arabic string goes through a
+    // shaping pass before it reaches the label. See Ar().
+    public static Font ArBold, ArRegular;
 
     public static bool Ready;
 
@@ -52,6 +56,9 @@ public static class Ui
     public static void Load(MonoBehaviour host)
     {
         Bold = Resources.Load<Font>("fonts/Rajdhani-Bold");
+        ArBold = Resources.Load<Font>("fonts/NotoKufiArabic-Bold");
+        ArRegular = Resources.Load<Font>("fonts/NotoKufiArabic-Regular");
+        Debug.Log("UI_AR_FONT bold=" + (ArBold != null) + " regular=" + (ArRegular != null));
         Medium = Resources.Load<Font>("fonts/Rajdhani-Medium");
         if (Bold == null) Bold = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (Medium == null) Medium = Bold;
@@ -109,6 +116,17 @@ public static class Ui
     }
 
     // ---------- drawing ----------
+
+    // IMGUI draws code points in logical order with no contextual forms, so an
+    // Arabic string arrives as disconnected letters reading left to right. This
+    // turns it into Arabic Presentation Forms-B in visual order, which is what a
+    // label can actually draw. Ligatures (lam-alef) and joining forms are part of
+    // the mapping, so «الإعدادات» comes out as one joined word.
+    public static string Ar(string raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return raw;
+        return ArabicSupport.ArabicFixer.Fix(raw, false, false);
+    }
 
     public static void Fill(Rect r, Color c)
     {

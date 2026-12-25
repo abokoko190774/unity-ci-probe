@@ -238,7 +238,13 @@ public class PlayerController : MonoBehaviour
         }
 
         Vector3 v = Rb.GetVelocity(rb);
-        float accel = dashTimer > 0f ? 60f : 26f;
+        // Weight. The old 26 m/s2 reached full pace in a quarter of a second and
+        // shed it just as fast, which reads as a marker being moved rather than a
+        // man running: he turned on a coin and stopped dead. Getting going is
+        // slower, and letting go of the stick is slower still, so he carries a
+        // little of his own momentum into a turn and coasts to a stop.
+        bool asking = Mathf.Abs(vx) > 0.01f || Mathf.Abs(vz) > 0.01f;
+        float accel = dashTimer > 0f ? 60f : (asking ? 21f : 13f);
         v.x = Mathf.MoveTowards(v.x, vx, accel * dt);
         v.z = Mathf.MoveTowards(v.z, vz, accel * dt);
         if (wantJump && Grounded() && v.y < 0.5f) v.y = JumpSpeed;
