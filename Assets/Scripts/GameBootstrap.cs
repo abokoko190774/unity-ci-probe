@@ -751,7 +751,7 @@ public class GameBootstrap : MonoBehaviour
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = Hex("#0c1226");
         cam.transform.position = CameraPos;
-        cam.transform.LookAt(new Vector3(0f, 0.5f, 0f));
+        cam.transform.LookAt(new Vector3(0f, 0.6f, 0f));
 
         // A warm key from the floodlights and a small cool fill behind, rather
         // than one cold blue light from everywhere: the old single light was the
@@ -792,7 +792,15 @@ public class GameBootstrap : MonoBehaviour
 
     // The court fits the frame, so the camera never moves: no chasing, nothing
     // can leave the view.
-    static readonly Vector3 CameraPos = new Vector3(0f, 10.5f, -17.5f);
+    // In and down. At the old distance a player was about 74 px tall in a 720
+    // frame - a fingernail at arm's length, in a game where you have to see which
+    // way your man is facing. From here he is about 135 px, near a fifth of the
+    // frame, and the price is that the whole cage no longer fits at once, so the
+    // camera slides along the pitch with the ball and the minimap carries the
+    // far end.
+    static readonly Vector3 CameraPos = new Vector3(0f, 5.6f, -9.6f);
+    const float CameraPan = 4.0f;
+    float camX;
 
     void FollowBall(float dt)
     {
@@ -830,14 +838,20 @@ public class GameBootstrap : MonoBehaviour
             }
             return;
         }
-        Vector3 p = CameraPos;
+        // The slide, not a chase: it tracks the ball along the pitch and stops at
+        // the ends, so the goal being attacked is always on screen and the lens
+        // never looks past a wall.
+        float wantX = 0f;
+        if (ball != null) wantX = Mathf.Clamp(ball.position.x * 0.85f, -CameraPan, CameraPan);
+        camX = Mathf.Lerp(camX, wantX, Mathf.Clamp01(dt * 3.5f));
+        Vector3 p = CameraPos + new Vector3(camX, 0f, 0f);
         if (shake > 0f)
         {
             shake = Mathf.Max(0f, shake - dt * 0.9f);
             p += new Vector3(Random.Range(-shake, shake), Random.Range(-shake, shake) * 0.6f, 0f);
         }
         cam.transform.position = p;
-        cam.transform.LookAt(new Vector3(0f, 0.5f, 0f));
+        cam.transform.LookAt(new Vector3(camX, 0.6f, 0f));
     }
 
 
