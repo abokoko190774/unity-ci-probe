@@ -91,6 +91,14 @@ public class Shootout : MonoBehaviour
         g.active = null;
         if (g.cam != null) baseFov = 50f;
         HoldAll();
+        // The keeper is moved by script, so his body is kinematic for the whole
+        // shootout. Moving a dynamic body's position by hand puts its collider
+        // inside a ball travelling at 15 m/s, and PhysX went away and thought
+        // about it: the app stopped logging and stopped drawing, with no crash
+        // and no ANR, at the moment the ball reached him. A kinematic body is
+        // how a scripted mover is supposed to work, and the ball still bounces
+        // off it, so a save is still the ball stopping on him.
+        SetKeeperBodies(true);
         EnsureAimBar();
         NextAttempt(true);
         Debug.Log("SHOOTOUT_START rounds=" + Rounds + " aimHalf=" + AimHalf);
@@ -101,6 +109,7 @@ public class Shootout : MonoBehaviour
         if (!Running) return;
         Running = false;
         state = "off";
+        SetKeeperBodies(false);
         ReleaseAll();
         if (aimBar != null) aimBar.SetActive(false);
         if (g != null && g.cam != null) g.cam.fieldOfView = baseFov;
@@ -126,6 +135,18 @@ public class Shootout : MonoBehaviour
             if (g.away[i] == null) continue;
             g.away[i].enabled = false;
             held.Add(g.away[i]);
+        }
+    }
+
+    void SetKeeperBodies(bool on)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            PlayerController[] team = i == 0 ? g.home : g.away;
+            if (team == null || team.Length == 0 || team[0] == null) continue;
+            Rigidbody rb = team[0].GetComponent<Rigidbody>();
+            if (rb == null) continue;
+            rb.isKinematic = on;
         }
     }
 
@@ -337,7 +358,6 @@ public class Shootout : MonoBehaviour
                 diving = true;
                 diveFrames = 0;
                 divePrevZ = keeperBody.position.z;
-                keeperBody.WakeUp();
             }
             return;
         }
@@ -375,7 +395,6 @@ public class Shootout : MonoBehaviour
         if (Mathf.Abs(wanted - z) > 0.0005f)
         {
             keeperBody.position = new Vector3(keeperBody.position.x, keeperBody.position.y, wanted);
-            keeperBody.linearVelocity = Vector3.zero;
         }
     }
 
