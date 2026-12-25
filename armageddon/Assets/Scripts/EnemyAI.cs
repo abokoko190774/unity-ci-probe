@@ -158,7 +158,7 @@ public class EnemyAI : MonoBehaviour
                 // A little self-lit uniform keeps him from being a black cut-out
                 // without brightening the scene: the light stays exactly as it is.
                 mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", new Color(0.155f, 0.165f, 0.145f));
+                mat.SetColor("_EmissionColor", new Color(0.22f, 0.23f, 0.20f));
                 rend.sharedMaterial = mat;
             }
 
@@ -293,27 +293,32 @@ public class EnemyAI : MonoBehaviour
                 gun.name = "EnemyRifle";
                 foreach (var c in gun.GetComponentsInChildren<Collider>()) Destroy(c);
                 var gr = gun.GetComponentsInChildren<Renderer>();
-                int longest = 1;
+                int barrel = 1;
+                string sizes = "";
                 if (gr.Length > 0)
                 {
-                    var gb = gr[0].bounds;
-                    for (int gi = 1; gi < gr.Length; gi++) gb.Encapsulate(gr[gi].bounds);
-                    float glen = Mathf.Max(gb.size.x, Mathf.Max(gb.size.y, gb.size.z));
+                    // The barrel is the main mesh, not the whole object: a strap
+                    // or a magazine can stretch the encapsulated bounds along an
+                    // axis the barrel does not run on, which is how the rifle
+                    // ended up standing upright like a staff while the code
+                    // believed it had found a different long axis.
+                    var body = gr[0].bounds.size;
+                    var whole = gr[0].bounds;
+                    for (int gi = 1; gi < gr.Length; gi++) whole.Encapsulate(gr[gi].bounds);
+                    sizes = body.ToString("F2") + "/" + whole.size.ToString("F2");
+                    float glen = Mathf.Max(body.x, Mathf.Max(body.y, body.z));
                     if (glen > 0.01f) gun.transform.localScale = Vector3.one * (0.62f / glen);
                     if (!modelDrawn) foreach (var g in gr) g.sharedMaterial = kit;
-                    // Which way the barrel points is a property of the model, and
-                    // the first attempt stood it upright like a staff. Find the
-                    // long axis and lay it along his front.
-                    if (gb.size.y >= gb.size.x && gb.size.y >= gb.size.z) longest = 1;
-                    else if (gb.size.x >= gb.size.z) longest = 0;
-                    else longest = 2;
+                    if (body.y >= body.x && body.y >= body.z) barrel = 1;
+                    else if (body.x >= body.z) barrel = 0;
+                    else barrel = 2;
                 }
                 gun.transform.localPosition = new Vector3(0.19f, 1.16f, 0.26f);
-                if (longest == 1) gun.transform.localRotation = Quaternion.Euler(78f, 0f, 0f);
-                else if (longest == 0) gun.transform.localRotation = Quaternion.Euler(0f, 0f, 78f);
+                if (barrel == 1) gun.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                else if (barrel == 0) gun.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
                 else gun.transform.localRotation = Quaternion.Euler(-8f, 6f, 0f);
-                if (i < 3) Debug.Log("ENEMY_RIFLE name=" + root.name + " long_axis=" + longest +
-                                     " len=" + (gr.Length > 0 ? gr[0].bounds.size.ToString("F2") : "none"));
+                if (i < 3) Debug.Log("ENEMY_RIFLE name=" + root.name + " barrel_axis=" + barrel +
+                                     " sizes=" + sizes);
             }
         }
         else

@@ -41,8 +41,11 @@ public class Bootstrap : MonoBehaviour
         EnemyAI.PlaceFirst(player.transform.position + player.transform.forward * 14f);
         if (IntentFlag("spawnenemy"))
         {
-            EnemyAI.PlaceFirst(player.transform.position + player.transform.forward * 6f);
-            Debug.Log("SPAWN_ENEMY on=True dist=6 frozen=" + EnemyAI.Frozen);
+            // Frozen means a photograph, and a photograph wants him close
+            // enough to judge: the rifle in his hands is the thing in question.
+            float photoDist = EnemyAI.Frozen ? 4.5f : 6f;
+            EnemyAI.PlaceFirst(player.transform.position + player.transform.forward * photoDist);
+            Debug.Log("SPAWN_ENEMY on=True dist=" + photoDist.ToString("F1") + " frozen=" + EnemyAI.Frozen);
         }
         Hud.Build();
         TouchUI.Build();
