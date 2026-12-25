@@ -31,7 +31,7 @@ public class Bootstrap : MonoBehaviour
         ArtPass.Apply(Camera.main);
         var player = BuildPlayer();
         CityScatter.Build();
-        FaceOpenStreet(player.transform);
+        FindOpenSpawn(player.transform);
         EnemyAI.SpawnWave(10, player.transform);
         // One soldier down the street he opens onto. The first frame of a game
         // should have an enemy in it, and a deterministic photo needs a soldier
@@ -222,10 +222,60 @@ public class Bootstrap : MonoBehaviour
         ground.GetComponent<Renderer>().sharedMaterial = mat;
     }
 
+    // The spawn point itself can be inside a building - the generator only
+    // guarantees a gap to the footprints it placed, and a building can still
+    // sit over the road. Inside one there is no sky, no horizon and no street:
+    // the whole frame is one dark wall, which is exactly the frame that keeps
+    // coming back. So search a grid around the intended spawn for a spot that
+    // is clear at chest height AND has open sky above it, then face the longest
+    // clear line from there.
+    void FindOpenSpawn(Transform p)
+    {
+        Vector3 origin = p.position;
+        Vector3 best = origin;
+        float bestScore = -1f;
+        for (int ix = -20; ix <= 20; ix++)
+        {
+            for (int iz = -20; iz <= 20; iz++)
+            {
+                Vector3 c = new Vector3(origin.x + ix * 2f, 0.05f, origin.z + iz * 2f);
+                if (c.x < -CityScatter.HalfW + 12f || c.x > CityScatter.HalfW - 12f) continue;
+                if (c.z < -CityScatter.HalfL + 12f || c.z > CityScatter.HalfL - 12f) continue;
+                if (Physics.CheckSphere(c + Vector3.up * 1.0f, 0.8f)) continue;
+                if (Physics.Raycast(c + Vector3.up * 1.6f, Vector3.up, 80f)) continue;
+                float clear = ClearestLine(c);
+                float score = clear - Vector3.Distance(c, origin) * 0.35f;
+                if (score > bestScore) { bestScore = score; best = c; }
+            }
+        }
+        p.position = best;
+        FaceOpenStreet(p);
+        Debug.Log("SPAWN_OPEN pos=" + best.x.ToString("F1") + "," + best.z.ToString("F1") +
+                  " moved=" + Vector3.Distance(best, origin).ToString("F1") +
+                  " sky=True");
+    }
+
+    float ClearestLine(Vector3 p)
+    {
+        float best = 0f;
+        Vector3 eye = p + Vector3.up * 1.6f;
+        Vector3 chest = p + Vector3.up * 1.0f;
+        for (int i = 0; i < 16; i++)
+        {
+            Vector3 dir = Quaternion.Euler(0f, i * 22.5f, 0f) * Vector3.forward;
+            float clear = 200f;
+            if (Physics.Raycast(eye, dir, out RaycastHit h, 200f)) clear = h.distance;
+            if (Physics.Raycast(chest, dir, out RaycastHit h2, 200f)) clear = Mathf.Min(clear, h2.distance);
+            if (clear > best) best = clear;
+        }
+        return best;
+    }
+
     // He presses PLAY and the first thing he sees should be the street he is
     // standing in, not the nearest facade two metres away. Pick the clearest of
-    // twelve directions at eye and knee height and turn him to it, so the first
-    // frame does not depend on where the generator happened to put a building.
+    // sixteen directions at eye and chest height and turn him to it, so the
+    // first frame does not depend on where the generator happened to put a
+    // building.
     void FaceOpenStreet(Transform p)
     {
         float best = -1f;

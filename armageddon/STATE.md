@@ -130,6 +130,19 @@
     him. No post-processing, no SSAO, no bloom.
   - Vignette 0.85 -> 0.45; it was crushing the edges into the same dark value.
 
+## code39 (the spawn was inside a building)
+- The opening frame kept coming back as one dark field with no horizon and no
+  sky, and the lighting pass made it darker without making it readable. The
+  reason is geometry, not light: the spawn point can be inside a building. The
+  generator only guarantees a gap to the footprints it placed, and a building
+  can still sit over the road, so the player opens inside a wall - no sky, no
+  horizon, no street, and the watch soldier 14 m ahead is inside it too.
+- `FindOpenSpawn` now scans a 2 m grid 40 m around the intended spawn and takes
+  the best spot that is clear at chest height AND has open sky above it, scored
+  by the longest clear line minus distance from the intended spawn. Logs
+  `SPAWN_OPEN pos= moved= sky=True`. The watch soldier is then placed down that
+  line from the new position.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.
