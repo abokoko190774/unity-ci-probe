@@ -37,9 +37,24 @@ public class EnemyAI : MonoBehaviour
     public static void Spawn(int i)
     {
         var root = new GameObject("Enemy" + i);
-        float a = Random.Range(0f, 360f);
-        float r = Random.Range(18f, 60f);
-        root.transform.position = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r - 6f);
+        // A soldier standing inside a building is invisible to the player and
+        // untouchable by his line of sight, while the building's collider is
+        // bigger than the facade it belongs to - so "inside a collider" is
+        // exactly the state where an enemy cannot be seen or fought. Refuse
+        // any spawn that is inside something, and say how many tries it took.
+        Vector3 pos = Vector3.zero;
+        int tries = 0;
+        bool free = false;
+        for (; tries < 40; tries++)
+        {
+            float a = Random.Range(0f, 360f);
+            float r = Random.Range(18f, 60f);
+            pos = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r - 6f);
+            // Measured from chest height so the ground plane is never the hit.
+            if (!Physics.CheckSphere(pos + Vector3.up * 1.25f, 0.85f)) { free = true; break; }
+        }
+        root.transform.position = pos;
+        if (i < 3) Debug.Log("ENEMY_SPAWN name=" + root.name + " tries=" + tries + " free=" + free);
 
         var prefab = Resources.Load<GameObject>("models/character_male_a");
         if (prefab != null)
@@ -318,6 +333,16 @@ public class EnemyAI : MonoBehaviour
             if ((transform.position - lastPos).sqrMagnitude < 0.05f)
             {
                 wanderTarget = transform.position + new Vector3(Random.Range(-18f, 18f), 0f, Random.Range(-18f, 18f));
+            }
+            // Inside a collider he is invisible and unfightable, so move him
+            // out rather than leaving a ghost shooting through the wall.
+            if (Physics.CheckSphere(transform.position + Vector3.up * 1.25f, 0.85f))
+            {
+                Vector3 away = transform.position - player.position;
+                away.y = 0f;
+                if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
+                transform.position += away.normalized * 3f;
+                Debug.Log("ENEMY_UNSTUCK name=" + name + " inside=True");
             }
             lastPos = transform.position;
         }
