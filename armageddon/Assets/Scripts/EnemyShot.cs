@@ -82,7 +82,14 @@ public class EnemyShot : MonoBehaviour
                 bool self = hit.transform == e.transform || hit.transform.IsChildOf(e.transform);
                 if (!self) continue;
             }
-            if (d < best) { best = d; target = e.transform; }
+            // Photograph the soldier the player can already see. Picking the
+            // nearest one turned the camera up to 100 degrees into an alley
+            // wall, and the frame then shows a wall with the enemy behind it -
+            // which is what every FACE_ENEMY run so far has produced. Prefer
+            // the smallest turn, then the shorter distance.
+            float ang = Vector3.Angle(cam.transform.forward, (chest - eye).normalized);
+            float score = ang + d * 0.15f;
+            if (score < best) { best = score; target = e.transform; }
         }
     }
 
