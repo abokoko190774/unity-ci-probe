@@ -67,6 +67,15 @@ fi
 echo "== install"
 adb install -r -g "$APK" || { echo "INSTALL_FAILED"; exit 1; }
 adb logcat -c || true
+# One continuous logcat stream into a file, and every read below reads that
+# file. `cat "$LCF"` on this emulator hands back a buffer that lags the app by
+# up to a minute and a half: the shootout reached 5-5 and sudden death while the
+# dump taken after it still ended at the third penalty, and a first launch was
+# called a four-minute hang when it had booted. A stream does not lag.
+LCF=frames/logcat_live.txt
+: > "$LCF"
+adb logcat -v time > "$LCF" 2>/dev/null &
+LOGCAT_STREAM=$!
 mkdir -p frames
 adb shell dumpsys package "$PKG" | grep -E "versionCode|versionName|firstInstallTime|lastUpdateTime" | head -6 || true
 
@@ -84,7 +93,7 @@ T0=$(date +%s)
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 BOOT_S=""; MENU_S=""; FRAME_S=""
 for i in $(seq 1 240); do
-  L=$(adb logcat -d 2>/dev/null)
+  L=$(cat "$LCF" 2>/dev/null)
   if [ -z "$BOOT_S" ] && printf '%s' "$L" | grep -q "GAME_BOOT"; then BOOT_S=$(( $(date +%s) - T0 )); fi
   if [ -z "$MENU_S" ] && printf '%s' "$L" | grep -q "PROGRESS_LOADED"; then MENU_S=$(( $(date +%s) - T0 )); fi
   if [ -z "$FRAME_S" ] && printf '%s' "$L" | grep -q "DIAG t="; then FRAME_S=$(( $(date +%s) - T0 )); break; fi
@@ -93,7 +102,7 @@ done
 echo "COLD_BOOT_S=${BOOT_S:-none} COLD_MENU_S=${MENU_S:-none} COLD_FRAME_S=${FRAME_S:-none}"
 
 for i in $(seq 1 60); do
-  if adb logcat -d | grep -q "GAME_BOOT"; then echo "BOOTED after $((i * 2))s"; break; fi
+  if cat "$LCF" | grep -q "GAME_BOOT"; then echo "BOOTED after $((i * 2))s"; break; fi
   if [ $((i % 3)) -eq 0 ] && adb shell dumpsys window 2>/dev/null | grep -q "ImmersiveModeConfirmation"; then
     echo "== dismissing immersive mode confirmation"
     adb shell input tap 854 402 || true
@@ -104,31 +113,31 @@ done
 # focus, logs nothing, and the whole play section is then a photograph of a
 # screen that never started. One relaunch, recorded, before the run is called
 # dead - if the app is actually broken the retry fails too and the run stays red.
-if ! adb logcat -d | grep -q "GAME_BOOT"; then
+if ! cat "$LCF" | grep -q "GAME_BOOT"; then
   echo "BOOT_RETRY the first launch logged nothing"
   adb shell am force-stop "$PKG" || true
   sleep 3
   adb logcat -c || true
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
   for i in $(seq 1 60); do
-    if adb logcat -d | grep -q "GAME_BOOT"; then echo "BOOTED_ON_RETRY after $((i * 2))s"; break; fi
+    if cat "$LCF" | grep -q "GAME_BOOT"; then echo "BOOTED_ON_RETRY after $((i * 2))s"; break; fi
     sleep 2
   done
 fi
-adb logcat -d | grep -E "GAME_BOOT|BALL_READY" || echo "NO_BOOT_LOG"
+cat "$LCF" | grep -E "GAME_BOOT|BALL_READY" || echo "NO_BOOT_LOG"
 
 # Wait for the first simulated frame (DIAG is logged from Update every 0.5 s).
 FRAMES=0
 for i in $(seq 1 60); do
-  if adb logcat -d | grep -q "DIAG t="; then FRAMES=1; echo "FIRST_FRAME after $((i * 2))s"; break; fi
+  if cat "$LCF" | grep -q "DIAG t="; then FRAMES=1; echo "FIRST_FRAME after $((i * 2))s"; break; fi
   sleep 2
 done
 [ "$FRAMES" -eq 0 ] && echo "NO_FIRST_FRAME"
 adb shell dumpsys window 2>/dev/null | grep -m2 -E "mCurrentFocus|mFocusedApp" || true
 sleep 6
 
-LAST=$(adb logcat -d | grep "DIAG t=" | tail -1)
-[ -z "$LAST" ] && LAST=$(adb logcat -d | grep -m1 "GAME_BOOT")
+LAST=$(cat "$LCF" | grep "DIAG t=" | tail -1)
+[ -z "$LAST" ] && LAST=$(cat "$LCF" | grep -m1 "GAME_BOOT")
 SW=$(printf '%s' "$LAST" | sed -n 's/.*screen=\([0-9]*\)x\([0-9]*\).*/\1/p')
 SH=$(printf '%s' "$LAST" | sed -n 's/.*screen=\([0-9]*\)x\([0-9]*\).*/\2/p')
 SW=${SW:-1280}
@@ -155,21 +164,21 @@ steer() { adb shell input swipe "$J_X" "$J_Y" $((J_X + $1)) $((J_Y - $2)) "$3"; 
 echo "== start screen"
 ensure_focus start_screen
 adb exec-out screencap -p > frames/00_start.png
-grep -q "MATCH_START" <(adb logcat -d) && echo "MATCH_ALREADY_STARTED" || echo "START_SCREEN_SHOWN"
+grep -q "MATCH_START" <(cat "$LCF") && echo "MATCH_ALREADY_STARTED" || echo "START_SCREEN_SHOWN"
 # PLAY opens the mode menu now, so the match starts on the first mode entry
 # rather than on the PLAY tap. The coordinates are ModeRect(0) from Hud.cs.
 tap $((SW / 2)) $((SH / 2))
 sleep 1
 adb exec-out screencap -p > frames/00b_modes.png
-adb logcat -d | grep -q "PROGRESS_LOADED" && echo "PROGRESS_READ" || echo "PROGRESS_NOT_READ"
+cat "$LCF" | grep -q "PROGRESS_LOADED" && echo "PROGRESS_READ" || echo "PROGRESS_NOT_READ"
 MODE_Y=$((SH * 2890 / 10000))
 SO_Y=$((SH * 5850 / 10000))
 tap $((SW / 2)) $MODE_Y
 sleep 2
-adb logcat -d | grep -q "MATCH_START" && echo "MATCH_STARTED_ON_TAP" || echo "MATCH_DID_NOT_START"
-adb logcat -d | grep -q "MODE_START mode=quick" && echo "MODE_QUICK_ENTERED" || echo "MODE_NOT_ENTERED"
+cat "$LCF" | grep -q "MATCH_START" && echo "MATCH_STARTED_ON_TAP" || echo "MATCH_DID_NOT_START"
+cat "$LCF" | grep -q "MODE_START mode=quick" && echo "MODE_QUICK_ENTERED" || echo "MODE_NOT_ENTERED"
 adb exec-out screencap -p > frames/01_kickoff.png
-adb logcat -d | grep -E "UI_TEX|UI_FONT" || echo "NO_UI_ASSET_LOG"
+cat "$LCF" | grep -E "UI_TEX|UI_FONT" || echo "NO_UI_ASSET_LOG"
 
 # Socks A/B from one build: the kit pass is judged from two frames taken a
 # second apart in the same camera, so the only thing that differs is the socks.
@@ -182,8 +191,8 @@ echo "== socks A/B"
 adb shell input keyevent 52
 sleep 0.8
 adb exec-out screencap -p > frames/01b_kickoff_socks.png
-adb logcat -d | grep -q "SOCKS_STATE on=True" && echo "SOCKS_ON_SHOWN" || echo "SOCKS_TOGGLE_FAILED"
-adb logcat -d | grep -oE "SOCKS_SIZE [rl] tube=[0-9.,]+" | head -2
+cat "$LCF" | grep -q "SOCKS_STATE on=True" && echo "SOCKS_ON_SHOWN" || echo "SOCKS_TOGGLE_FAILED"
+cat "$LCF" | grep -oE "SOCKS_SIZE [rl] tube=[0-9.,]+" | head -2
 adb shell input keyevent 52
 sleep 0.5
 
@@ -191,25 +200,25 @@ sleep 0.5
 # the checks below read these lines out of this log, and a marker that is only
 # in logcat is a marker the check cannot see.
 echo "== audio and light state"
-adb logcat -d | grep -oE "SFX_MUSIC on=[A-Za-z]+" | sort -u
-adb logcat -d | grep -oE "SHADOW_ON shader=[^ ]*" | head -1
-adb logcat -d | grep -oE "vol=[0-9.]+ crowd=[A-Za-z]+ music=[A-Za-z]+" | tail -1
+cat "$LCF" | grep -oE "SFX_MUSIC on=[A-Za-z]+" | sort -u
+cat "$LCF" | grep -oE "SHADOW_ON shader=[^ ]*" | head -1
+cat "$LCF" | grep -oE "vol=[0-9.]+ crowd=[A-Za-z]+ music=[A-Za-z]+" | tail -1
 
 echo "== pause screen"
 tap "$P_X" "$P_Y"
 sleep 1
 adb exec-out screencap -p > frames/02b_pause.png
-adb logcat -d | grep -q "MATCH_PAUSE paused=True" && echo "PAUSE_SHOWN" || echo "PAUSE_FAILED"
-adb logcat -d | grep -o "PAUSE_MENU items=[a-z,]*" | tail -1
+cat "$LCF" | grep -q "MATCH_PAUSE paused=True" && echo "PAUSE_SHOWN" || echo "PAUSE_FAILED"
+cat "$LCF" | grep -o "PAUSE_MENU items=[a-z,]*" | tail -1
 tap $((SW / 2)) $((SH * 575 / 1000))
 sleep 1
-adb logcat -d | grep -q "MATCH_PAUSE paused=False" && echo "RESUMED" || echo "RESUME_FAILED"
+cat "$LCF" | grep -q "MATCH_PAUSE paused=False" && echo "RESUMED" || echo "RESUME_FAILED"
 
 echo "== skill button"
 tap "$SK_X" "$SK_Y"
 sleep 1
 adb exec-out screencap -p > frames/02_skill.png
-adb logcat -d | grep -q "SKILL dash" && echo "SKILL_SHOWN" || echo "SKILL_FAILED"
+cat "$LCF" | grep -q "SKILL dash" && echo "SKILL_SHOWN" || echo "SKILL_FAILED"
 
 # A short clip of the player running, so the motion itself can be judged and not
 # just a still. Best effort: some emulator images have no working encoder.
@@ -227,9 +236,9 @@ echo "== goal watcher"
 # arrives any other way was photographed by nothing. This watches the log for
 # every goal and takes a frame within a few hundred milliseconds of it, which is
 # the only way the flash can be shown rather than asserted.
-( SEEN=$(adb logcat -d | grep -c "GOAL scorer=")
+( SEEN=$(cat "$LCF" | grep -c "GOAL scorer=")
   for i in $(seq 1 900); do
-    NOW=$(adb logcat -d | grep -c "GOAL scorer=")
+    NOW=$(cat "$LCF" | grep -c "GOAL scorer=")
     if [ "$NOW" -gt "$SEEN" ]; then
       adb exec-out screencap -p > "frames/04_goal_watch_$NOW.png" 2>/dev/null
       adb exec-out screencap -p > "frames/04_goal_watch_${NOW}b.png" 2>/dev/null
@@ -238,13 +247,13 @@ echo "== goal watcher"
     sleep 0.25
   done ) &
 WATCHER=$!
-GOALS_BEFORE=$(adb logcat -d | grep -c "GOAL scorer=")
+GOALS_BEFORE=$(cat "$LCF" | grep -c "GOAL scorer=")
 
 echo "== play towards the ball and shoot"
 SCORED=0
 PLAYER_GOAL=0
 for i in $(seq 1 70); do
-  LAST=$(adb logcat -d | grep "DIAG t=" | tail -1)
+  LAST=$(cat "$LCF" | grep "DIAG t=" | tail -1)
   BX=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\1/p')
   BZ=$(printf '%s' "$LAST" | sed -n 's/.*ball=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\3/p')
   PX=$(printf '%s' "$LAST" | sed -n 's/.*player=(\([-0-9.]*\),\([-0-9.]*\),\([-0-9.]*\).*/\1/p')
@@ -260,7 +269,7 @@ for i in $(seq 1 70); do
     sleep 0.3
     adb exec-out screencap -p > "frames/03_shot_${i}_2.png"
     adb exec-out screencap -p > "frames/03_shot_${i}_3.png"
-    if adb logcat -d | grep -q "GOAL scorer=player lastTouch=player"; then
+    if cat "$LCF" | grep -q "GOAL scorer=player lastTouch=player"; then
       PLAYER_GOAL=1
       echo "PLAYER_GOAL_ON_STEP=$i"
       adb exec-out screencap -p > frames/04_goal.png
@@ -269,9 +278,9 @@ for i in $(seq 1 70); do
       sleep 0.7
       adb exec-out screencap -p > frames/04b_net.png
       REST=0
-      REST_BASE=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
+      REST_BASE=$(cat "$LCF" | grep -c "BALL_RESTED_IN_NET")
       for w in $(seq 1 6); do
-        NOW=$(adb logcat -d | grep -c "BALL_RESTED_IN_NET")
+        NOW=$(cat "$LCF" | grep -c "BALL_RESTED_IN_NET")
         if [ "$NOW" -gt "$REST_BASE" ]; then REST=1; break; fi
         sleep 0.4
       done
@@ -297,8 +306,8 @@ for i in $(seq 1 70); do
     sleep 0.1
   fi
 done
-if adb logcat -d | grep -q "GOAL scorer=player"; then SCORED=1; fi
-GOALS_AFTER=$(adb logcat -d | grep -c "GOAL scorer=")
+if cat "$LCF" | grep -q "GOAL scorer=player"; then SCORED=1; fi
+GOALS_AFTER=$(cat "$LCF" | grep -c "GOAL scorer=")
 GOALS_IN_WINDOW=$((GOALS_AFTER - GOALS_BEFORE))
 kill $WATCHER 2>/dev/null || true
 GOALWATCH=$(ls frames/04_goal_watch_*.png 2>/dev/null | wc -l)
@@ -318,7 +327,7 @@ sleep 2
 adb logcat -c || true
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 for i in $(seq 1 30); do
-  adb logcat -d | grep -q "DIAG t=" && break
+  cat "$LCF" | grep -q "DIAG t=" && break
   sleep 2
 done
 ensure_focus shootout
@@ -326,13 +335,13 @@ tap $((SW / 2)) $((SH / 2))
 sleep 1
 tap $((SW / 2)) $SO_Y
 sleep 2
-adb logcat -d | grep -q "MODE_START mode=shootout" && echo "SHOOTOUT_MODE_ENTERED" || echo "SHOOTOUT_MODE_NOT_ENTERED"
-adb logcat -d | grep -q "SHOOTOUT_START" && echo "SHOOTOUT_STARTED" || echo "SHOOTOUT_DID_NOT_START"
+cat "$LCF" | grep -q "MODE_START mode=shootout" && echo "SHOOTOUT_MODE_ENTERED" || echo "SHOOTOUT_MODE_NOT_ENTERED"
+cat "$LCF" | grep -q "SHOOTOUT_START" && echo "SHOOTOUT_STARTED" || echo "SHOOTOUT_DID_NOT_START"
 adb exec-out screencap -p > frames/20_shootout_aim.png
 
 so_aim() {
   for i in $(seq 1 80); do
-    [ "$(adb logcat -d | grep -c 'SHOOTOUT_AIM')" -ge "$1" ] && return 0
+    [ "$(cat "$LCF" | grep -c 'SHOOTOUT_AIM')" -ge "$1" ] && return 0
     sleep 0.5
   done
   return 1
@@ -366,22 +375,22 @@ for n in 3 4 5 6; do
   sleep 3.5
 done
 for i in $(seq 1 25); do
-  adb logcat -d | grep -q "SHOOTOUT_END" && break
+  cat "$LCF" | grep -q "SHOOTOUT_END" && break
   sleep 2
 done
 adb exec-out screencap -p > frames/25_shootout_end.png
-adb logcat -d | grep -E "SHOOTOUT_|KEEPER_MOVED|DIVE_FRAME" > frames/shootout.txt || true
+cat "$LCF" | grep -E "SHOOTOUT_|KEEPER_MOVED|DIVE_FRAME" > frames/shootout.txt || true
 echo "-- shootout log --"
 head -50 frames/shootout.txt || true
-MOVES=$(adb logcat -d | grep -c "KEEPER_MOVED")
-DIVES=$(adb logcat -d | grep "KEEPER_MOVED" | grep -vc "dz=0.00")
-CENTRE=$(adb logcat -d | grep -m1 "SHOOTOUT_RESULT by=player" | grep -o "goal=[01]")
-CORNER=$(adb logcat -d | grep "SHOOTOUT_RESULT by=player" | sed -n '2p' | grep -o "goal=[01]")
+MOVES=$(cat "$LCF" | grep -c "KEEPER_MOVED")
+DIVES=$(cat "$LCF" | grep "KEEPER_MOVED" | grep -vc "dz=0.00")
+CENTRE=$(cat "$LCF" | grep -m1 "SHOOTOUT_RESULT by=player" | grep -o "goal=[01]")
+CORNER=$(cat "$LCF" | grep "SHOOTOUT_RESULT by=player" | sed -n '2p' | grep -o "goal=[01]")
 echo "KEEPER_MOVES=$MOVES KEEPER_DIVES=$DIVES"
 # How far he actually went, not whether a velocity was written to him. Penalty
 # one is the middle and penalty three is the corner, so the pair says whether he
 # is reading the ball or moving on a timer.
-KM=$(adb logcat -d | grep -oE "KEEPER_MOVED z0=[-0-9.]+ z1=[-0-9.]+ dz=[-0-9.]+")
+KM=$(cat "$LCF" | grep -oE "KEEPER_MOVED z0=[-0-9.]+ z1=[-0-9.]+ dz=[-0-9.]+")
 DZMID=$(printf '%s\n' "$KM" | sed -n '1p' | sed -n 's/.*dz=\([-0-9.]*\).*/\1/p')
 DZCOR=$(printf '%s\n' "$KM" | sed -n '3p' | sed -n 's/.*dz=\([-0-9.]*\).*/\1/p')
 DZMAX=$(printf '%s\n' "$KM" | sed -n 's/.*dz=\([-0-9.]*\).*/\1/p' | tr -d '-' | sort -g | tail -1)
@@ -399,14 +408,14 @@ echo "activity: $ACT"
 adb logcat -c || true
 adb shell am start -n "$ACT" --ez wedgetest true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 for i in $(seq 1 20); do
-  if adb logcat -d | grep -q "WEDGE_TEST_START"; then echo "WEDGE_STARTED after $((i * 2))s"; break; fi
+  if cat "$LCF" | grep -q "WEDGE_TEST_START"; then echo "WEDGE_STARTED after $((i * 2))s"; break; fi
   sleep 2
 done
 sleep 1
 adb exec-out screencap -p > frames/07_wedge_mid.png
 sleep 5
 adb exec-out screencap -p > frames/08_wedge_end.png
-adb logcat -d | grep -E "WEDGE_" > frames/wedge.txt || true
+cat "$LCF" | grep -E "WEDGE_" > frames/wedge.txt || true
 echo "-- wedge log --"
 cat frames/wedge.txt || true
 
@@ -418,40 +427,40 @@ sleep 2
 adb logcat -c || true
 adb shell am start -n "$ACT" --ez cornertest true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 for i in $(seq 1 20); do
-  if adb logcat -d | grep -q "CORNER_TEST_START"; then echo "CORNER_STARTED after $((i * 2))s"; break; fi
+  if cat "$LCF" | grep -q "CORNER_TEST_START"; then echo "CORNER_STARTED after $((i * 2))s"; break; fi
   sleep 2
 done
 sleep 1
 adb exec-out screencap -p > frames/09_corner_mid.png
 for i in $(seq 1 10); do
-  if adb logcat -d | grep -q "CORNER_TEST_RESULT"; then break; fi
+  if cat "$LCF" | grep -q "CORNER_TEST_RESULT"; then break; fi
   sleep 1
 done
 # Wait for the first close angle rather than capturing the moment the result is
 # logged: the pressers step back in between, and a frame taken during that is a
 # picture of two players walking away.
 for i in $(seq 1 8); do
-  if adb logcat -d | grep -q "CORNER_CLOSEUP view=A_inside"; then break; fi
+  if cat "$LCF" | grep -q "CORNER_CLOSEUP view=A_inside"; then break; fi
   sleep 1
 done
 adb exec-out screencap -p > frames/10_corner_end.png
 # The test holds two close angles on the pocket after the result, so the frames
 # show the ball resting against the net rather than only approaching it.
 for i in $(seq 1 8); do
-  if adb logcat -d | grep -q "CORNER_CLOSEUP view=B_outside"; then break; fi
+  if cat "$LCF" | grep -q "CORNER_CLOSEUP view=B_outside"; then break; fi
   sleep 1
 done
 adb exec-out screencap -p > frames/11_corner_close.png
 for i in $(seq 1 8); do
-  if adb logcat -d | grep -q "CORNER_CLOSEUP view=C_topdown"; then break; fi
+  if cat "$LCF" | grep -q "CORNER_CLOSEUP view=C_topdown"; then break; fi
   sleep 1
 done
 adb exec-out screencap -p > frames/12_corner_top.png
 for i in $(seq 1 6); do
-  if adb logcat -d | grep -q "CORNER_TEST_DONE"; then break; fi
+  if cat "$LCF" | grep -q "CORNER_TEST_DONE"; then break; fi
   sleep 1
 done
-adb logcat -d | grep -E "CORNER_" > frames/corner.txt || true
+cat "$LCF" | grep -E "CORNER_" > frames/corner.txt || true
 echo "-- corner log --"
 cat frames/corner.txt || true
 
@@ -467,11 +476,11 @@ robot_run() {
   adb logcat -c || true
   adb shell am start -n "$ACT" "$@" || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
   for i in $(seq 1 15); do
-    if adb logcat -d | grep -q "ROBOT_START"; then echo "ROBOT_STARTED $tag after $((i * 2))s"; break; fi
+    if cat "$LCF" | grep -q "ROBOT_START"; then echo "ROBOT_STARTED $tag after $((i * 2))s"; break; fi
     sleep 2
   done
   sleep 160
-  adb logcat -d | grep -E "ROBOT_|STUCK_|PLAYER_OUT_OF_CAGE|BALL_OUT_OF_CAGE" > "frames/robot_$tag.txt" || true
+  cat "$LCF" | grep -E "ROBOT_|STUCK_|PLAYER_OUT_OF_CAGE|BALL_OUT_OF_CAGE" > "frames/robot_$tag.txt" || true
   echo "-- robot $tag --"
   cat "frames/robot_$tag.txt" || true
 }
@@ -481,7 +490,7 @@ robot_run off --ez robot true --ez nopinchfix true
 
 echo "== rotation state"
 adb shell dumpsys input | grep -i "SurfaceOrientation" | head -3 || true
-adb logcat -d > logcat.txt
+cp "$LCF" logcat.txt
 echo "== log evidence"
 grep -E "GAME_BOOT|SHOT|PASS|SKILL|TOUCH|GOAL|BALL_RESTED_IN_NET|DIAG_NET|SIGNING" logcat.txt | tail -40 || true
 echo "== last diag"

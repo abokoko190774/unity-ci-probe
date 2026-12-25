@@ -25,6 +25,7 @@ public class Shootout : MonoBehaviour
     const float ShotSpeed = 15f;       // 6.5 m in 0.43 s
     const float KeeperReaction = 0.18f;
     const float KeeperSpeed = 1.6f;
+    const float KeeperDiveTime = 0.6f;   // time to cover the whole target
     const float AimHalf = 1.05f;       // inside the posts, with room for the ball
     const float FlightTimeout = 3f;
     const float ResultHold = 1.4f;
@@ -351,6 +352,13 @@ public class Shootout : MonoBehaviour
         // hitting him rather than a result decided here.
         float z = keeperBody.position.z;
         float dz = keeperTargetZ - z;
+        // The dive is timed from the flight clock rather than stepped per frame:
+        // on the emulator's 15 fps the per-frame step got him a fifth of a metre
+        // of a metre of mouth, because the frames the ball took to arrive were
+        // the frames he needed to travel. This is the same dive at any frame
+        // rate - he is a fixed fraction of the way there when the ball arrives.
+        float k = Mathf.Clamp01((flightElapsed - KeeperReaction) / KeeperDiveTime);
+        float wanted = Mathf.Lerp(keeperFromZ, keeperTargetZ, k);
         // Every frame of the dive, the body's z, the transform's z and the step
         // taken. A body that moves while the transform does not is being written
         // to the wrong object; a body that moves and snaps back is being written
@@ -364,11 +372,9 @@ public class Shootout : MonoBehaviour
                       " tgt=" + keeperTargetZ.ToString("F2") + " dt=" + dt.ToString("F3"));
             divePrevZ = z;
         }
-        float step = Mathf.Min(Mathf.Abs(dz), KeeperSpeed * dt);
-        if (step > 0.0005f)
+        if (Mathf.Abs(wanted - z) > 0.0005f)
         {
-            float next = z + Mathf.Sign(dz) * step;
-            keeperBody.position = new Vector3(keeperBody.position.x, keeperBody.position.y, next);
+            keeperBody.position = new Vector3(keeperBody.position.x, keeperBody.position.y, wanted);
             keeperBody.linearVelocity = Vector3.zero;
         }
     }
