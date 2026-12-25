@@ -134,7 +134,15 @@ public static class BuildScript
         PlayerSettings.bundleVersion = string.IsNullOrEmpty(vn) ? "1.0.0" : vn;
         PlayerSettings.Android.bundleVersionCode = versionCode;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.X86_64;
+        // ABI. The delivery APK is ARM64 only: his phone is ARM64, and the
+        // x86_64 half exists only for the emulator - it was 26 MB of dead
+        // weight in a 58 MB download against Telegram's 50 MB limit. The
+        // emulator build asks for x86_64 with BUILD_ABI.
+        string abi = System.Environment.GetEnvironmentVariable("BUILD_ABI");
+        if (abi == "arm64") PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        else if (abi == "x86_64") PlayerSettings.Android.targetArchitectures = AndroidArchitecture.X86_64;
+        else PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.X86_64;
+        Debug.Log("ABI target=" + PlayerSettings.Android.targetArchitectures);
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
         PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;

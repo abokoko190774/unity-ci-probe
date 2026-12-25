@@ -9,6 +9,11 @@ on:
       - 'armageddon/**'
       - '.github/workflows/armageddon-build.yml'
   workflow_dispatch:
+    inputs:
+      abi:
+        description: "arm64 (delivery), x86_64 (emulator) or both"
+        required: false
+        default: "both"
 
 jobs:
   build:
@@ -81,6 +86,7 @@ jobs:
         env:
           BUILD_VERSION_CODE: ${{ github.run_number }}${{ github.run_attempt }}
           BUILD_VERSION_NAME: 0.1.${{ github.run_number }}
+          BUILD_ABI: ${{ github.event.inputs.abi || 'both' }}
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
