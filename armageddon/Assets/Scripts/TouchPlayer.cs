@@ -27,6 +27,13 @@ public class TouchPlayer : MonoBehaviour
         yaw = transform.eulerAngles.y;
     }
 
+    // Turn the player without a drag, for the spawn framing.
+    public void FaceYaw(float deg)
+    {
+        yaw = deg;
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+    }
+
     public void SetMove(Vector2 v) { moveInput = v; hasStickInput = true; }
     public void SetFiring(bool f) { firing = f; }
     public void Jump() { if (cc.isGrounded) vy = jumpSpeed; }

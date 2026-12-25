@@ -98,6 +98,15 @@ public class EnemyShot : MonoBehaviour
         Vector3 sp = cam.WorldToScreenPoint(chest);
         bool on = sp.z > 0f && sp.x > 0f && sp.x < Screen.width && sp.y > 0f && sp.y < Screen.height;
         float d = Vector3.Distance(cam.transform.position, chest);
+        // What the aim actually meets on the way: a wall in front of the
+        // soldier explains a frame with no soldier in it, and physics and
+        // pixels disagreeing is the thing worth knowing.
+        string wall = "none";
+        if (Physics.Raycast(cam.transform.position, (chest - cam.transform.position).normalized, out RaycastHit wh, 200f))
+        {
+            bool self = wh.transform == target || wh.transform.IsChildOf(target);
+            if (!self) wall = wh.distance.ToString("F1") + ":" + wh.collider.name;
+        }
         float sx = sp.x;
         float sy = sp.y;
         Debug.Log(tag +
@@ -108,6 +117,7 @@ public class EnemyShot : MonoBehaviour
                   " pos=" + target.position.x.ToString("F1") + "," +
                             target.position.y.ToString("F1") + "," +
                             target.position.z.ToString("F1") +
-                  " held=" + (t - lockAt).ToString("F1"));
+                  " held=" + (t - lockAt).ToString("F1") +
+                  " wall=" + wall);
     }
 }

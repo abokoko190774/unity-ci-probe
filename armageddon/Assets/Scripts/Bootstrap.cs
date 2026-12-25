@@ -31,6 +31,7 @@ public class Bootstrap : MonoBehaviour
         ArtPass.Apply(Camera.main);
         var player = BuildPlayer();
         CityScatter.Build();
+        FaceOpenStreet(player.transform);
         EnemyAI.SpawnWave(10, player.transform);
         Hud.Build();
         TouchUI.Build();
@@ -205,6 +206,30 @@ public class Bootstrap : MonoBehaviour
         if (ao != null) mat.SetTexture("_OcclusionMap", ao);
         mat.SetFloat("_Glossiness", 0.10f);
         ground.GetComponent<Renderer>().sharedMaterial = mat;
+    }
+
+    // He presses PLAY and the first thing he sees should be the street he is
+    // standing in, not the nearest facade two metres away. Pick the clearest of
+    // twelve directions at eye and knee height and turn him to it, so the first
+    // frame does not depend on where the generator happened to put a building.
+    void FaceOpenStreet(Transform p)
+    {
+        float best = -1f;
+        float bestYaw = 0f;
+        Vector3 eye = p.position + Vector3.up * 1.6f;
+        Vector3 knee = p.position + Vector3.up * 0.6f;
+        for (int i = 0; i < 12; i++)
+        {
+            float yaw = i * 30f;
+            Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+            float clear = 120f;
+            if (Physics.Raycast(eye, dir, out RaycastHit h, 120f)) clear = h.distance;
+            if (Physics.Raycast(knee, dir, out RaycastHit h2, 120f)) clear = Mathf.Min(clear, h2.distance);
+            if (clear > best) { best = clear; bestYaw = yaw; }
+        }
+        var tp = p.GetComponent<TouchPlayer>();
+        if (tp != null) tp.FaceYaw(bestYaw);
+        Debug.Log("SPAWN_FACE yaw=" + bestYaw.ToString("F0") + " clear=" + best.ToString("F1"));
     }
 
     void BuildAudio()

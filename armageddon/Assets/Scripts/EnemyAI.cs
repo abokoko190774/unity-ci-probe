@@ -50,13 +50,49 @@ public class EnemyAI : MonoBehaviour
 
             // Normalise the model to 1.8 m so the kit below can be placed in
             // metres, whatever the import's own scale is.
+            //
+            // A skinned glTF's Renderer.bounds is the ANIMATED bounds and can be
+            // wildly wrong before the skeleton is posed, which would scale the
+            // soldier to a centimetre and leave him invisible while his capsule
+            // still took shots. Measure the mesh's own local bounds instead and
+            // refuse an implausible answer.
             var mr = m.GetComponentsInChildren<Renderer>();
             if (mr.Length > 0)
             {
-                var b = mr[0].bounds;
-                for (int mi = 1; mi < mr.Length; mi++) b.Encapsulate(mr[mi].bounds);
-                float k = b.size.y > 0.01f ? 1.8f / b.size.y : 1f;
+                float h = 0f;
+                foreach (var rd in mr)
+                {
+                    float lh = rd.localBounds.size.y * Mathf.Abs(rd.transform.lossyScale.y);
+                    if (lh > h) h = lh;
+                }
+                float k = h > 0.05f ? 1.8f / h : 1f;
+                if (k < 0.05f || k > 20f)
+                {
+                    Debug.Log("ENEMY_MODEL_BAD height=" + h.ToString("F3") + " k=" + k.ToString("F4") + " falling back to 1");
+                    k = 1f;
+                }
                 m.transform.localScale = Vector3.one * k;
+                if (i < 3)
+                    Debug.Log("ENEMY_MODEL name=" + root.name + " renderers=" + mr.Length +
+                              " local_h=" + h.ToString("F3") + " k=" + k.ToString("F3") +
+                              " skinned=" + (mr[0] is SkinnedMeshRenderer) +
+                              " height_now=" + (h * k).ToString("F2"));
+            }
+            else
+            {
+                // No renderers at all: an enemy that cannot be seen is not an
+                // enemy. Give him a body so the player has something to shoot.
+                Debug.Log("ENEMY_MODEL name=" + root.name + " renderers=0 building a capsule body");
+                var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                body.name = "Body";
+                body.transform.SetParent(root.transform, false);
+                body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+                body.transform.localScale = new Vector3(0.6f, 0.9f, 0.4f);
+                Destroy(body.GetComponent<Collider>());
+                var bm = new Material(Shader.Find("Standard"));
+                bm.color = new Color(0.30f, 0.33f, 0.29f);
+                bm.SetFloat("_Glossiness", 0.2f);
+                body.GetComponent<Renderer>().sharedMaterial = bm;
             }
 
             // Readable as a soldier at a glance: helmet, shoulders, a weapon in

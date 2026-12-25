@@ -50,6 +50,21 @@
 - Candidates are 34/46/40 cm now, and the run settles on 40 cm. Three frames
   per run still show three framings.
 
+## code31 (is the soldier actually drawn?)
+- A skinned glTF's `Renderer.bounds` is the animated bounds and can be wrong
+  before the skeleton is posed. `EnemyAI.Spawn` measured the soldier with it, so
+  an implausible answer scaled him to a centimetre: invisible, while his capsule
+  still took shots - which is what the 20 m FACE_ENEMY frames show (a clear
+  damage number, no soldier at the crosshair). Height now comes from
+  `Renderer.localBounds`, is refused outside 5 cm - 20 m, and logs
+  `ENEMY_MODEL name= renderers= local_h= k= skinned= height_now=`. With no
+  renderers at all he gets a capsule body instead of being invisible.
+- `FACE_ENEMY` now logs `wall=<distance>:<collider>` - what the aim meets on the
+  way to the chest - so "no soldier in the frame" can be told apart from "aim
+  through a wall".
+- `SPAWN_FACE yaw= clear=`: the player is turned to the clearest of twelve
+  directions at boot, so PLAY does not open on a facade.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.
