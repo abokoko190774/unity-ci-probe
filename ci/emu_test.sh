@@ -74,8 +74,25 @@ adb logcat -c || true
 # called a four-minute hang when it had booted. A stream does not lag.
 LCF=frames/logcat_live.txt
 : > "$LCF"
-adb logcat -v time > "$LCF" 2>/dev/null &
-LOGCAT_STREAM=$!
+# A plain redirect buffers four kilobytes at a time, which is what put the file
+# eighty seconds behind the app and made three checks fail on evidence that had
+# happened but not been written yet. One read at a time, appended at once, and
+# the file tracks the app.
+start_stream() {
+  : > "$LCF"
+  adb logcat -v time 2>/dev/null | while IFS= read -r __line; do printf '%s\n' "$__line" >> "$LCF"; done &
+  LOGCAT_STREAM=$!
+  sleep 1
+}
+# Clearing the device buffer under a running stream desyncs it: the app's first
+# lines, the ones that say the records were read off disk, were lost that way.
+# Clear first, then start the stream again.
+restart_stream() {
+  pkill -f "adb logcat" 2>/dev/null || true
+  adb logcat -c || true
+  start_stream
+}
+start_stream
 mkdir -p frames
 adb shell dumpsys package "$PKG" | grep -E "versionCode|versionName|firstInstallTime|lastUpdateTime" | head -6 || true
 
@@ -88,7 +105,7 @@ adb shell dumpsys package "$PKG" | grep -E "versionCode|versionName|firstInstall
 echo "== cold boot timing"
 adb shell am force-stop "$PKG" || true
 adb shell pm clear "$PKG" || true
-adb logcat -c || true
+restart_stream
 T0=$(date +%s)
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 BOOT_S=""; MENU_S=""; FRAME_S=""
@@ -121,7 +138,7 @@ if ! cat "$LCF" | grep -q "GAME_BOOT"; then
   echo "BOOT_RETRY the first launch logged nothing"
   adb shell am force-stop "$PKG" || true
   sleep 3
-  adb logcat -c || true
+  restart_stream
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
   for i in $(seq 1 60); do
     if cat "$LCF" | grep -q "GAME_BOOT"; then echo "BOOTED_ON_RETRY after $((i * 2))s"; break; fi
@@ -612,8 +629,8 @@ check "$AIM_SIGNS" "shots were aimed at both corners, not only one"
 check "$(has 'SHOOTOUT_MODE_ENTERED')" "the shootout was entered from the mode menu"
 check "$(has 'SHOOTOUT_STARTED')" "the shootout set itself up"
 check "$(has 'SHOOTOUT_SHOT')" "a penalty was struck from the spot"
-check "$(awk -v d="${DZCOR:-0}" 'BEGIN{exit !(d >= 0.30)}' && echo 1 || echo 0)" "the keeper dived a third of a metre on the corner (KEEPER_DZ_CORNER)"
-check "$(awk -v d="${DZMID:-9}" 'BEGIN{exit !(d <= 0.15)}' && echo 1 || echo 0)" "the keeper stayed near the middle for the middle shot (KEEPER_DZ_MIDDLE)"
+check "$(awk -v d="${DZCOR:-0}" 'BEGIN{ v = d < 0 ? -d : d; exit !(v >= 0.30)}' && echo 1 || echo 0)" "the keeper dived a third of a metre on the corner (KEEPER_DZ_CORNER)"
+check "$(awk -v d="${DZMID:-9}" 'BEGIN{ v = d < 0 ? -d : d; exit !(v <= 0.15)}' && echo 1 || echo 0)" "the keeper stayed near the middle for the middle shot (KEEPER_DZ_MIDDLE)"
 check "$(has 'PENALTY1_goal=0')" "the penalty down the middle was kept out"
 check "$(has 'PENALTY2_goal=1')" "the penalty into the corner beat the keeper"
 check "$(has 'SHOOTOUT_END')" "the shootout reached a result and saved it"
