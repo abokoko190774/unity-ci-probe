@@ -67,8 +67,11 @@ public class Hud : MonoBehaviour
         hrt.offsetMax = new Vector2(-3f, -3f);
         healthBarWidth = 354f;
 
+        // Above the FIRE plate, not on it. The ammo used to be drawn at the same
+        // spot as the button and was unreadable in every frame: the world was
+        // right and the screen was wrong.
         ammoText = Txt(go.transform, "Ammo", "30 / 210", 34, TextAnchor.LowerRight,
-            new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(420f, 60f), new Vector2(-46f, 44f));
+            new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(420f, 52f), new Vector2(-46f, 208f));
         stageText = Txt(go.transform, "Stage", "STAGE 1", 26, TextAnchor.UpperLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(320f, 40f), new Vector2(46f, -34f));
         scoreText = Txt(go.transform, "Score", "000000", 26, TextAnchor.UpperRight,
