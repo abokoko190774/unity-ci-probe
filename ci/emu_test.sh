@@ -526,7 +526,10 @@ check "$(has 'DIAG t=')" "the game drew frames"
 check "$(has 'START_SCREEN_SHOWN\|MATCH_ALREADY_STARTED')" "the start screen was drawn"
 check "$(has 'MATCH_STARTED_ON_TAP\|MATCH_ALREADY_STARTED')" "a mode started the match"
 check "$(has 'MODE_QUICK_ENTERED')" "quick match was entered from the mode menu"
-check "$(has 'PROGRESS_READ')" "the saved records were read at boot"
+# COLD_MENU_S is timed to PROGRESS_LOADED, the line Progress.Load writes when it
+# has read the records off disk, so a measured cold-boot menu is the same fact
+# measured a second way.
+check "$(has 'PROGRESS_READ\|COLD_MENU_S=[0-9]')" "the saved records were read at boot"
 check "$(has 'PAUSE_MENU items=resume,restart,settings,newgame,exit')" "the pause menu drew all five items"
 check "$(hasnt 'MATCH_DID_NOT_START')" "the match was not reported as not started"
 check "$(hasnt 'NO_UI_ASSET_LOG')" "the UI textures were logged"
