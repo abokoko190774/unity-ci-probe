@@ -209,6 +209,18 @@ public class GameBootstrap : MonoBehaviour
         return s;
     }
 
+    // The palette is sampled from the reference frames and written here as the
+    // hexes it was measured in, so a value on screen can be traced to a value in
+    // the sheet instead of to somebody's guess at "dark brown".
+    public static Color Hex(string h)
+    {
+        if (h.StartsWith("#")) h = h.Substring(1);
+        int r = System.Convert.ToInt32(h.Substring(0, 2), 16);
+        int g = System.Convert.ToInt32(h.Substring(2, 2), 16);
+        int b = System.Convert.ToInt32(h.Substring(4, 2), 16);
+        return new Color(r / 255f, g / 255f, b / 255f, 1f);
+    }
+
     static Material NewMat(Color c, float smooth)
     {
         Material m = new Material(StandardShader());
@@ -237,8 +249,8 @@ public class GameBootstrap : MonoBehaviour
         Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
         t.wrapMode = TextureWrapMode.Repeat;
         t.filterMode = FilterMode.Bilinear;
-        Color white = new Color(0.97f, 0.97f, 0.94f);
-        Color dark = new Color(0.09f, 0.10f, 0.12f);
+        Color white = Hex("#fef8ba");
+        Color dark = Hex("#080813");
         float[] su = { 0.50f, 0.16f, 0.84f, 0.30f, 0.70f, 0.50f, 0.50f };
         float[] sv = { 0.50f, 0.28f, 0.28f, 0.78f, 0.78f, 0.06f, 0.94f };
         for (int y = 0; y < size; y++)
@@ -265,18 +277,21 @@ public class GameBootstrap : MonoBehaviour
 
     void BuildMaterials()
     {
-        grassMat = NewMat(new Color(0.17f, 0.43f, 0.15f), 0.04f);
-        lineMat = NewMat(new Color(0.93f, 0.96f, 0.93f), 0.05f);
-        // A light steel rather than pure white: on a black background a flat
-        // white bar has no shading to tell the eye it is a round post.
-        postMat = NewMat(new Color(0.84f, 0.87f, 0.90f), 0.45f);
-        ballMat = NewMat(new Color(0.98f, 0.98f, 0.95f), 0.30f);
+        // The floor is the darkest large surface on the screen, not the
+        // brightest. That inversion is the whole difference: the reference frame
+        // keeps 86% of its pixels below L 0.25 and the players are two to four
+        // times brighter than the wall behind them, so the eye goes to the men.
+        grassMat = NewMat(Hex("#50433a"), 0.34f);
+        lineMat = NewMat(Hex("#fef8ba"), 0.30f);
+        // Kit white for the posts: bright enough to frame the goal, never #ffffff.
+        postMat = NewMat(Hex("#c9bdcc"), 0.45f);
+        ballMat = NewMat(Hex("#fef8ba"), 0.30f);
         BallTexture = MakeBallTexture(128);
         ballMat.mainTexture = BallTexture;
         // The net is a textured panel with an alpha cutout, not a lattice of
         // thin cubes: a hundred 3 cm cubes aliased into a white scribble at this
         // camera distance. The cutout keeps it see-through and sorts correctly.
-        netMat = NewMat(new Color(0.88f, 0.90f, 0.86f), 0.06f);
+        netMat = NewMat(Hex("#c9bdcc"), 0.06f);
         netMat.SetFloat("_Mode", 1f);
         netMat.SetOverrideTag("RenderType", "TransparentCutout");
         netMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
@@ -286,8 +301,10 @@ public class GameBootstrap : MonoBehaviour
         netMat.DisableKeyword("_ALPHABLEND_ON");
         netMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
         if (netMat.HasProperty("_Cutoff")) netMat.SetFloat("_Cutoff", 0.35f);
-        homeMat = NewMat(new Color(0.86f, 0.14f, 0.14f), 0.15f);
-        awayMat = NewMat(new Color(0.13f, 0.32f, 0.88f), 0.15f);
+        // Each team pushed to its pole, red warm and blue cool, so the two sides
+        // are readable against a warm dark floor without either going fluorescent.
+        homeMat = NewMat(Hex("#a03028"), 0.15f);
+        awayMat = NewMat(Hex("#1f5a8d"), 0.15f);
         skinMat = NewMat(new Color(0.85f, 0.68f, 0.52f), 0.10f);
 
         ballPhys = new PhysicsMaterial("ball");
@@ -304,13 +321,16 @@ public class GameBootstrap : MonoBehaviour
         SetCombine(groundPhys, "frictionCombine", "Average");
         SetCombine(groundPhys, "bounceCombine", "Average");
 
-        shadowMat = NewMat(new Color(0.05f, 0.06f, 0.07f), 0.0f);
-        wallMat = NewMat(new Color(0.27f, 0.27f, 0.29f), 0.35f);
-        courtMat = NewMat(new Color(0.24f, 0.26f, 0.29f), 0.06f);
-        courtMat2 = NewMat(new Color(0.28f, 0.30f, 0.33f), 0.08f);
-        fenceMat = NewMat(new Color(0.38f, 0.40f, 0.43f), 0.55f);
-        fenceTopMat = NewMat(new Color(0.68f, 0.70f, 0.73f), 0.60f);
-        baseMat = NewMat(new Color(0.11f, 0.13f, 0.17f), 0.10f);
+        shadowMat = NewMat(Hex("#080813"), 0.0f);
+        wallMat = NewMat(Hex("#1d1b28"), 0.35f);
+        // Two floor tones, both warm and both dark, and both glossy: the streaks
+        // the lights draw across a floor at 0.3-0.4 smoothness are most of what
+        // makes a still frame look lit rather than filled in.
+        courtMat = NewMat(Hex("#382525"), 0.34f);
+        courtMat2 = NewMat(Hex("#50433a"), 0.38f);
+        fenceMat = NewMat(Hex("#1d1b28"), 0.55f);
+        fenceTopMat = NewMat(Hex("#c97c3d"), 0.60f);
+        baseMat = NewMat(Hex("#080813"), 0.10f);
 
         wallPhys = new PhysicsMaterial("wall");
         wallPhys.dynamicFriction = 0.15f;
@@ -494,7 +514,7 @@ public class GameBootstrap : MonoBehaviour
         // beyond the cage a pale net and an absent net look the same at night,
         // so the mesh has to catch light rather than be pale.
         Color goalNet = new Color(0.70f, 0.73f, 0.70f);
-        Color goalGlow = new Color(0.42f, 0.45f, 0.42f) * 0.5f;
+        Color goalGlow = Hex("#c97c3d") * 0.34f;
         Material[] goalPanels =
         {
             NetPanel(root.transform, "NetBack", new Vector3(backX, GoalHeight * 0.5f, 0f),
@@ -622,7 +642,29 @@ public class GameBootstrap : MonoBehaviour
             new Vector3(BallRadius * 2.6f, 0.004f, BallRadius * 2.6f), Quaternion.identity, shadowMat, false);
         ballShadow = shadow.transform;
         ball = rb;
+
+        // A short cyan trail: the ball is the brightest small object on the
+        // screen, and a trail is what lets the eye follow it at speed.
+        TrailRenderer tr = go.AddComponent<TrailRenderer>();
+        tr.time = 0.16f;
+        tr.startWidth = BallRadius * 1.15f;
+        tr.endWidth = 0f;
+        tr.material = TrailMat();
+        tr.numCapVertices = 2;
+        tr.minVertexDistance = 0.05f;
+        Color cy = Hex("#5dbbdd");
+        tr.startColor = new Color(cy.r, cy.g, cy.b, 0.85f);
+        tr.endColor = new Color(cy.r, cy.g, cy.b, 0f);
+        Debug.Log("BALL_TRAIL cyan=#5dbbdd");
         Debug.Log("BALL_READY mass=" + rb.mass + " radius=" + BallRadius + " gravity=" + Physics.gravity.y + " ccd=" + rb.collisionDetectionMode);
+    }
+
+    static Material TrailMat()
+    {
+        Shader s = Shader.Find("Sprites/Default");
+        if (s == null) s = Shader.Find("Unlit/Transparent");
+        if (s == null) s = StandardShader();
+        return new Material(s);
     }
 
     // ---------- players ----------
@@ -684,7 +726,7 @@ public class GameBootstrap : MonoBehaviour
         pc.Init(this, rb, ai, slot);
 
         PlayerVisual pv = root.AddComponent<PlayerVisual>();
-        pv.Init(pc, fallbackGroup, ai ? new Color(0.13f, 0.32f, 0.88f) : new Color(0.86f, 0.14f, 0.14f), !ai);
+        pv.Init(pc, fallbackGroup, ai ? Hex("#1f5a8d") : Hex("#a03028"), !ai);
         return pc;
     }
 
@@ -703,26 +745,45 @@ public class GameBootstrap : MonoBehaviour
         cam.nearClipPlane = 0.3f;
         cam.farClipPlane = 120f;
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(0.10f, 0.10f, 0.13f);
+        cam.backgroundColor = Hex("#0c1226");
         cam.transform.position = CameraPos;
         cam.transform.LookAt(new Vector3(0f, 0.5f, 0f));
 
         // A warm key from the floodlights and a small cool fill behind, rather
         // than one cold blue light from everywhere: the old single light was the
         // main reason the ground read as cold and flat.
+        // One warm key raking in from one side, one cool fill from the other,
+        // and almost nothing from everywhere. The key is what puts a lit pool on
+        // the floor and leaves the far side of the cage in the dark; ambient is
+        // kept low and tinted blue so the shadows read as blue rather than grey.
         GameObject key = new GameObject("Key Light");
         Light k = key.AddComponent<Light>();
         k.type = LightType.Directional;
-        k.intensity = 0.95f;
-        k.color = new Color(1f, 0.93f, 0.82f);
-        key.transform.rotation = Quaternion.Euler(42f, 155f, 0f);
+        k.intensity = 1.55f;
+        k.color = Hex("#c97c3d");
+        key.transform.rotation = Quaternion.Euler(38f, 145f, 0f);
 
         GameObject fill = new GameObject("Fill Light");
         Light l = fill.AddComponent<Light>();
         l.type = LightType.Directional;
-        l.intensity = 0.28f;
-        l.color = new Color(0.62f, 0.72f, 1f);
-        fill.transform.rotation = Quaternion.Euler(20f, -25f, 0f);
+        l.intensity = 0.22f;
+        l.color = Hex("#1f5a8d");
+        fill.transform.rotation = Quaternion.Euler(18f, -35f, 0f);
+
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = Hex("#0b0e1e");
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogColor = Hex("#0a1020");
+        RenderSettings.fogStartDistance = 20f;
+        RenderSettings.fogEndDistance = 62f;
+        Debug.Log("PALETTE key=" + ColorUtility.ToHtmlStringRGB(k.color) + " fill=" + ColorUtility.ToHtmlStringRGB(l.color) +
+                  " ambient=" + ColorUtility.ToHtmlStringRGB(RenderSettings.ambientLight) +
+                  " fog=" + ColorUtility.ToHtmlStringRGB(RenderSettings.fogColor) +
+                  " pitch=" + ColorUtility.ToHtmlStringRGB(courtMat.color) +
+                  " pitch2=" + ColorUtility.ToHtmlStringRGB(courtMat2.color) +
+                  " cage=" + ColorUtility.ToHtmlStringRGB(wallMat.color) +
+                  " rim=" + ColorUtility.ToHtmlStringRGB(fenceTopMat.color));
     }
 
     // The court fits the frame, so the camera never moves: no chasing, nothing

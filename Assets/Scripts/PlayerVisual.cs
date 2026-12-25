@@ -256,9 +256,9 @@ public class PlayerVisual : MonoBehaviour
 
     static Color ColorFor(string matName, Color kit, int seed)
     {
-        if (matName.Contains("eyeshine")) return Color.white;
+        if (matName.Contains("eyeshine")) return new Color(0.96f, 0.94f, 0.90f);
         if (matName.Contains("eye")) return new Color(0.02f, 0.012f, 0.008f);
-        if (matName.Contains("leglower")) return Color.Lerp(kit, Color.white, 0.72f);
+        if (matName.Contains("leglower")) return Color.Lerp(kit, new Color(0.03f, 0.03f, 0.05f), 0.25f);
         if (matName.Contains("skin")) return new Color(0.87f, 0.58f, 0.35f);
         if (matName.Contains("hair")) return new Color(0.11f, 0.045f, 0.02f);
         if (matName.Contains("mouth")) return new Color(0.38f, 0.07f, 0.05f);
@@ -276,13 +276,15 @@ public class PlayerVisual : MonoBehaviour
             };
             return boots[Mathf.Abs(seed) % boots.Length];
         }
-        if (matName.Contains("linen") || matName.Contains("collar")) return new Color(0.92f, 0.88f, 0.79f);
+        if (matName.Contains("linen") || matName.Contains("collar")) return new Color(0.79f, 0.74f, 0.80f);
         if (matName.Contains("brow")) return new Color(0.11f, 0.045f, 0.02f);
         if (matName.Contains("shirt") || matName.Contains("tee")) return kit;
         // Shorts near white rather than a darker shade of the shirt: at this
         // camera distance a red-on-red or blue-on-blue kit reads as one blob,
         // while red-and-white against blue-and-white reads as two teams.
-        if (matName.Contains("trouser") || matName.Contains("short")) return Color.Lerp(kit, Color.white, 0.86f);
+        // Dark shorts in the kit's own colour, never white ones. Red shirt with
+        // white shorts is another club's identity; a shade of our own kit is not.
+        if (matName.Contains("trouser") || matName.Contains("short")) return Color.Lerp(kit, new Color(0.03f, 0.03f, 0.05f), 0.45f);
         return new Color(0.8f, 0.8f, 0.8f);
     }
 

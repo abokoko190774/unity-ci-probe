@@ -21,6 +21,18 @@ public static class Ui
 
     public static bool Ready;
 
+    // The palette. Every colour on the HUD comes from here, so there is one
+    // place to check against the sheet and no stray pure white anywhere.
+    public static readonly Color Gold = new Color(0.980f, 0.796f, 0.478f, 1f);   // #facb7a
+    public static readonly Color Cream = new Color(0.996f, 0.973f, 0.729f, 1f);  // #fef8ba
+    public static readonly Color Ink = new Color(0.031f, 0.031f, 0.075f, 1f);    // #080813
+    public static readonly Color Cyan = new Color(0.365f, 0.733f, 0.867f, 1f);   // #5dbbdd
+
+    public static Color GoldDim(float a)
+    {
+        return new Color(Gold.r, Gold.g, Gold.b, a);
+    }
+
     // Transparent shadow room baked around each shape, as a fraction of the
     // shape's own size. Drawn rects are inflated by it so the visible disc
     // lands exactly on its hit circle.

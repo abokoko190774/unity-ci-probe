@@ -475,6 +475,32 @@ public class Hud : MonoBehaviour
 
     // ---------- drawing ----------
 
+    static Texture2D vignette;
+
+    // Corners held at ink. Mild: it is there to keep the eye on the middle of
+    // the cage, not to be noticed.
+    static void EnsureVignette()
+    {
+        if (vignette != null) return;
+        int n = 96;
+        vignette = new Texture2D(n, n, TextureFormat.RGBA32, false);
+        for (int y = 0; y < n; y++)
+        {
+            for (int x = 0; x < n; x++)
+            {
+                float u = (x + 0.5f) / n * 2f - 1f;
+                float v = (y + 0.5f) / n * 2f - 1f;
+                float d = Mathf.Sqrt(u * u + v * v) / 1.41421f;
+                float a = Mathf.Clamp01((d - 0.52f) / 0.48f);
+                vignette.SetPixel(x, y, new Color(Ui.Ink.r, Ui.Ink.g, Ui.Ink.b, a * a * 0.58f));
+            }
+        }
+        vignette.Apply();
+        vignette.wrapMode = TextureWrapMode.Clamp;
+        vignette.filterMode = FilterMode.Bilinear;
+        Debug.Log("VIGNETTE ink=#080813");
+    }
+
     void OnGUI()
     {
         GameBootstrap g = GameBootstrap.I;
@@ -482,6 +508,13 @@ public class Hud : MonoBehaviour
 
         float w = Screen.width;
         float h = Screen.height;
+
+        EnsureVignette();
+        if (Event.current.type == EventType.Repaint)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(0f, 0f, w, h), vignette);
+        }
 
         if (!g.started)
         {
@@ -557,14 +590,14 @@ public class Hud : MonoBehaviour
         float inset = p.width * (44f / 596f);
         int teamSize = Px(18f, h);
         int scoreSize = Px(72f, h);
-        Color team = new Color(0.84f, 0.88f, 0.94f, 1f);
-        Color white = Color.white;
+        Color team = Ui.Gold;
+        Color white = Ui.Cream;
 
         // team bars inside each end
         Fill(new Rect(p.x + p.width * 0.015f, p.y + p.height * 0.19f, p.width * 0.010f, p.height * 0.60f),
-             new Color(0.82f, 0.16f, 0.16f, 1f));
+             GameBootstrap.Hex("#a03028"));
         Fill(new Rect(p.x + p.width - p.width * 0.025f, p.y + p.height * 0.19f, p.width * 0.010f, p.height * 0.60f),
-             new Color(0.16f, 0.42f, 0.86f, 1f));
+             GameBootstrap.Hex("#1f5a8d"));
 
         Rect you = new Rect(p.x + inset, p.y + p.height * 0.10f, p.width * 0.2f, p.height * 0.24f);
         Rect youScore = new Rect(p.x + inset, p.y + p.height * 0.26f, p.width * 0.2f, p.height * 0.66f);
@@ -577,8 +610,8 @@ public class Hud : MonoBehaviour
         Shadow(cpuScore, g.opponentScore.ToString(), scoreSize, white, TextAnchor.MiddleRight, true);
 
         float cx = p.x + p.width * 0.5f;
-        Fill(new Rect(cx - p.width * 0.155f, p.y + p.height * 0.12f, 1f, p.height * 0.72f), new Color(1f, 1f, 1f, 0.16f));
-        Fill(new Rect(cx + p.width * 0.155f, p.y + p.height * 0.12f, 1f, p.height * 0.72f), new Color(1f, 1f, 1f, 0.16f));
+        Fill(new Rect(cx - p.width * 0.155f, p.y + p.height * 0.12f, 1f, p.height * 0.72f), Ui.GoldDim(0.16f));
+        Fill(new Rect(cx + p.width * 0.155f, p.y + p.height * 0.12f, 1f, p.height * 0.72f), Ui.GoldDim(0.16f));
 
         // In a tournament the middle of the board says which round this is and
         // how fast the CPU is playing, so a hard final reads as hard rather than
@@ -587,7 +620,7 @@ public class Hud : MonoBehaviour
             ? "ROUND " + Progress.Round + "   CPU " + Progress.PaceWord(Progress.Round)
             : "1ST HALF";
         Tracked(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.06f, p.width * 0.30f, p.height * 0.24f),
-                tag, Px(11f, h), new Color(0.59f, 0.64f, 0.71f, 1f), Px(2.3f, h), TextAnchor.MiddleCenter, false);
+                tag, Px(11f, h), Ui.GoldDim(0.66f), Px(2.3f, h), TextAnchor.MiddleCenter, false);
         int clockSize = Px(40f, h);
         Shadow(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.26f, p.width * 0.30f, p.height * 0.64f),
                Clock(g.timeLeft), clockSize, white, TextAnchor.MiddleCenter, true);
@@ -597,9 +630,9 @@ public class Hud : MonoBehaviour
         float trackH = Mathf.Max(3f, p.height * 0.048f);
         float left = p.x + p.width * 0.040f;
         float right = p.x + p.width * 0.960f;
-        Fill(new Rect(left, trackY, right - left, trackH), new Color(1f, 1f, 1f, 0.13f));
+        Fill(new Rect(left, trackY, right - left, trackH), Ui.GoldDim(0.13f));
         float span = (right - left) * 0.58f;
-        Color hold = g.lastTouchPlayer ? new Color(0.86f, 0.24f, 0.22f, 1f) : new Color(0.30f, 0.55f, 0.95f, 1f);
+        Color hold = g.lastTouchPlayer ? GameBootstrap.Hex("#a03028") : GameBootstrap.Hex("#1f5a8d");
         Fill(g.lastTouchPlayer ? new Rect(left, trackY, span, trackH)
                                : new Rect(right - span, trackY, span, trackH), hold);
     }
@@ -715,7 +748,7 @@ public class Hud : MonoBehaviour
     {
         Vector2 c = new Vector2(plate.center.x, plate.center.y);
         float d = plate.width;
-        GUI.color = flash ? new Color(1f, 0.96f, 0.78f, 1f) : Color.white;
+        GUI.color = flash ? Ui.Cream : Color.white;
         Ui.Disc(plateTex, c, d, Ui.PlatePad);
         GUI.color = new Color(1f, 1f, 1f, 0.96f);
         Ui.Icon(icon, new Vector2(c.x, c.y - d * 0.10f), d * iconScale);
@@ -836,7 +869,7 @@ public class Hud : MonoBehaviour
                              Mathf.Min(w * 0.46f, h * 0.84f), h * 0.84f);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Shadow(new Rect(0f, h * 0.145f, w, h * 0.10f), "PAUSED", Px(64f, h), Color.white, TextAnchor.MiddleCenter, true);
+        Shadow(new Rect(0f, h * 0.145f, w, h * 0.10f), "PAUSED", x
         Fill(new Rect(card.x + card.width * 0.12f, h * 0.275f, card.width * 0.76f, 2f), new Color(1f, 1f, 1f, 0.14f));
 
         GameBootstrap g = GameBootstrap.I;
@@ -848,10 +881,10 @@ public class Hud : MonoBehaviour
             Rect cpu = new Rect(card.x + card.width * 0.90f - chipH * 1.5f, chipY, chipH * 1.5f, chipH);
             Ui.Nine(Ui.PillRed, you, Ui.PillBorder, Ui.PillPad);
             Ui.Nine(Ui.PillDark, cpu, Ui.PillBorder, Ui.PillPad);
-            Tracked(you, "YOU", Px(17f, h), Color.white, Px(1.4f, h), TextAnchor.MiddleCenter, true);
-            Tracked(cpu, "CPU", Px(17f, h), new Color(0.85f, 0.90f, 0.97f), Px(1.4f, h), TextAnchor.MiddleCenter, true);
+            Tracked(you, "YOU", Px(17f, h), Ui.Gold, Px(1.4f, h), TextAnchor.MiddleCenter, true);
+            Tracked(cpu, "CPU", Px(17f, h), Ui.GoldDim(0.80f), Px(1.4f, h), TextAnchor.MiddleCenter, true);
             Shadow(new Rect(card.x, chipY, card.width, chipH), g.playerScore + "  -  " + g.opponentScore,
-                   Px(46f, h), Color.white, TextAnchor.MiddleCenter, true);
+                   Px(46f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
         }
 
         DrawMenuButton(ResumeRect(w, h), "RESUME", Ui.PillGreen, w, h);
@@ -863,7 +896,7 @@ public class Hud : MonoBehaviour
         if (confirmNewGame)
         {
             Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.88f));
-            Shadow(new Rect(0f, h * 0.36f, w, h * 0.10f), "ABANDON THE RUN?", Px(40f, h), Color.white, TextAnchor.MiddleCenter, true);
+            Shadow(new Rect(0f, h * 0.36f, w, h * 0.10f), "ABANDON THE RUN?", Px(40f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
             Tracked(new Rect(0f, h * 0.46f, w, h * 0.08f), "the tournament goes back to round one", Px(16f, h),
                     new Color(0.82f, 0.87f, 0.94f), Px(1.4f, h), TextAnchor.MiddleCenter, false);
             // No is under the thumb by default: a mis-tap must not wipe a run.
@@ -883,14 +916,14 @@ public class Hud : MonoBehaviour
         Rect board = new Rect(w * 0.5f - bw * 0.5f, h * 0.028f, bw, h * 0.150f);
         Ui.Nine(Ui.PillDark, board, Ui.PillBorder, Ui.PillPad);
         Tracked(new Rect(board.x, board.y + h * 0.014f, board.width, h * 0.036f), "PENALTIES",
-                Px(14f, h), new Color(0.80f, 0.86f, 0.94f), Px(2.6f, h), TextAnchor.MiddleCenter, true);
+                Px(14f, h), Ui.GoldDim(0.72f), Px(2.6f, h), TextAnchor.MiddleCenter, true);
         Shadow(new Rect(board.x, board.y + h * 0.046f, board.width, h * 0.062f),
                "YOU " + s.PlayerGoals + " - " + s.CpuGoals + " CPU",
-               Px(36f, h), Color.white, TextAnchor.MiddleCenter, true);
+               Px(36f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
         int round = (s.PlayerTurn ? s.PlayerTaken : s.CpuTaken) + 1;
         string label = s.SuddenDeath ? "SUDDEN DEATH" : "ROUND " + Mathf.Min(Shootout.Rounds, round) + " OF " + Shootout.Rounds;
         Tracked(new Rect(board.x, board.y + h * 0.110f, board.width, h * 0.032f), label,
-                Px(13f, h), new Color(0.72f, 0.80f, 0.90f), Px(1.8f, h), TextAnchor.MiddleCenter, false);
+                Px(13f, h), Ui.GoldDim(0.62f), Px(1.8f, h), TextAnchor.MiddleCenter, false);
 
         if (!string.IsNullOrEmpty(s.Line))
             // High, in the dark band above the goal, so a goal, a save and a
@@ -923,7 +956,7 @@ public class Hud : MonoBehaviour
 
         Shadow(new Rect(0f, h * 0.165f, w, h * 0.12f), "FULL TIME", Px(76f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
         Shadow(new Rect(0f, h * 0.315f, w, h * 0.12f), "YOU " + g.playerScore + " - " + g.opponentScore + " CPU",
-               Px(54f, h), Color.white, TextAnchor.MiddleCenter, true);
+               Px(54f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
 
         DrawMenuButton(RestartRect(w, h), "PLAY AGAIN", Ui.PillGreen, w, h);
     }
@@ -977,7 +1010,7 @@ public class Hud : MonoBehaviour
         string bestShootout = Progress.BestShootout > 0 ? Progress.BestShootout.ToString() : "-";
         string best = "BEST ROUND " + bestRound + "   BEST SHOOTOUT " + bestShootout;
         Tracked(new Rect(0f, h * 0.690f, w, h * 0.05f), best, Px(14f, h),
-                new Color(0.62f, 0.70f, 0.82f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
+                Ui.GoldDim(0.50f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
 
         DrawMenuButton(SettingsRect(w, h), "SETTINGS", Ui.PillDark, w, h);
     }
@@ -1002,9 +1035,9 @@ public class Hud : MonoBehaviour
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
         Shadow(new Rect(0f, h * 0.105f, w, h * 0.09f), "TOURNAMENT", Px(44f, h),
-               new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
+               Ui.Gold, TextAnchor.MiddleCenter, true);
         Tracked(new Rect(0f, h * 0.180f, w, h * 0.035f), "four matches, sixty seconds each", Px(13f, h),
-                new Color(0.80f, 0.86f, 0.94f), Px(1.4f, h), TextAnchor.MiddleCenter, false);
+                Ui.GoldDim(0.72f), Px(1.4f, h), TextAnchor.MiddleCenter, false);
 
         int cur = Progress.Round;
         for (int i = 0; i < Progress.Rounds; i++)
@@ -1014,25 +1047,25 @@ public class Hud : MonoBehaviour
             bool done = cur > 0 && roundNo < cur;
             Rect r = TournRowRect(i, w, h);
             Ui.Nine(now ? Ui.PillGreen : Ui.PillDark, r, Ui.PillBorder, Ui.PillPad);
-            Color nameCol = now ? Color.white : new Color(1f, 1f, 1f, done ? 0.55f : 0.85f);
+            Color nameCol = now ? Ui.Cream : Ui.GoldDim(done ? 0.45f : 0.85f);
             Tracked(new Rect(r.x + h * 0.035f, r.y, r.width * 0.55f, r.height), Progress.RoundName(roundNo),
                     Px(18f, h), nameCol, Px(1.8f, h), TextAnchor.MiddleLeft, true);
             string state = now ? "NEXT" : (done ? "WON" : "CPU " + Progress.PaceWord(roundNo));
-            Color stateCol = now ? Color.white : new Color(0.72f, 0.80f, 0.90f, done ? 0.55f : 0.85f);
+            Color stateCol = now ? Ui.Cream : Ui.GoldDim(done ? 0.45f : 0.70f);
             Tracked(new Rect(r.x, r.y, r.width - h * 0.035f, r.height), state,
                     Px(14f, h), stateCol, Px(1.6f, h), TextAnchor.MiddleRight, false);
         }
 
         Tracked(new Rect(0f, h * 0.602f, w, h * 0.024f), "the CPU gets faster every round",
-                Px(12f, h), new Color(0.72f, 0.80f, 0.90f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
+                Px(12f, h), Ui.GoldDim(0.62f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
         Tracked(new Rect(0f, h * 0.630f, w, h * 0.028f), "win to go through   a draw or a loss ends the run",
-                Px(13f, h), new Color(0.72f, 0.80f, 0.90f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
+                Px(13f, h), Ui.GoldDim(0.62f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
 
         DrawMenuButton(TournPlayRect(w, h), cur == 0 ? "START ROUND ONE" : "PLAY ROUND " + cur, Ui.PillGreen, w, h);
 
         string best = Progress.BestRound > 0 ? "BEST ROUND " + Progress.RoundName(Progress.BestRound) : "BEST ROUND -";
         Tracked(new Rect(0f, h * 0.768f, w, h * 0.024f), best, Px(12f, h),
-                new Color(0.62f, 0.70f, 0.82f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
+                Ui.GoldDim(0.50f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
 
         DrawMenuButton(TournBackRect(w, h), "BACK", Ui.PillDark, w, h);
     }
@@ -1045,12 +1078,12 @@ public class Hud : MonoBehaviour
                              Mathf.Min(w * 0.68f, h * 1.24f), h * 0.80f);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Shadow(new Rect(0f, h * 0.115f, w, h * 0.10f), "SETTINGS", Px(48f, h), Color.white, TextAnchor.MiddleCenter, true);
+        Shadow(new Rect(0f, h * 0.115f, w, h * 0.10f), "SETTINGS", Px(48f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
 
         float vol = Sfx.I != null ? Sfx.I.Volume : 0.8f;
         float mus = Sfx.I != null ? Sfx.I.MusicLevel : 0.55f;
 
-        Tracked(new Rect(0f, h * 0.335f, w, h * 0.05f), "SOUND", Px(18f, h), new Color(0.80f, 0.86f, 0.94f),
+        Tracked(new Rect(0f, h * 0.335f, w, h * 0.05f), "SOUND", Px(18f, h), Ui.GoldDim(0.72f),
                 Px(2.2f, h), TextAnchor.MiddleCenter, true);
         for (int i = 0; i < 4; i++)
         {
@@ -1059,7 +1092,7 @@ public class Hud : MonoBehaviour
             DrawMenuButton(VolumeRect(i, w, h), Mathf.RoundToInt(v * 100f) + "%", on ? Ui.PillGreen : Ui.PillDark, w, h);
         }
 
-        Tracked(new Rect(0f, h * 0.415f, w, h * 0.05f), "MUSIC", Px(18f, h), new Color(0.80f, 0.86f, 0.94f),
+        Tracked(new Rect(0f, h * 0.415f, w, h * 0.05f), "MUSIC", Px(18f, h), Ui.GoldDim(0.72f),
                 Px(2.2f, h), TextAnchor.MiddleCenter, true);
         for (int i = 0; i < 4; i++)
         {
@@ -1068,7 +1101,7 @@ public class Hud : MonoBehaviour
             DrawMenuButton(MusicRect(i, w, h), Mathf.RoundToInt(v * 100f) + "%", on ? Ui.PillGreen : Ui.PillDark, w, h);
         }
 
-        Tracked(new Rect(0f, h * 0.515f, w, h * 0.05f), "GRAPHICS", Px(18f, h), new Color(0.80f, 0.86f, 0.94f),
+        Tracked(new Rect(0f, h * 0.515f, w, h * 0.05f), "GRAPHICS", Px(18f, h), Ui.GoldDim(0.72f),
                 Px(2.2f, h), TextAnchor.MiddleCenter, true);
         DrawMenuButton(QualityRect(w, h), Progress.Quality == 1 ? "HIGH" : "LOW",
                        Progress.Quality == 1 ? Ui.PillGreen : Ui.PillDark, w, h);
