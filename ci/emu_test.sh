@@ -75,17 +75,32 @@ echo "== launcher icon"
 # The app list, not the home screen. A freshly installed app is not pinned to the
 # home screen, so a HOME capture shows the wallpaper and the stock icons and
 # proves nothing about ours - the first run of this check photographed exactly
-# that. KEYCODE_ALL_APPS opens the drawer, and the dump is the assertion: the
-# package has to appear in the drawer with its label, or the check says so.
+# that. KEYCODE_ALL_APPS is a no-op on this launcher: the first run of this check sent
+# it, photographed the home screen, and the dump came back holding Camera and
+# Phone. The app list is opened by swiping up from the bottom of the workspace on
+# Launcher3, so that is the first attempt and the keyevent is the second. Which
+# one worked is logged, and so is whether the dump is still the home screen.
+drawer_dump() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null > frames/launcher_ui.xml || true
+  grep -c -F "$APP_LABEL" frames/launcher_ui.xml 2>/dev/null || true
+}
 adb shell input keyevent KEYCODE_HOME || true
 sleep 2
-adb shell input keyevent 284 || true
+adb shell input swipe 640 700 640 180 300 || true
 sleep 3
 adb exec-out screencap -p > frames/00_launcher.png
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-adb shell cat /sdcard/ui.xml 2>/dev/null > frames/launcher_ui.xml || true
-DRAWER_HIT=$(grep -c -F "$APP_LABEL" frames/launcher_ui.xml 2>/dev/null || true)
-echo "DRAWER_LABEL_HITS=${DRAWER_HIT:-0} APP_LABEL=$APP_LABEL"
+DRAWER_HIT=$(drawer_dump)
+DRAWER_BY=swipe
+if [ "${DRAWER_HIT:-0}" = "0" ]; then
+  adb shell input keyevent 284 || true
+  sleep 3
+  adb exec-out screencap -p > frames/00_launcher.png
+  DRAWER_HIT=$(drawer_dump)
+  DRAWER_BY=keyevent
+fi
+HOME_STILL=$(grep -c -E 'text="(Camera|Phone|Messaging)"' frames/launcher_ui.xml 2>/dev/null || true)
+echo "DRAWER_LABEL_HITS=${DRAWER_HIT:-0} APP_LABEL=$APP_LABEL DRAWER_BY=$DRAWER_BY HOME_STILL=${HOME_STILL:-0}"
 adb shell input keyevent KEYCODE_BACK || true
 sleep 1
 adb shell dumpsys package "$PKG" 2>/dev/null | grep -iE "versionName|icon" | head -4 || true
@@ -572,6 +587,19 @@ robot_run() {
 
 robot_run on --ez robot true
 robot_run off --ez robot true --ez nopinchfix true
+
+# The recent-apps card is the second place a person sees the app's name and icon,
+# and it reads the same label as the launcher, so it is worth a frame: an app whose
+# drawer entry and card disagree is the same class of fault as a dead button.
+echo "== recents"
+adb shell input keyevent KEYCODE_APP_SWITCH || true
+sleep 3
+adb exec-out screencap -p > frames/00b_recents.png
+adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui2.xml 2>/dev/null > frames/recents_ui.xml || true
+echo "RECENTS_LABEL_HITS=$(grep -c -F "$APP_LABEL" frames/recents_ui.xml 2>/dev/null || echo 0)"
+adb shell input keyevent KEYCODE_HOME || true
+sleep 1
 
 echo "== rotation state"
 adb shell dumpsys input | grep -i "SurfaceOrientation" | head -3 || true
