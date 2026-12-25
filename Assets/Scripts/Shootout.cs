@@ -25,8 +25,13 @@ public class Shootout : MonoBehaviour
     const float ShotSpeed = 15f;       // 6.5 m in 0.43 s
     const float KeeperReaction = 0.18f;
     const float KeeperSpeed = 1.6f;
-    const float KeeperDiveTime = 0.6f;   // time to cover the whole target
-    const float AimHalf = 1.05f;       // inside the posts, with room for the ball
+    // He arrives at the ball, not at the end of the goal. A dive covers a man's
+    // reach, about two metres, and the ball has 0.43 s to arrive, so the dive
+    // has to be finished inside that. Reach, not goal width, is what makes a
+    // penalty a decision: the middle is his, the corners are not.
+    const float KeeperDiveTime = 0.22f;
+    const float KeeperReach = 1.9f;    // how far a dive gets him, either way
+    const float AimHalf = 3.2f;        // near the post on a 7.32 m goal
     const float FlightTimeout = 3f;
     const float ResultHold = 1.4f;
     const float CpuLineUp = 1.5f;
@@ -85,7 +90,7 @@ public class Shootout : MonoBehaviour
         CpuTaken = 0;
         SuddenDeath = false;
         AimZ = 0f;
-        AimY = 0.55f;
+        AimY = 1.1f;                      // the middle of a 2.44 m goal
         Line = "";
         Sub = "five each, then sudden death";
         g.playerScore = 0;
@@ -248,7 +253,7 @@ public class Shootout : MonoBehaviour
         // fifth of the screen - the geometry was right and the lens was wrong.
         g.cam.fieldOfView = 32f;
         g.cam.transform.position = new Vector3(sign * (SpotX - 5.5f), 2.4f, 0f);
-        g.cam.transform.LookAt(new Vector3(sign * (GameBootstrap.GoalLineX - 0.4f), 0.5f, 0f));
+        g.cam.transform.LookAt(new Vector3(sign * (GameBootstrap.GoalLineX - 0.4f), 1.1f, 0f));
     }
 
     // ---------- the aim ----------
@@ -312,7 +317,7 @@ public class Shootout : MonoBehaviour
         if (joy.magnitude > 0.25f)
         {
             AimZ = Mathf.Clamp(-joy.x, -1f, 1f) * AimHalf;
-            AimY = Mathf.Clamp(0.55f + joy.y * 0.45f, 0.12f, GameBootstrap.GoalHeight + 0.6f);
+            AimY = Mathf.Clamp(1.1f + joy.y * 0.9f, 0.25f, GameBootstrap.GoalHeight - 0.2f);
         }
 
         int n = Input.touchCount;
@@ -423,7 +428,8 @@ public class Shootout : MonoBehaviour
         keeperFromZ = keeper.position.z;
         keeperTimer = KeeperReaction;
         float t = (GameBootstrap.GoalLineX - b.x) / Mathf.Max(0.1f, Mathf.Abs(dir.x * ShotSpeed));
-        keeperTargetZ = Mathf.Clamp(b.z + dir.z * ShotSpeed * t,
+        float shotLine = b.z + dir.z * ShotSpeed * t;
+        keeperTargetZ = Mathf.Clamp(Mathf.Clamp(shotLine, keeperFromZ - KeeperReach, keeperFromZ + KeeperReach),
                                     -GameBootstrap.GoalHalfWidth + 0.25f,
                                     GameBootstrap.GoalHalfWidth - 0.25f);
         flightTimer = FlightTimeout;
@@ -467,7 +473,8 @@ public class Shootout : MonoBehaviour
         // the sign was inverted here, so on their penalties our keeper read the
         // shot backwards and dived away from it.
         float t = (GameBootstrap.GoalLineX - Mathf.Abs(b.x)) / Mathf.Max(0.1f, Mathf.Abs(dir.x * ShotSpeed));
-        keeperTargetZ = Mathf.Clamp(b.z + dir.z * ShotSpeed * t,
+        float shotLine = b.z + dir.z * ShotSpeed * t;
+        keeperTargetZ = Mathf.Clamp(Mathf.Clamp(shotLine, keeperFromZ - KeeperReach, keeperFromZ + KeeperReach),
                                     -GameBootstrap.GoalHalfWidth + 0.25f,
                                     GameBootstrap.GoalHalfWidth - 0.25f);
         flightTimer = FlightTimeout;

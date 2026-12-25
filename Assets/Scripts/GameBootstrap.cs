@@ -13,9 +13,13 @@ public class GameBootstrap : MonoBehaviour
     public const float FieldHalfLength = 12f;
     public const float FieldHalfWidth = 9f;
     public const float GoalLineX = 12f;
-    public const float GoalHalfWidth = 1.5f;
-    public const float GoalHeight = 1.2f;
-    public const float GoalDepth = 1.0f;
+    // A real goal: 7.32 m between the posts, 2.44 m under the crossbar, the way
+    // the comment at the top of this file always claimed. It was built at half
+    // that, so a 1.8 m keeper stood 0.6 m taller than the goal he was keeping -
+    // which is why the goal read as small no matter how close the lens came.
+    public const float GoalHalfWidth = 3.66f;
+    public const float GoalHeight = 2.44f;
+    public const float GoalDepth = 1.8f;
     public const float WallHeight = 3.0f;
 
     public Rigidbody ball;

@@ -404,7 +404,7 @@ adb exec-out screencap -p > frames/22_shootout_centre_result.png
 
 so_aim 2
 echo "-- penalty 2: a drag to the right corner, released to shoot"
-drag_aim 14 9
+drag_aim 26 9
 sleep 0.5
 cat "$LCF" | grep "SHOOTOUT_SHOT aim=" | tail -1 > frames/aim_drag_right.txt
 cat frames/aim_drag_right.txt
@@ -426,7 +426,7 @@ n=3
 while [ "$n" -le 16 ]; do
   cat "$LCF" | grep -q "SHOOTOUT_END" && break
   so_aim "$n" || break
-  if [ $((n % 2)) -eq 1 ]; then drag_aim -15 8; else drag_aim 15 8; fi
+  if [ $((n % 2)) -eq 1 ]; then drag_aim -26 8; else drag_aim 26 8; fi
   sleep 2.5
   n=$((n + 1))
 done
@@ -636,6 +636,7 @@ check "$(awk -v d="${DZCOR:-0}" 'BEGIN{ v = d < 0 ? -d : d; exit !(v >= 0.30)}' 
 check "$(awk -v d="${DZMID:-9}" 'BEGIN{ v = d < 0 ? -d : d; exit !(v <= 0.15)}' && echo 1 || echo 0)" "the keeper stayed near the middle for the middle shot (KEEPER_DZ_MIDDLE)"
 check "$(has 'PENALTY1_goal=0')" "the penalty down the middle was kept out"
 check "$(has 'PENALTY2_WIDE_wide=False')" "the dragged corner shot was on target, not wide of the post"
+check "$(has 'PENALTY2_goal=1')" "the dragged corner beat the keeper"
 check "$(has 'SHOOTOUT_END')" "the shootout reached a result and saved it"
 A1=$(grep -oE 'ALIVE_AFTER_IMPACT_1=[0-9]+' "$RUNLOG" | tail -1 | cut -d= -f2)
 A2=$(grep -oE 'ALIVE_AFTER_IMPACT_2=[0-9]+' "$RUNLOG" | tail -1 | cut -d= -f2)
