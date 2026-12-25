@@ -882,12 +882,12 @@ public class Hud : MonoBehaviour
                     new Color(0.55f, 0.60f, 0.68f, 0.8f), Px(2f, h), TextAnchor.MiddleCenter, false);
         }
 
-        // The Arabic pipeline test. Two real interface strings through the shaper
-        // and the Noto face: if the letters join and the lam-alef ligature forms,
-        // the eight approved screens are safe to build on this. Logged as code
-        // points so the shaping is evidence in the log and not only in the pixels.
-        ArabicLine(new Rect(0f, h * 0.500f, w, h * 0.05f), "SETTINGS", Px(30f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
-        ArabicLine(new Rect(0f, h * 0.552f, w, h * 0.05f), "EXIT MATCH", Px(26f, h), Ui.Cream, TextAnchor.MiddleCenter, false);
+        // There used to be two rows here, SETTINGS and EXIT MATCH, drawn as the
+        // Arabic proof. They were never laid out - SETTINGS sat on the baseline of
+        // TAP TO PLAY and the rule struck through EXIT MATCH - and worse, neither
+        // was tappable: the whole screen is tap-to-play, so both promised a control
+        // the game does not have. The proof lives in the log below now, and the
+        // screen keeps only what it actually does.
         if (!loggedArabicTest)
         {
             loggedArabicTest = true;
