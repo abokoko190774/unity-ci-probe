@@ -841,8 +841,12 @@ public class GameBootstrap : MonoBehaviour
         // The slide, not a chase: it tracks the ball along the pitch and stops at
         // the ends, so the goal being attacked is always on screen and the lens
         // never looks past a wall.
-        float wantX = 0f;
-        if (ball != null) wantX = Mathf.Clamp(ball.position.x * 0.85f, -CameraPan, CameraPan);
+        // He defends -x and attacks +x, so the resting position leans that way: at
+        // kickoff the goal he is attacking is already in frame, because the first
+        // thing a player does is look for it and decide which way he is facing.
+        const float AttackBias = 2.2f;
+        float wantX = AttackBias;
+        if (ball != null) wantX = Mathf.Clamp(AttackBias + ball.position.x * 0.85f, -CameraPan, CameraPan);
         camX = Mathf.Lerp(camX, wantX, Mathf.Clamp01(dt * 3.5f));
         Vector3 p = CameraPos + new Vector3(camX, 0f, 0f);
         if (shake > 0f)

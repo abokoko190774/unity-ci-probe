@@ -125,11 +125,30 @@ jobs:
             echo "NO_APKSIGNER_OR_APK"
           fi
 
+      - name: State the shipped APK in the log
+        run: |
+          ls -la build-arm64/ || true
+          test -s build-arm64/football-arm64.apk
+          echo "--- sha256 ---"
+          sha256sum build/football.apk build-arm64/football-arm64.apk || true
+          echo "--- architectures in each ---"
+          for f in build/football.apk build-arm64/football-arm64.apk; do
+            echo "$f:"
+            unzip -l "$f" 2>/dev/null | grep -oE "lib/[a-z0-9_-]+/" | sort -u || true
+          done
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: apk
           path: build/
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apk-arm64
+          path: build-arm64/
           if-no-files-found: warn
 
   android-test:

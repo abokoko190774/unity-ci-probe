@@ -110,6 +110,23 @@ public static class BuildScript
 
         Debug.Log("BUILD_RESULT=" + report.summary.result + " BYTES=" + report.summary.totalSize);
         if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+
+        // The phone build. The dual-arch APK above is what the emulator runs, but
+        // x86_64 is dead weight in the file he has to download: his phone is
+        // ARM64, and one architecture is both smaller than the channel limit and
+        // quicker to install on the device that matters.
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        Debug.Log("ARCH_SHIP=" + PlayerSettings.Android.targetArchitectures);
+        Directory.CreateDirectory("build-arm64");
+        var ship = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = new[] { "Assets/Scenes/Main.unity" },
+            locationPathName = "build-arm64/football-arm64.apk",
+            target = BuildTarget.Android,
+            options = BuildOptions.None
+        });
+        Debug.Log("SHIP_BUILD_RESULT=" + ship.summary.result + " BYTES=" + ship.summary.totalSize);
+        if (ship.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
     }
 
     static void EnsureAlwaysIncludedShaders(string[] names)

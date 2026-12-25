@@ -67,6 +67,7 @@ public class Shootout : MonoBehaviour
     Transform shooter;
     Rigidbody keeperBody;
     GameObject aimBar;
+    Transform keeperLight;
     Transform aimVert, aimHoriz;
     Material aimMat;
     bool dragging;
@@ -309,6 +310,32 @@ public class Shootout : MonoBehaviour
     //
     // The stick does the same thing for anyone who would rather not drag: across
     // the screen is across the goal, up the screen is up the goal.
+    // The keeper is the one figure the player has to read on this screen, and the
+    // amber key rakes past him from the side, which leaves his front in shadow
+    // against a dark net. A small lamp in front of him, following the dive, so he
+    // is a man in a goal rather than a silhouette with a lit face.
+    void EnsureKeeperLight()
+    {
+        if (keeperLight != null) return;
+        GameObject go = new GameObject("KeeperLight");
+        Light l = go.AddComponent<Light>();
+        l.type = LightType.Point;
+        l.range = 6f;
+        l.intensity = 2.4f;
+        l.color = GameBootstrap.Hex("#fef8ba");
+        keeperLight = go.transform;
+        Debug.Log("KEEPER_LIGHT point range=" + l.range + " intensity=" + l.intensity);
+    }
+
+    void PlaceKeeperLight()
+    {
+        if (keeperLight == null || keeper == null) return;
+        float sign = PlayerTurn ? 1f : -1f;
+        keeperLight.position = new Vector3(keeper.position.x - sign * 1.8f,
+                                           keeper.position.y + 1.5f,
+                                           keeper.position.z);
+    }
+
     void UpdateAim()
     {
         float sign = PlayerTurn ? 1f : -1f;
@@ -544,6 +571,8 @@ public class Shootout : MonoBehaviour
     public void Tick(float dt)
     {
         if (!Running) return;
+        EnsureKeeperLight();
+        PlaceKeeperLight();
         switch (state)
         {
             case "aim":
