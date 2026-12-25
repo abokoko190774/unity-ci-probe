@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // On-screen controls, score, clock, start screen and pause screen.
@@ -858,40 +859,75 @@ public class Hud : MonoBehaviour
     // Six players on the pitch and no way to tell one from another was the whole
     // complaint, so the name goes where the eye already is: over the head. The
     // archetype rides under it only for the man you are controlling, because six
-    // names plus six archetypes is a wall of type over a small pitch. Both are
-    // Arabic and go through the shaper; the label is identity, not interface
-    // chrome, which is why it can be Arabic while the HUD around it is not.
+    // names plus six archetypes is a wall of type over a small pitch.
+    //
+    // Two things make it readable rather than busy. Every label gets a dark pill
+    // behind it - gold type straight onto a brown pitch has almost no contrast -
+    // and a label that would land on one already drawn is dropped instead, so at
+    // kickoff, when all six are inside a few metres, you get the men nearest the
+    // camera and the one you control rather than six words stacked on each other.
     void DrawPlayerNames(GameBootstrap g, float w, float h)
     {
         Camera cam = Camera.main;
         if (cam == null || g == null) return;
-        NameTeam(g.home, g, cam, w, h);
-        NameTeam(g.away, g, cam, w, h);
+        labeled.Clear();
+        List<Rect> taken = new List<Rect>();
+        if (g.active != null) LabelPlayer(g.active, cam, w, h, taken, true);
+        LabelTeam(g.home, cam, w, h, taken);
+        LabelTeam(g.away, cam, w, h, taken);
     }
 
-    void NameTeam(PlayerController[] team, GameBootstrap g, Camera cam, float w, float h)
+    void LabelTeam(PlayerController[] team, Camera cam, float w, float h, List<Rect> taken)
     {
         if (team == null) return;
+        // Nearest first: a far player's label yields to a near one.
+        List<PlayerController> order = new List<PlayerController>();
         for (int i = 0; i < team.Length; i++)
+            if (team[i] != null && !labeled.Contains(team[i])) order.Add(team[i]);
+        order.Sort(delegate (PlayerController a, PlayerController b)
         {
-            PlayerController p = team[i];
-            if (p == null) continue;
-            Roster.Entry who = Roster.For(p.RosterIndex);
-            if (who == null) continue;
-            Vector3 head = p.transform.position + new Vector3(0f, GameBootstrap.HumanHeight * 0.62f, 0f);
-            Vector3 sp = cam.WorldToScreenPoint(head);
-            if (sp.z <= 0f) continue;
-            float x = sp.x;
-            float y = h - sp.y;
-            if (x < -140f || x > w + 140f || y < -40f || y > h + 40f) continue;
-            bool mine = p == g.active;
-            int size = Px(mine ? 24f : 21f, h);
-            Color col = mine ? Ui.Gold : Ui.GoldDim(0.70f);
-            ArabicLine(new Rect(x - 130f, y - size * 1.35f, 260f, size * 1.7f), who.Name,
-                       size, col, TextAnchor.MiddleCenter, true);
-            if (mine)
-                ArabicLine(new Rect(x - 130f, y + size * 0.30f, 260f, size * 1.5f), who.Archetype,
-                           Px(17f, h), Ui.GoldDim(0.58f), TextAnchor.MiddleCenter, false);
+            float da = (a.transform.position - cam.transform.position).sqrMagnitude;
+            float db = (b.transform.position - cam.transform.position).sqrMagnitude;
+            return da.CompareTo(db);
+        });
+        for (int i = 0; i < order.Count; i++) LabelPlayer(order[i], cam, w, h, taken, false);
+    }
+
+    void LabelPlayer(PlayerController p, Camera cam, float w, float h, List<Rect> taken, bool mine)
+    {
+        Roster.Entry who = Roster.For(p.RosterIndex);
+        if (who == null) return;
+        if (!labeled.Contains(p)) labeled.Add(p);
+        Vector3 head = p.transform.position + new Vector3(0f, GameBootstrap.HumanHeight * 0.98f, 0f);
+        Vector3 sp = cam.WorldToScreenPoint(head);
+        if (sp.z <= 0f) return;
+        float x = sp.x;
+        float y = h - sp.y;
+        if (x < -140f || x > w + 140f || y < -60f || y > h + 60f) return;
+
+        int size = Px(mine ? 24f : 20f, h);
+        float bw = Px(mine ? 168f : 132f, h);
+        float bh = Px(mine ? 62f : 38f, h);
+        Rect box = new Rect(x - bw * 0.5f, y - bh * 0.5f, bw, bh);
+        for (int i = 0; i < taken.Count; i++)
+            if (taken[i].Overlaps(box)) return;
+        taken.Add(box);
+
+        GUI.color = new Color(1f, 1f, 1f, mine ? 0.62f : 0.44f);
+        Ui.Nine(Ui.PillDark, box, Ui.PillBorder, Ui.PillPad);
+        GUI.color = Color.white;
+
+        if (mine)
+        {
+            ArabicLine(new Rect(box.x, box.y + box.height * 0.05f, box.width, box.height * 0.56f),
+                       who.Name, size, Ui.Gold, TextAnchor.MiddleCenter, true);
+            ArabicLine(new Rect(box.x, box.y + box.height * 0.58f, box.width, box.height * 0.38f),
+                       who.Archetype, Px(15f, h), Ui.GoldDim(0.66f), TextAnchor.MiddleCenter, false);
+        }
+        else
+        {
+            ArabicLine(new Rect(box.x, box.y, box.width, box.height), who.Name, size,
+                       Ui.GoldDim(0.88f), TextAnchor.MiddleCenter, true);
         }
     }
 
