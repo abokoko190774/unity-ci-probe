@@ -108,8 +108,8 @@ public static class Progress
         switch (Mathf.Clamp(round <= 0 ? 1 : round, 1, Rounds))
         {
             case 1: return "NORMAL";
-            case 2: return "FASTER";
-            case 3: return "FAST";
+            case 2: return "FAST";
+            case 3: return "FASTER";
             default: return "FASTEST";
         }
     }
