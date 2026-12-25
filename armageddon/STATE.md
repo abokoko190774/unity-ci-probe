@@ -113,6 +113,23 @@
   `SOLDIER_FRAME_STALE` if they are identical, because the first attempt
   photographed the pre-PLAY frame and proved nothing.
 
+## code38 (three values, a low moon, and pools of light)
+- The frame was not failing because it was dark; it was failing because the
+  ground, the facades and the sky were the same value. Raising ambient would
+  only have made a brighter flat field. So:
+  - Three separated values: sky tint 0.42/0.50/0.66 at exposure 1.0, facades lit
+    by the moon, ground at 0.60 of its texture (or 0.12 flat) and the darkest
+    thing in the frame.
+  - One low directional moon at 14 degrees, intensity 1.70, so two faces of the
+    same untextured box are different values - the only thing that makes a
+    primitive read as a building without textures. Ambient dropped to 0.75 and
+    the camera-side fill from 0.55 to 0.18, because both were flattening faces.
+  - Fog 0.15/0.18/0.23, a little lighter than the ground, so distance fades.
+  - Five small warm point lights down the spawn street (range 17, no shadows)
+    instead of two wide ones: pools of light on the ground leading away from
+    him. No post-processing, no SSAO, no bloom.
+  - Vignette 0.85 -> 0.45; it was crushing the edges into the same dark value.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.

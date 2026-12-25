@@ -157,17 +157,22 @@ public class Bootstrap : MonoBehaviour
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Exponential;
         RenderSettings.fogDensity = 0.0045f;
-        RenderSettings.fogColor = new Color(0.10f, 0.13f, 0.17f);
+        RenderSettings.fogColor = new Color(0.15f, 0.18f, 0.23f);
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.40f, 0.47f, 0.58f);
-        RenderSettings.ambientEquatorColor = new Color(0.26f, 0.29f, 0.33f);
-        RenderSettings.ambientGroundColor = new Color(0.12f, 0.12f, 0.13f);
-        RenderSettings.ambientIntensity = 1.70f;
+        // Three separated values: sky lightest, facades in the middle, ground
+        // darkest. Ambient carries the floor, the moon carries the walls.
+        RenderSettings.ambientSkyColor = new Color(0.26f, 0.32f, 0.42f);
+        RenderSettings.ambientEquatorColor = new Color(0.15f, 0.17f, 0.20f);
+        RenderSettings.ambientGroundColor = new Color(0.07f, 0.07f, 0.08f);
+        RenderSettings.ambientIntensity = 0.75f;
 
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.intensity = 1.25f;
-        sun.color = new Color(0.68f, 0.78f, 1.0f);
+        // A low moon, strong enough that two faces of the same untextured box
+        // are visibly different values. That contrast is the only thing that
+        // makes a primitive read as a building without textures.
+        sun.intensity = 1.70f;
+        sun.color = new Color(0.75f, 0.84f, 1.0f);
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.85f;
         // Facade edges were showing black sawtooth: acne from a soft shadow map
@@ -178,21 +183,21 @@ public class Bootstrap : MonoBehaviour
         QualitySettings.shadowDistance = shadowTight ? 35f : 70f;
         QualitySettings.shadowCascades = 2;
         QualitySettings.shadowResolution = shadowTight ? ShadowResolution.VeryHigh : ShadowResolution.High;
-        sun.transform.rotation = Quaternion.Euler(42f, -48f, 0f);
+        sun.transform.rotation = Quaternion.Euler(14f, -55f, 0f);
 
         // Cool moon key so unlit faces still read as surfaces at night.
         // Fill from the camera side: walls facing the player are never pure
         // black, so the facade colormaps read at 30 m.
         var fill = new GameObject("FacadeFill").AddComponent<Light>();
         fill.type = LightType.Directional;
-        fill.intensity = 0.55f;
+        fill.intensity = 0.18f;
         fill.color = new Color(0.72f, 0.80f, 0.95f);
         fill.shadows = LightShadows.None;
         fill.transform.rotation = Quaternion.Euler(12f, 4f, 0f);
 
         var moon = new GameObject("Moon").AddComponent<Light>();
         moon.type = LightType.Directional;
-        moon.intensity = 0.38f;
+        moon.intensity = 0.15f;
         moon.color = new Color(0.55f, 0.68f, 0.95f);
         moon.shadows = LightShadows.None;
         moon.transform.rotation = Quaternion.Euler(26f, 152f, 0f);
@@ -203,7 +208,7 @@ public class Bootstrap : MonoBehaviour
         var mat = new Material(Shader.Find("Standard"));
         var tex = Resources.Load<Texture2D>("tex/asphalt_diff");
         if (tex != null) { mat.mainTexture = tex; mat.mainTextureScale = new Vector2(40f, 80f); }
-        mat.color = tex != null ? Color.white : new Color(0.20f, 0.19f, 0.18f);
+        mat.color = tex != null ? new Color(0.60f, 0.60f, 0.60f) : new Color(0.12f, 0.11f, 0.10f);
         var nrm = Resources.Load<Texture2D>("tex/asphalt_nor");
         if (nrm != null)
         {

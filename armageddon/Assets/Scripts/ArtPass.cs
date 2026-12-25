@@ -21,9 +21,10 @@ public static class ArtPass
             m.SetFloat("_SunSize", 0.035f);
             m.SetFloat("_SunSizeConvergence", 4f);
             m.SetFloat("_AtmosphereThickness", 0.62f);
-            m.SetColor("_SkyTint", new Color(0.34f, 0.42f, 0.56f));
-            m.SetColor("_GroundColor", new Color(0.10f, 0.10f, 0.11f));
-            m.SetFloat("_Exposure", 0.85f);
+            // Sky lightest, so a skyline reads as a silhouette against it.
+            m.SetColor("_SkyTint", new Color(0.42f, 0.50f, 0.66f));
+            m.SetColor("_GroundColor", new Color(0.05f, 0.06f, 0.08f));
+            m.SetFloat("_Exposure", 1.00f);
             RenderSettings.skybox = m;
             RenderSettings.sun = Object.FindObjectOfType<Light>();
             cam.clearFlags = CameraClearFlags.Skybox;
@@ -53,7 +54,8 @@ public static class ArtPass
         var rt = vig.rectTransform;
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
         rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
-        vig.color = new Color(1f, 1f, 1f, 0.85f);
+        // 0.85 crushed the edges into the same dark value as everything else.
+        vig.color = new Color(1f, 1f, 1f, 0.45f);
 
         var tint = new GameObject("CoolTint").AddComponent<Image>();
         tint.transform.SetParent(go.transform, false);

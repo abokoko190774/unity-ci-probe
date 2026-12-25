@@ -314,24 +314,29 @@ public static class CityScatter
         // Two lamps over the spawn street. The opening frame is the one the
         // player judges the whole game by, and at night the street he opens onto
         // had no light on it at all: depth that is really there read as a void.
-        for (int i = 0; i < 2; i++)
+        // Pools of warm light down the spawn street. Five small-radius lamps
+        // cost less than two big ones and do the thing that matters: the ground
+        // leads away from him in steps, so the frame reads as a street and he
+        // can see which way to walk. No shadows on any of them.
+        for (int i = 0; i < 5; i++)
         {
-            float side = i == 0 ? -1f : 1f;
+            float side = (i % 2 == 0) ? -1f : 1f;
+            float z = Spawn.z + 9f + i * 15f;
             var lampGo = new GameObject("SpawnLamp" + i);
             lampGo.transform.SetParent(parent);
-            lampGo.transform.position = new Vector3(Spawn.x + side * 4.5f, 6.1f, Spawn.z + 10f);
+            lampGo.transform.position = new Vector3(Spawn.x + side * 4.6f, 4.6f, z);
             var lt = lampGo.AddComponent<Light>();
             lt.type = LightType.Point;
-            lt.range = 32f;
-            lt.intensity = 3.4f;
+            lt.range = 17f;
+            lt.intensity = 4.5f;
             lt.color = warm;
             lt.shadows = LightShadows.None;
             lamps++;
 
             var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             pole.transform.SetParent(parent);
-            pole.transform.position = new Vector3(Spawn.x + side * 4.5f, 3f, Spawn.z + 10f);
-            pole.transform.localScale = new Vector3(0.18f, 3f, 0.18f);
+            pole.transform.position = new Vector3(Spawn.x + side * 4.6f, 2.3f, z);
+            pole.transform.localScale = new Vector3(0.16f, 2.3f, 0.16f);
             pole.GetComponent<Renderer>().sharedMaterial = poleMat;
             var pc = pole.GetComponent<Collider>(); if (pc != null) Object.Destroy(pc);
         }
