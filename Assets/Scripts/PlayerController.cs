@@ -4,6 +4,9 @@ public class PlayerController : MonoBehaviour
 {
     public const float Speed = 6.0f;
     public const float AiSpeed = 4.2f;
+    // The tournament climbs a round at a time; this is the only thing that
+    // climbs. One means a quick match, exactly as before.
+    public static float Pace = 1f;
     public const float JumpSpeed = 5.0f;
     public const float KickReach = 1.6f;
     public const float LaneSpeed = 5.0f;
@@ -133,9 +136,9 @@ public class PlayerController : MonoBehaviour
                     tz = game.ball.position.z > 0f ? -4.2f : 4.2f;
                 }
                 float dx = target - transform.position.x;
-                if (Mathf.Abs(dx) > 0.25f) vx = Mathf.Sign(dx) * AiSpeed;
+                if (Mathf.Abs(dx) > 0.25f) vx = Mathf.Sign(dx) * AiSpeed * Pace;
                 float dz = tz - transform.position.z;
-                if (Mathf.Abs(dz) > 0.12f) vz = Mathf.Sign(dz) * AiSpeed;
+                if (Mathf.Abs(dz) > 0.12f) vz = Mathf.Sign(dz) * AiSpeed * Pace;
                 float ballGap = GameBootstrap.Flat(game.ball.position - transform.position);
                 // The CPU hesitates before shooting, so a 3v3 cage stays winnable,
                 // and looks for a pass when a team mate is better placed.
@@ -183,9 +186,9 @@ public class PlayerController : MonoBehaviour
                 float px = Mathf.Clamp(game.ball.position.x, -GameBootstrap.GoalLineX + 1f, GameBootstrap.GoalLineX - 1f);
                 float pz = Mathf.Clamp(game.ball.position.z, -GameBootstrap.FieldHalfWidth + 0.8f, GameBootstrap.FieldHalfWidth - 0.8f);
                 float pdx = px - transform.position.x;
-                if (Mathf.Abs(pdx) > 0.2f) vx = Mathf.Sign(pdx) * AiSpeed * 1.25f;
+                if (Mathf.Abs(pdx) > 0.2f) vx = Mathf.Sign(pdx) * AiSpeed * 1.25f * Pace;
                 float pdz = pz - transform.position.z;
-                if (Mathf.Abs(pdz) > 0.2f) vz = Mathf.Sign(pdz) * AiSpeed * 1.25f;
+                if (Mathf.Abs(pdz) > 0.2f) vz = Mathf.Sign(pdz) * AiSpeed * 1.25f * Pace;
             }
             else if (game.phase == "play")
             {
@@ -207,9 +210,9 @@ public class PlayerController : MonoBehaviour
                     tz = game.ball.position.z > 0f ? -4.2f : 4.2f;
                 }
                 float dx = target - transform.position.x;
-                if (Mathf.Abs(dx) > 0.35f) vx = Mathf.Sign(dx) * AiSpeed * 0.9f;
+                if (Mathf.Abs(dx) > 0.35f) vx = Mathf.Sign(dx) * AiSpeed * 0.9f * Pace;
                 float dz = tz - transform.position.z;
-                if (Mathf.Abs(dz) > 0.15f) vz = Mathf.Sign(dz) * AiSpeed * 0.8f;
+                if (Mathf.Abs(dz) > 0.15f) vz = Mathf.Sign(dz) * AiSpeed * 0.8f * Pace;
             }
         }
 

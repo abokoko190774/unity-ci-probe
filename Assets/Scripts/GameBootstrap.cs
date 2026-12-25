@@ -1360,7 +1360,12 @@ public class GameBootstrap : MonoBehaviour
             return;
         }
         matchLength = modeName == "tournament" ? Progress.RoundSeconds : Progress.QuickMatchSeconds;
-        Debug.Log("MODE_START mode=" + mode + " length=" + matchLength);
+        // The round's pace is the difficulty. Round one is exactly the quick
+        // match; the final is 1.45x, and the HUD says which.
+        PlayerController.Pace = modeName == "tournament" ? Progress.RoundSpeed : 1f;
+        Debug.Log("MODE_START mode=" + mode + " length=" + matchLength +
+                  " round=" + Progress.Round + " pace=" + PlayerController.Pace.ToString("F2") +
+                  " aiSpeed=" + (PlayerController.AiSpeed * PlayerController.Pace).ToString("F2"));
         StartMatch();
     }
 

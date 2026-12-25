@@ -101,6 +101,19 @@ public static class Progress
         }
     }
 
+    // The ramp is a value; this is the word he reads on the screen. A final that
+    // is harder but looks identical is just a match he thinks he played badly.
+    public static string PaceWord(int round)
+    {
+        switch (Mathf.Clamp(round <= 0 ? 1 : round, 1, Rounds))
+        {
+            case 1: return "NORMAL";
+            case 2: return "FASTER";
+            case 3: return "FAST";
+            default: return "FASTEST";
+        }
+    }
+
     public static string RoundName(int round)
     {
         switch (round)

@@ -95,19 +95,19 @@ public class Hud : MonoBehaviour
     static Rect TournRowRect(int i, float w, float h)
     {
         float bw = Mathf.Min(w * 0.52f, h * 0.90f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * (0.235f + i * 0.100f), bw, h * 0.085f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * (0.225f + i * 0.092f), bw, h * 0.080f);
     }
 
     static Rect TournPlayRect(float w, float h)
     {
         float bw = Mathf.Min(w * 0.52f, h * 0.90f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * 0.665f, bw, h * 0.100f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * 0.665f, bw, h * 0.095f);
     }
 
     static Rect TournBackRect(float w, float h)
     {
         float bw = Mathf.Min(w * 0.26f, h * 0.44f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * 0.785f, bw, h * 0.080f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * 0.800f, bw, h * 0.072f);
     }
 
     static Rect SettingsRect(float w, float h)
@@ -580,8 +580,14 @@ public class Hud : MonoBehaviour
         Fill(new Rect(cx - p.width * 0.155f, p.y + p.height * 0.12f, 1f, p.height * 0.72f), new Color(1f, 1f, 1f, 0.16f));
         Fill(new Rect(cx + p.width * 0.155f, p.y + p.height * 0.12f, 1f, p.height * 0.72f), new Color(1f, 1f, 1f, 0.16f));
 
+        // In a tournament the middle of the board says which round this is and
+        // how fast the CPU is playing, so a hard final reads as hard rather than
+        // as him playing worse than usual.
+        string tag = g.mode == "tournament"
+            ? "ROUND " + Progress.Round + "   CPU " + Progress.PaceWord(Progress.Round)
+            : "1ST HALF";
         Tracked(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.06f, p.width * 0.30f, p.height * 0.24f),
-                "1ST HALF", Px(11f, h), new Color(0.59f, 0.64f, 0.71f, 1f), Px(2.3f, h), TextAnchor.MiddleCenter, false);
+                tag, Px(11f, h), new Color(0.59f, 0.64f, 0.71f, 1f), Px(2.3f, h), TextAnchor.MiddleCenter, false);
         int clockSize = Px(40f, h);
         Shadow(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.26f, p.width * 0.30f, p.height * 0.64f),
                Clock(g.timeLeft), clockSize, white, TextAnchor.MiddleCenter, true);
@@ -1011,19 +1017,21 @@ public class Hud : MonoBehaviour
             Color nameCol = now ? Color.white : new Color(1f, 1f, 1f, done ? 0.55f : 0.85f);
             Tracked(new Rect(r.x + h * 0.035f, r.y, r.width * 0.55f, r.height), Progress.RoundName(roundNo),
                     Px(18f, h), nameCol, Px(1.8f, h), TextAnchor.MiddleLeft, true);
-            string state = now ? "NEXT" : (done ? "WON" : "vs CPU");
+            string state = now ? "NEXT" : (done ? "WON" : "CPU " + Progress.PaceWord(roundNo));
             Color stateCol = now ? Color.white : new Color(0.72f, 0.80f, 0.90f, done ? 0.55f : 0.85f);
             Tracked(new Rect(r.x, r.y, r.width - h * 0.035f, r.height), state,
                     Px(14f, h), stateCol, Px(1.6f, h), TextAnchor.MiddleRight, false);
         }
 
-        Tracked(new Rect(0f, h * 0.635f, w, h * 0.030f), "win to go through   a draw or a loss ends the run",
+        Tracked(new Rect(0f, h * 0.602f, w, h * 0.024f), "the CPU gets faster every round",
+                Px(12f, h), new Color(0.72f, 0.80f, 0.90f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
+        Tracked(new Rect(0f, h * 0.630f, w, h * 0.028f), "win to go through   a draw or a loss ends the run",
                 Px(13f, h), new Color(0.72f, 0.80f, 0.90f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
 
         DrawMenuButton(TournPlayRect(w, h), cur == 0 ? "START ROUND ONE" : "PLAY ROUND " + cur, Ui.PillGreen, w, h);
 
         string best = Progress.BestRound > 0 ? "BEST ROUND " + Progress.RoundName(Progress.BestRound) : "BEST ROUND -";
-        Tracked(new Rect(0f, h * 0.772f, w, h * 0.026f), best, Px(12f, h),
+        Tracked(new Rect(0f, h * 0.768f, w, h * 0.024f), best, Px(12f, h),
                 new Color(0.62f, 0.70f, 0.82f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
 
         DrawMenuButton(TournBackRect(w, h), "BACK", Ui.PillDark, w, h);
