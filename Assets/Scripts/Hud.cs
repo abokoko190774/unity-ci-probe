@@ -474,8 +474,16 @@ public class Hud : MonoBehaviour
     static void ArabicLine(Rect r, string raw, int size, Color color, TextAnchor anchor, bool bold)
     {
         Font f = bold ? Ui.ArBold : Ui.ArRegular;
-        if (f == null) return;
         GUIStyle st = Style(size, color, anchor, false);
+        if (f == null)
+        {
+            // No Arabic face: draw the raw text in the Latin one rather than
+            // nothing. A blank label is a worse failure than an ugly one, and
+            // this is how a missing font shows up instead of silently emptying
+            // half the interface.
+            GUI.Label(r, raw, st);
+            return;
+        }
         st.font = f;
         GUI.Label(r, Ui.Ar(raw), st);
     }
@@ -486,6 +494,63 @@ public class Hud : MonoBehaviour
         System.Text.StringBuilder b = new System.Text.StringBuilder();
         for (int i = 0; i < s.Length; i++) b.Append(((int)s[i]).ToString("X4")).Append(' ');
         return b.ToString().Trim();
+    }
+
+    // The words a player actually reads while playing. The menus are being rebuilt
+    // from the approved design, so they stay as they are for now; these are the
+    // ones on the pitch and on the penalty spot, because an Arabic menu over an
+    // English pitch would be worse than either language on its own.
+    static string Word(string en)
+    {
+        switch (en)
+        {
+            case "YOU": return "أنت";
+            case "CPU": return "الخصم";
+            case "MOVE": return "تحرك";
+            case "PASS": return "تمرير";
+            case "SHOOT": return "تسديد";
+            case "SKILL": return "مهارة";
+            case "PRESS": return "ضغط";
+            case "PENALTIES": return "ضربات جزاء";
+            case "SUDDEN DEATH": return "الموت المفاجئ";
+            case "PAUSED": return "إيقاف";
+            case "FULL TIME": return "نهاية المباراة";
+            case "GOAL": return "هدف";
+            case "SAVED": return "تصدى";
+            case "WIDE": return "خارج";
+            case "THEY SCORE": return "هدف لهم";
+            case "THEY MISS": return "خارج لهم";
+            case "YOU WIN": return "فزت";
+            case "THEY WIN": return "خسارة";
+            case "PLAY": return "العب";
+            case "RESUME": return "متابعة";
+            case "PLAY AGAIN": return "العب مرة أخرى";
+            case "KEEP IT": return "استمر";
+            case "BACK": return "رجوع";
+            case "SETTINGS": return "الإعدادات";
+            case "QUICK MATCH": return "مباراة سريعة";
+            case "TOURNAMENT": return "بطولة";
+            case "START ROUND ONE": return "ابدأ الجولة الأولى";
+            case "NEW GAME": return "لعبة جديدة";
+            case "ABANDON THE RUN?": return "تسيب البطولة؟";
+            case "ABANDON": return "سيبها";
+            case "YES": return "نعم";
+            case "NO": return "لا";
+            case "ON": return "مفتوح";
+            case "OFF": return "مقفول";
+            default: return en;
+        }
+    }
+
+    static string PaceWordAr(int round)
+    {
+        switch (Mathf.Clamp(round <= 0 ? 1 : round, 1, Progress.Rounds))
+        {
+            case 1: return "عادي";
+            case 2: return "سريع";
+            case 3: return "أسرع";
+            default: return "الأسرع";
+        }
     }
 
     static bool loggedArabicTest;
@@ -627,8 +692,8 @@ public class Hud : MonoBehaviour
         Rect cpu = new Rect(p.x + p.width - inset - p.width * 0.2f, you.y, p.width * 0.2f, you.height);
         Rect cpuScore = new Rect(cpu.x, youScore.y, cpu.width, youScore.height);
 
-        Tracked(you, "YOU", teamSize, team, Px(1.7f, h), TextAnchor.MiddleLeft, true);
-        Tracked(cpu, "CPU", teamSize, team, Px(1.7f, h), TextAnchor.MiddleRight, true);
+        ArabicLine(you, Word("YOU"), teamSize, team, TextAnchor.MiddleLeft, true);
+        ArabicLine(cpu, Word("CPU"), teamSize, team, TextAnchor.MiddleRight, true);
         Shadow(youScore, g.playerScore.ToString(), scoreSize, white, TextAnchor.MiddleLeft, true);
         Shadow(cpuScore, g.opponentScore.ToString(), scoreSize, white, TextAnchor.MiddleRight, true);
 
@@ -639,11 +704,15 @@ public class Hud : MonoBehaviour
         // In a tournament the middle of the board says which round this is and
         // how fast the CPU is playing, so a hard final reads as hard rather than
         // as him playing worse than usual.
-        string tag = g.mode == "tournament"
-            ? "ROUND " + Progress.Round + "   CPU " + Progress.PaceWord(Progress.Round)
-            : "1ST HALF";
-        Tracked(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.06f, p.width * 0.30f, p.height * 0.24f),
-                tag, Px(11f, h), Ui.GoldDim(0.66f), Px(2.3f, h), TextAnchor.MiddleCenter, false);
+        // No halves: a quick match is one ninety-second period and a tournament
+        // round is one sixty-second one, so the old "1ST HALF" was simply untrue.
+        // In a tournament the slot carries the round and the pace instead.
+        if (g.mode == "tournament")
+        {
+            string tag = "الجولة " + Progress.Round + "   " + PaceWordAr(Progress.Round);
+            ArabicLine(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.06f, p.width * 0.30f, p.height * 0.24f),
+                    tag, Px(12f, h), Ui.GoldDim(0.72f), TextAnchor.MiddleCenter, false);
+        }
         int clockSize = Px(40f, h);
         Shadow(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.26f, p.width * 0.30f, p.height * 0.64f),
                Clock(g.timeLeft), clockSize, white, TextAnchor.MiddleCenter, true);
@@ -776,8 +845,8 @@ public class Hud : MonoBehaviour
         GUI.color = new Color(1f, 1f, 1f, 0.96f);
         Ui.Icon(icon, new Vector2(c.x, c.y - d * 0.10f), d * iconScale);
         GUI.color = Color.white;
-        Tracked(new Rect(plate.x, c.y + d * 0.17f, plate.width, d * 0.26f), label, Px(17f, h),
-                new Color(1f, 1f, 1f, 0.94f), Px(1.2f, h), TextAnchor.MiddleCenter, true);
+        ArabicLine(new Rect(plate.x, c.y + d * 0.17f, plate.width, d * 0.26f), Word(label), Px(17f, h),
+                new Color(1f, 1f, 1f, 0.94f), TextAnchor.MiddleCenter, true);
     }
 
     // Only while the other side has the ball, and never under the thumb that is
@@ -795,7 +864,7 @@ public class Hud : MonoBehaviour
         GUI.color = new Color(1f, 1f, 1f, a * 0.92f);
         Ui.Icon(Ui.IconTarget, new Vector2(pill.x + pill.height * 0.52f, pill.center.y), pill.height * 0.44f);
         GUI.color = Color.white;
-        Tracked(new Rect(pill.x + pill.height * 0.95f, pill.y, pill.width * 0.9f, pill.height), "PRESS", Px(19f, h),
+        ArabicLine(new Rect(pill.x + pill.height * 0.95f, pill.y, pill.width * 0.9f, pill.height), Word("PRESS"), Px(19f, h),
                 new Color(1f, 1f, 1f, a * 0.95f), Px(1.6f, h), TextAnchor.MiddleLeft, true);
     }
 
@@ -863,8 +932,9 @@ public class Hud : MonoBehaviour
         int size = Px(20f, h);
 
         GUIStyle st = Style(size, new Color(0.86f, 0.90f, 0.96f), TextAnchor.MiddleLeft, true);
+        if (Ui.ArBold != null) st.font = Ui.ArBold;
 
-        string[] labels = { "MOVE", "PASS", "SHOOT", "SKILL" };
+        string[] labels = { Ui.Ar(Word("MOVE")), Ui.Ar(Word("PASS")), Ui.Ar(Word("SHOOT")), Ui.Ar(Word("SKILL")) };
         float[] widths = new float[4];
         float total = 0f;
         for (int i = 0; i < 4; i++)
@@ -908,7 +978,7 @@ public class Hud : MonoBehaviour
                              Mathf.Min(w * 0.46f, h * 0.84f), h * 0.84f);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Shadow(new Rect(0f, h * 0.145f, w, h * 0.10f), "PAUSED", Px(64f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+        ArabicLine(new Rect(0f, h * 0.145f, w, h * 0.10f), Word("PAUSED"), Px(64f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
         Fill(new Rect(card.x + card.width * 0.12f, h * 0.275f, card.width * 0.76f, 2f), new Color(1f, 1f, 1f, 0.14f));
 
         GameBootstrap g = GameBootstrap.I;
@@ -920,8 +990,8 @@ public class Hud : MonoBehaviour
             Rect cpu = new Rect(card.x + card.width * 0.90f - chipH * 1.5f, chipY, chipH * 1.5f, chipH);
             Ui.Nine(Ui.PillRed, you, Ui.PillBorder, Ui.PillPad);
             Ui.Nine(Ui.PillDark, cpu, Ui.PillBorder, Ui.PillPad);
-            Tracked(you, "YOU", Px(17f, h), Ui.Gold, Px(1.4f, h), TextAnchor.MiddleCenter, true);
-            Tracked(cpu, "CPU", Px(17f, h), Ui.GoldDim(0.80f), Px(1.4f, h), TextAnchor.MiddleCenter, true);
+            ArabicLine(you, Word("YOU"), Px(17f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+            ArabicLine(cpu, Word("CPU"), Px(17f, h), Ui.GoldDim(0.80f), TextAnchor.MiddleCenter, true);
             Shadow(new Rect(card.x, chipY, card.width, chipH), g.playerScore + "  -  " + g.opponentScore,
                    Px(46f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
         }
@@ -954,20 +1024,26 @@ public class Hud : MonoBehaviour
         float bw = Mathf.Min(w * 0.34f, h * 0.62f);
         Rect board = new Rect(w * 0.5f - bw * 0.5f, h * 0.028f, bw, h * 0.150f);
         Ui.Nine(Ui.PillDark, board, Ui.PillBorder, Ui.PillPad);
-        Tracked(new Rect(board.x, board.y + h * 0.014f, board.width, h * 0.036f), "PENALTIES",
-                Px(14f, h), Ui.GoldDim(0.72f), Px(2.6f, h), TextAnchor.MiddleCenter, true);
+        ArabicLine(new Rect(board.x, board.y + h * 0.014f, board.width, h * 0.036f), Word("PENALTIES"),
+                Px(14f, h), Ui.GoldDim(0.72f), TextAnchor.MiddleCenter, true);
+        // The score is digits only, with the two labels on either side of it, so
+        // no Arabic word and no number ever share one shaped run.
+        ArabicLine(new Rect(board.x + h * 0.03f, board.y + h * 0.046f, board.width * 0.26f, h * 0.062f),
+                Word("YOU"), Px(18f, h), Ui.Gold, TextAnchor.MiddleLeft, true);
         Shadow(new Rect(board.x, board.y + h * 0.046f, board.width, h * 0.062f),
-               "YOU " + s.PlayerGoals + " - " + s.CpuGoals + " CPU",
+               s.PlayerGoals + " - " + s.CpuGoals,
                Px(36f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
+        ArabicLine(new Rect(board.x + board.width - h * 0.03f - board.width * 0.26f, board.y + h * 0.046f, board.width * 0.26f, h * 0.062f),
+                Word("CPU"), Px(18f, h), Ui.Gold, TextAnchor.MiddleRight, true);
         int round = (s.PlayerTurn ? s.PlayerTaken : s.CpuTaken) + 1;
-        string label = s.SuddenDeath ? "SUDDEN DEATH" : "ROUND " + Mathf.Min(Shootout.Rounds, round) + " OF " + Shootout.Rounds;
-        Tracked(new Rect(board.x, board.y + h * 0.110f, board.width, h * 0.032f), label,
-                Px(13f, h), Ui.GoldDim(0.62f), Px(1.8f, h), TextAnchor.MiddleCenter, false);
+        string label = s.SuddenDeath ? Word("SUDDEN DEATH") : "الجولة " + Mathf.Min(Shootout.Rounds, round) + " من " + Shootout.Rounds;
+        ArabicLine(new Rect(board.x, board.y + h * 0.110f, board.width, h * 0.032f), label,
+                Px(13f, h), Ui.GoldDim(0.62f), TextAnchor.MiddleCenter, false);
 
         if (!string.IsNullOrEmpty(s.Line))
             // High, in the dark band above the goal, so a goal, a save and a
             // miss all read in the same place instead of landing on the keeper.
-            Shadow(new Rect(0f, h * 0.235f, w, h * 0.18f), s.Line, Px(76f, h), new Color(1f, 0.88f, 0.22f), TextAnchor.MiddleCenter, true);
+            ArabicLine(new Rect(0f, h * 0.235f, w, h * 0.18f), Word(s.Line), Px(76f, h), new Color(1f, 0.88f, 0.22f), TextAnchor.MiddleCenter, true);
         else if (!string.IsNullOrEmpty(s.Sub))
             Tracked(new Rect(0f, h * 0.196f, w, h * 0.05f), s.Sub, Px(17f, h),
                     new Color(0.86f, 0.91f, 0.97f), Px(1.8f, h), TextAnchor.MiddleCenter, false);
@@ -993,9 +1069,11 @@ public class Hud : MonoBehaviour
                              Mathf.Min(w * 0.52f, h * 0.96f), h * 0.74f);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Shadow(new Rect(0f, h * 0.165f, w, h * 0.12f), "FULL TIME", Px(76f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
-        Shadow(new Rect(0f, h * 0.315f, w, h * 0.12f), "YOU " + g.playerScore + " - " + g.opponentScore + " CPU",
+        ArabicLine(new Rect(0f, h * 0.165f, w, h * 0.12f), Word("FULL TIME"), Px(76f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
+        ArabicLine(new Rect(w * 0.5f - h * 0.30f, h * 0.315f, h * 0.30f, h * 0.12f), Word("YOU"), Px(30f, h), Ui.Gold, TextAnchor.MiddleRight, true);
+        Shadow(new Rect(0f, h * 0.315f, w, h * 0.12f), g.playerScore + " - " + g.opponentScore,
                Px(54f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
+        ArabicLine(new Rect(w * 0.5f + h * 0.02f, h * 0.315f, h * 0.30f, h * 0.12f), Word("CPU"), Px(30f, h), Ui.Gold, TextAnchor.MiddleLeft, true);
 
         DrawMenuButton(RestartRect(w, h), "PLAY AGAIN", Ui.PillGold, w, h);
     }
@@ -1006,7 +1084,7 @@ public class Hud : MonoBehaviour
         // Ink on the gold pill, gold on the dark one: white on amber is the one
         // pairing the reference frame never uses, and it is the hardest to read.
         Color labelCol = (pill == Ui.PillGold) ? Ui.Ink : Ui.Gold;
-        Tracked(r, label, Px(26f, h), labelCol, Px(2.2f, h), TextAnchor.MiddleCenter, true);
+        ArabicLine(r, Word(label), Px(26f, h), labelCol, TextAnchor.MiddleCenter, true);
     }
 
     static void Fill(Rect r, Color c)
