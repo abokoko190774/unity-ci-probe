@@ -92,7 +92,11 @@ adb logcat -c || true
 T0=$(date +%s)
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 BOOT_S=""; MENU_S=""; FRAME_S=""
-for i in $(seq 1 240); do
+# Forty-five seconds, not two minutes. The cold launch is either a few seconds
+# or it is the multi-minute stall, and waiting the full two minutes on a stalled
+# launch costs the whole open-play section for no extra information - the retry
+# below boots in seconds and the number is still recorded.
+for i in $(seq 1 90); do
   L=$(cat "$LCF" 2>/dev/null)
   if [ -z "$BOOT_S" ] && printf '%s' "$L" | grep -q "GAME_BOOT"; then BOOT_S=$(( $(date +%s) - T0 )); fi
   if [ -z "$MENU_S" ] && printf '%s' "$L" | grep -q "PROGRESS_LOADED"; then MENU_S=$(( $(date +%s) - T0 )); fi
@@ -387,13 +391,13 @@ adb exec-out screencap -p > frames/24_shootout_corner_result.png
 # the run look finished while the game was still waiting for him to take the
 # seventh.
 n=3
-while [ "$n" -le 12 ]; do
+while [ "$n" -le 16 ]; do
   cat "$LCF" | grep -q "SHOOTOUT_END" && break
   so_aim "$n" || break
   steer 0 "$JR" 900
   sleep 0.3
   tap "$SH_X" "$SH_Y"
-  sleep 3.5
+  sleep 2.5
   n=$((n + 1))
 done
 for i in $(seq 1 60); do
