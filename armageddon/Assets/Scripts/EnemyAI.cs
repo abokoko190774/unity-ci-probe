@@ -286,39 +286,36 @@ public class EnemyAI : MonoBehaviour
             shoulders.GetComponent<Renderer>().sharedMaterial = kit;
             }
 
-            var gunPrefab = Resources.Load<GameObject>("models/rifle");
-            if (gunPrefab != null && !BodyOff)
+            // A rifle the size and shape of a rifle, built rather than loaded.
+            // The carried-over rifle model imports at about eight metres long
+            // and its bounding box does not describe its barrel, so two attempts
+            // to lay it along his front produced a pale pole standing next to
+            // him. Four boxes are predictable, cost nothing, and at 4.5 m they
+            // are what the eye reads as a weapon.
+            if (!BodyOff)
             {
-                var gun = Instantiate(gunPrefab, root.transform);
-                gun.name = "EnemyRifle";
-                foreach (var c in gun.GetComponentsInChildren<Collider>()) Destroy(c);
-                var gr = gun.GetComponentsInChildren<Renderer>();
-                int barrel = 1;
-                string sizes = "";
-                if (gr.Length > 0)
-                {
-                    // The barrel is the main mesh, not the whole object: a strap
-                    // or a magazine can stretch the encapsulated bounds along an
-                    // axis the barrel does not run on, which is how the rifle
-                    // ended up standing upright like a staff while the code
-                    // believed it had found a different long axis.
-                    var body = gr[0].bounds.size;
-                    var whole = gr[0].bounds;
-                    for (int gi = 1; gi < gr.Length; gi++) whole.Encapsulate(gr[gi].bounds);
-                    sizes = body.ToString("F2") + "/" + whole.size.ToString("F2");
-                    float glen = Mathf.Max(body.x, Mathf.Max(body.y, body.z));
-                    if (glen > 0.01f) gun.transform.localScale = Vector3.one * (0.62f / glen);
-                    if (!modelDrawn) foreach (var g in gr) g.sharedMaterial = kit;
-                    if (body.y >= body.x && body.y >= body.z) barrel = 1;
-                    else if (body.x >= body.z) barrel = 0;
-                    else barrel = 2;
-                }
-                gun.transform.localPosition = new Vector3(0.19f, 1.16f, 0.26f);
-                if (barrel == 1) gun.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                else if (barrel == 0) gun.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-                else gun.transform.localRotation = Quaternion.Euler(-8f, 6f, 0f);
-                if (i < 3) Debug.Log("ENEMY_RIFLE name=" + root.name + " barrel_axis=" + barrel +
-                                     " sizes=" + sizes);
+                var gunMat = new Material(Shader.Find("Standard"));
+                gunMat.color = new Color(0.13f, 0.13f, 0.13f);
+                gunMat.SetFloat("_Glossiness", 0.35f);
+                gunMat.EnableKeyword("_EMISSION");
+                gunMat.SetColor("_EmissionColor", new Color(0.05f, 0.05f, 0.05f));
+                var steelMat = new Material(Shader.Find("Standard"));
+                steelMat.color = new Color(0.22f, 0.22f, 0.23f);
+                steelMat.SetFloat("_Glossiness", 0.5f);
+
+                var gunRoot = new GameObject("EnemyRifle");
+                gunRoot.transform.SetParent(root.transform, false);
+                gunRoot.transform.localPosition = new Vector3(0.17f, 1.22f, 0.28f);
+                gunRoot.transform.localRotation = Quaternion.Euler(10f, 0f, 0f);
+                SoldierPart(gunRoot.transform, "GunBody", PrimitiveType.Cube,
+                            new Vector3(0f, 0f, 0f), new Vector3(0.06f, 0.10f, 0.34f), gunMat, 0f);
+                SoldierPart(gunRoot.transform, "GunBarrel", PrimitiveType.Cube,
+                            new Vector3(0f, 0.01f, 0.32f), new Vector3(0.032f, 0.032f, 0.32f), steelMat, 0f);
+                SoldierPart(gunRoot.transform, "GunMag", PrimitiveType.Cube,
+                            new Vector3(0f, -0.10f, 0.04f), new Vector3(0.045f, 0.15f, 0.09f), gunMat, 0f);
+                SoldierPart(gunRoot.transform, "GunStock", PrimitiveType.Cube,
+                            new Vector3(0f, -0.01f, -0.23f), new Vector3(0.055f, 0.09f, 0.14f), gunMat, 0f);
+                if (i < 3) Debug.Log("ENEMY_RIFLE name=" + root.name + " built=boxes len=0.66");
             }
         }
         else

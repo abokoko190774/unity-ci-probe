@@ -193,6 +193,17 @@
   night street - he was a black silhouette - so the self-lit uniform is lifted to
   about twice what it was. The scene lighting is still untouched.
 
+## code46 (the rifle is built, not loaded)
+- Two attempts to lay the carried-over rifle model along the soldier's front
+  produced a pale pole standing beside him: the model imports about eight metres
+  long and its bounding box does not describe its barrel, so any axis found from
+  the box is a guess. The enemy's rifle is now four boxes - body, barrel,
+  magazine, stock - 0.66 m long, angled ten degrees down, in his hands. At 4.5 m
+  that is what reads as a weapon, and it cannot be wrong about which way it
+  points.
+- The 4.5 m frozen photograph is the soldier frame from now on: at 10 m the
+  rifle could not be judged at all.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.
