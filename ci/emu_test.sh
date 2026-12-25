@@ -382,12 +382,19 @@ adb exec-out screencap -p > frames/23b_keeper_corner.png
 sleep 3
 adb exec-out screencap -p > frames/24_shootout_corner_result.png
 
-for n in 3 4 5 6; do
+# A shootout can need more than six kicks from him: five each and then sudden
+# death, and his kicks are the ones that need a tap. Six was a number that made
+# the run look finished while the game was still waiting for him to take the
+# seventh.
+n=3
+while [ "$n" -le 12 ]; do
+  cat "$LCF" | grep -q "SHOOTOUT_END" && break
   so_aim "$n" || break
   steer 0 "$JR" 900
   sleep 0.3
   tap "$SH_X" "$SH_Y"
   sleep 3.5
+  n=$((n + 1))
 done
 for i in $(seq 1 60); do
   cat "$LCF" | grep -q "SHOOTOUT_END" && break
