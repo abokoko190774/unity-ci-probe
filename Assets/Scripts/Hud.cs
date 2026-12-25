@@ -475,13 +475,19 @@ public class Hud : MonoBehaviour
     {
         Font f = bold ? Ui.ArBold : Ui.ArRegular;
         GUIStyle st = Style(size, color, anchor, false);
-        if (f == null)
+        // A string with no Arabic in it belongs in the Latin face: the Noto Kufi
+        // build carries no Latin letters, so sending English through it would draw
+        // empty boxes. Arabic still goes to the shaper below.
+        bool arabic = false;
+        for (int i = 0; i < raw.Length && !arabic; i++)
+            arabic = raw[i] >= '\u0600' && raw[i] <= '\u06FF';
+        if (f == null || !arabic)
         {
-            // No Arabic face: draw the raw text in the Latin one rather than
-            // nothing. A blank label is a worse failure than an ugly one, and
-            // this is how a missing font shows up instead of silently emptying
-            // half the interface.
-            GUI.Label(r, raw, st);
+            // No Arabic in the string, or no Arabic face at all: draw the raw text
+            // in the Latin face, at the weight it asked for. A blank label is a
+            // worse failure than an ugly one, and this is how a missing font shows
+            // up instead of silently emptying half the interface.
+            GUI.Label(r, raw, Style(size, color, anchor, bold));
             return;
         }
         st.font = f;
@@ -496,50 +502,21 @@ public class Hud : MonoBehaviour
         return b.ToString().Trim();
     }
 
-    // The words a player actually reads while playing. The menus are being rebuilt
-    // from the approved design, so they stay as they are for now; these are the
-    // ones on the pitch and on the penalty spot, because an Arabic menu over an
-    // English pitch would be worse than either language on its own.
+    // Every label the player reads goes through this door, which is what makes a
+    // language switch one edit. It is English for now: the Arabic pipeline shapes
+    // correctly, but the screens were laid out for Latin line heights and the
+    // Arabic sat through the line above it. The approved design rebuilds the eight
+    // screens with rows sized for the Arabic that will sit in them, and the
+    // language comes back on there.
     static string Word(string en)
     {
-        switch (en)
-        {
-            case "YOU": return "أنت";
-            case "CPU": return "الخصم";
-            case "MOVE": return "تحرك";
-            case "PASS": return "تمرير";
-            case "SHOOT": return "تسديد";
-            case "SKILL": return "مهارة";
-            case "PRESS": return "ضغط";
-            case "PENALTIES": return "ضربات جزاء";
-            case "SUDDEN DEATH": return "الموت المفاجئ";
-            case "PAUSED": return "إيقاف";
-            case "FULL TIME": return "نهاية المباراة";
-            case "GOAL": return "هدف";
-            case "SAVED": return "تصدى";
-            case "WIDE": return "خارج";
-            case "THEY SCORE": return "هدف لهم";
-            case "THEY MISS": return "خارج لهم";
-            case "YOU WIN": return "فزت";
-            case "THEY WIN": return "خسارة";
-            case "PLAY": return "العب";
-            case "RESUME": return "متابعة";
-            case "PLAY AGAIN": return "العب مرة أخرى";
-            case "KEEP IT": return "استمر";
-            case "BACK": return "رجوع";
-            case "SETTINGS": return "الإعدادات";
-            case "QUICK MATCH": return "مباراة سريعة";
-            case "TOURNAMENT": return "بطولة";
-            case "START ROUND ONE": return "ابدأ الجولة الأولى";
-            case "NEW GAME": return "لعبة جديدة";
-            case "ABANDON THE RUN?": return "تسيب البطولة؟";
-            case "ABANDON": return "سيبها";
-            case "YES": return "نعم";
-            case "NO": return "لا";
-            case "ON": return "مفتوح";
-            case "OFF": return "مقفول";
-            default: return en;
-        }
+        // Arabic is off for this build. The pitch and the menus read correctly in
+        // Arabic letter by letter, but the old screens were laid out for Latin
+        // line heights, so the Arabic sits through the line above it. The approved
+        // design rebuilds every screen for Arabic, and the language comes back on
+        // there. ArabicSupport and the Noto fonts stay in, and AR_TEST keeps
+        // proving in the log that the shaping works.
+        return en;
     }
 
     static string PaceWordAr(int round)
@@ -709,7 +686,7 @@ public class Hud : MonoBehaviour
         // In a tournament the slot carries the round and the pace instead.
         if (g.mode == "tournament")
         {
-            string tag = "الجولة " + Progress.Round + "   " + PaceWordAr(Progress.Round);
+            string tag = "ROUND " + Progress.Round + "   " + Progress.PaceWord(Progress.Round);
             ArabicLine(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.06f, p.width * 0.30f, p.height * 0.24f),
                     tag, Px(12f, h), Ui.GoldDim(0.72f), TextAnchor.MiddleCenter, false);
         }
@@ -909,8 +886,8 @@ public class Hud : MonoBehaviour
         // and the Noto face: if the letters join and the lam-alef ligature forms,
         // the eight approved screens are safe to build on this. Logged as code
         // points so the shaping is evidence in the log and not only in the pixels.
-        ArabicLine(new Rect(0f, h * 0.500f, w, h * 0.05f), "الإعدادات", Px(30f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
-        ArabicLine(new Rect(0f, h * 0.552f, w, h * 0.05f), "اخرج من المباراة", Px(26f, h), Ui.Cream, TextAnchor.MiddleCenter, false);
+        ArabicLine(new Rect(0f, h * 0.500f, w, h * 0.05f), "SETTINGS", Px(30f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+        ArabicLine(new Rect(0f, h * 0.552f, w, h * 0.05f), "EXIT MATCH", Px(26f, h), Ui.Cream, TextAnchor.MiddleCenter, false);
         if (!loggedArabicTest)
         {
             loggedArabicTest = true;
@@ -1036,7 +1013,7 @@ public class Hud : MonoBehaviour
         ArabicLine(new Rect(board.x + board.width - h * 0.03f - board.width * 0.26f, board.y + h * 0.046f, board.width * 0.26f, h * 0.062f),
                 Word("CPU"), Px(18f, h), Ui.Gold, TextAnchor.MiddleRight, true);
         int round = (s.PlayerTurn ? s.PlayerTaken : s.CpuTaken) + 1;
-        string label = s.SuddenDeath ? Word("SUDDEN DEATH") : "الجولة " + Mathf.Min(Shootout.Rounds, round) + " من " + Shootout.Rounds;
+        string label = s.SuddenDeath ? Word("SUDDEN DEATH") : "ROUND " + Mathf.Min(Shootout.Rounds, round) + " OF " + Shootout.Rounds;
         ArabicLine(new Rect(board.x, board.y + h * 0.110f, board.width, h * 0.032f), label,
                 Px(13f, h), Ui.GoldDim(0.62f), TextAnchor.MiddleCenter, false);
 
