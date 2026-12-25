@@ -65,6 +65,20 @@
 - `SPAWN_FACE yaw= clear=`: the player is turned to the clearest of twelve
   directions at boot, so PLAY does not open on a facade.
 
+## code32 (a soldier you can see)
+- Two runs proved the mesh does not travel with the man: FACE_ENEMY at 18.4 m
+  reports `wall=none` (the ray's first hit IS his capsule) and `onscreen=True`
+  at screen centre, and the frame at the crosshair is empty - even boosted 2.6x
+  for brightness there is no silhouette. `ENEMY_MODEL ... skinned=True
+  height_now=1.80` rules out the scale.
+- So the spawn now measures the mesh's own world bounds against the root: if the
+  centre is more than 2.5 m from the soldier, the skeleton is not following the
+  instance, the model is dropped and `BuildBody` gives him legs, torso and head
+  from primitives under the existing helmet/shoulders/rifle kit. Logs
+  `ENEMY_MESH offset=` and `ENEMY_FALLBACK reason=mesh_offset`.
+- This is the M1 answer, not the art answer: a visible capsule that shoots at
+  you is playable, an invisible enemy that takes damage is not.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.

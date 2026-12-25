@@ -83,16 +83,7 @@ public class EnemyAI : MonoBehaviour
                 // No renderers at all: an enemy that cannot be seen is not an
                 // enemy. Give him a body so the player has something to shoot.
                 Debug.Log("ENEMY_MODEL name=" + root.name + " renderers=0 building a capsule body");
-                var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                body.name = "Body";
-                body.transform.SetParent(root.transform, false);
-                body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
-                body.transform.localScale = new Vector3(0.6f, 0.9f, 0.4f);
-                Destroy(body.GetComponent<Collider>());
-                var bm = new Material(Shader.Find("Standard"));
-                bm.color = new Color(0.30f, 0.33f, 0.29f);
-                bm.SetFloat("_Glossiness", 0.2f);
-                body.GetComponent<Renderer>().sharedMaterial = bm;
+                BuildBody(root.transform);
             }
 
             // Readable as a soldier at a glance: helmet, shoulders, a weapon in
@@ -118,6 +109,33 @@ public class EnemyAI : MonoBehaviour
                 }
                 mat.SetFloat("_Glossiness", 0.2f);
                 rend.sharedMaterial = mat;
+            }
+
+            // Does the mesh actually travel with the soldier? A skinned glTF
+            // whose skeleton does not follow the instance collapses to its bind
+            // root: he stands at 18 m with a live capsule and his pixels back at
+            // the world origin. The frame at the crosshair is then empty while
+            // physics says he is right there - which is exactly what two
+            // emulator runs showed. Measure it, and if the mesh is not on the
+            // man, drop it and give him a body that is visible.
+            float meshOff = 0f;
+            {
+                Bounds wb = mr[0].bounds;
+                for (int wi = 1; wi < mr.Length; wi++) wb.Encapsulate(mr[wi].bounds);
+                Vector3 wc = wb.center;
+                wc.y = 0f;
+                Vector3 rootFlat = root.transform.position;
+                rootFlat.y = 0f;
+                meshOff = Vector3.Distance(wc, rootFlat);
+            }
+            if (i < 3)
+                Debug.Log("ENEMY_MESH name=" + root.name + " offset=" + meshOff.ToString("F1") +
+                          " bounds_y=" + mr[0].bounds.size.y.ToString("F2"));
+            if (meshOff > 2.5f)
+            {
+                Destroy(m);
+                Debug.Log("ENEMY_FALLBACK name=" + root.name + " reason=mesh_offset offset=" + meshOff.ToString("F1"));
+                BuildBody(root.transform);
             }
 
             var helmet = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -366,6 +384,42 @@ public class EnemyAI : MonoBehaviour
         if (h.collider.GetComponentInParent<EnemyAI>() != null) return false;   // other soldiers are not walls
         if (h.collider.GetComponentInParent<TouchPlayer>() != null) return false;
         return true;
+    }
+
+    // A soldier made of primitives: legs, torso, head, with the helmet and
+    // shoulders the kit adds on top. Not art, but visible and shootable, which
+    // is the M1 bar and the one thing a soldier has to be.
+    static void BuildBody(Transform root)
+    {
+        var bm = new Material(Shader.Find("Standard"));
+        bm.color = new Color(0.30f, 0.33f, 0.29f);
+        bm.SetFloat("_Glossiness", 0.2f);
+
+        var torso = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        torso.name = "Torso";
+        torso.transform.SetParent(root, false);
+        torso.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+        torso.transform.localScale = new Vector3(0.52f, 0.62f, 0.34f);
+        Destroy(torso.GetComponent<Collider>());
+        torso.GetComponent<Renderer>().sharedMaterial = bm;
+
+        var legs = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        legs.name = "Legs";
+        legs.transform.SetParent(root, false);
+        legs.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+        legs.transform.localScale = new Vector3(0.40f, 0.42f, 0.30f);
+        Destroy(legs.GetComponent<Collider>());
+        legs.GetComponent<Renderer>().sharedMaterial = bm;
+
+        var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        head.name = "Head";
+        head.transform.SetParent(root, false);
+        head.transform.localPosition = new Vector3(0f, 1.50f, 0f);
+        head.transform.localScale = new Vector3(0.24f, 0.26f, 0.24f);
+        Destroy(head.GetComponent<Collider>());
+        var hm = new Material(Shader.Find("Standard"));
+        hm.color = new Color(0.62f, 0.58f, 0.50f);
+        head.GetComponent<Renderer>().sharedMaterial = hm;
     }
 
     static AudioClip hitClip, deathClip, enemyShotClip, playerHurtClip;
