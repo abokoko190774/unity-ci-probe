@@ -869,7 +869,7 @@ public class Hud : MonoBehaviour
                              Mathf.Min(w * 0.46f, h * 0.84f), h * 0.84f);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Shadow(new Rect(0f, h * 0.145f, w, h * 0.10f), "PAUSED", x
+        Shadow(new Rect(0f, h * 0.145f, w, h * 0.10f), "PAUSED", Px(64f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
         Fill(new Rect(card.x + card.width * 0.12f, h * 0.275f, card.width * 0.76f, 2f), new Color(1f, 1f, 1f, 0.14f));
 
         GameBootstrap g = GameBootstrap.I;
