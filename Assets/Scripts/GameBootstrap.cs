@@ -104,6 +104,15 @@ public class GameBootstrap : MonoBehaviour
     void Awake()
     {
         I = this;
+        // The first launch after a data clear sat on the Unity splash for four
+        // minutes with the game's own Awake already logged, which is the shape
+        // of shader compilation: the engine compiles the variants the first
+        // frame needs while the splash is still up. This names the cost instead
+        // of leaving it as an inference - the number is the whole first-render
+        // shader bill, measured on the device.
+        float warm0 = Time.realtimeSinceStartup;
+        Shader.WarmupAllShaders();
+        Debug.Log("SHADER_WARMUP seconds=" + (Time.realtimeSinceStartup - warm0).ToString("F2"));
         Application.targetFrameRate = 60;
         Screen.orientation = ScreenOrientation.LandscapeLeft;
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
