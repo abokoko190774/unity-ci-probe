@@ -13,7 +13,7 @@ using UnityEngine.Networking;
 // controls work from the first frame even if a texture is late.
 public static class Ui
 {
-    public static Texture2D PanelScore, Card, PillDark, PillGreen, PillRed;
+    public static Texture2D PanelScore, Card, PillDark, PillGreen, PillGold, PillRed;
     public static Texture2D PlateShoot, PlateDark, StickBase, StickCap;
     public static Texture2D IconBall, IconChev, IconBolt, IconTarget, IconPause, IconPlay, Dot;
 
@@ -65,6 +65,7 @@ public static class Ui
         yield return One("card", delegate (Texture2D t) { Card = t; });
         yield return One("pill_dark", delegate (Texture2D t) { PillDark = t; });
         yield return One("pill_green", delegate (Texture2D t) { PillGreen = t; });
+        yield return One("pill_gold", delegate (Texture2D t) { PillGold = t; });
         yield return One("pill_red", delegate (Texture2D t) { PillRed = t; });
         yield return One("plate_shoot", delegate (Texture2D t) { PlateShoot = t; });
         yield return One("plate_dark", delegate (Texture2D t) { PlateDark = t; });
