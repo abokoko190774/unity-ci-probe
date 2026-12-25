@@ -165,7 +165,9 @@ public class MenuUI : MonoBehaviour
             }
         }
     }
-    static void OnSettings() { }
+    // SETTINGS used to be a dead button: a plate that logged a click and did
+    // nothing. It opens the same settings page the pause menu uses.
+    static void OnSettings() { PauseUI.OpenSettings(); }
     static void OnExit() { GameState.Save(); Application.Quit(); }
 
     public static void Show(bool open)

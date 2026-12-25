@@ -5,6 +5,7 @@ using UnityEngine;
 public class Bootstrap : MonoBehaviour
 {
     public static Bootstrap I;
+    public static AudioSource Music;   // the settings page owns its mute state
 
     void Awake()
     {
@@ -15,6 +16,10 @@ public class Bootstrap : MonoBehaviour
 
         Time.timeScale = 1f;
         ApplyShadowToggle();
+        // The player's own choice from the settings page beats the default; a
+        // launch extra (the shadow A/B) beats both, because it is the test.
+        if (!shadowOff && PlayerPrefs.GetInt("opt_shadows", 1) == 0)
+            QualitySettings.shadows = ShadowQuality.Disable;
         DeathScreen.ResetShown();
         GameState.Load();
         BuildEnvironment();
@@ -30,6 +35,7 @@ public class Bootstrap : MonoBehaviour
         Hud.Build();
         TouchUI.Build();
         MenuUI.Build();
+        PauseUI.Build();
 
         // uGUI buttons need an EventSystem to receive clicks. Nothing in the
         // project created one, so the menu was unclickable and Time.time never
@@ -222,7 +228,9 @@ public class Bootstrap : MonoBehaviour
             src.loop = true;
             src.volume = 0.12f;
             src.spatialBlend = 0f;
+            src.mute = PlayerPrefs.GetInt("opt_music", 1) == 0;
             src.Play();
+            Music = src;
             Debug.Log("AUDIO music loop");
         }
     }

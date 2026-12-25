@@ -194,7 +194,14 @@ public class Weapon : MonoBehaviour
         if (hit)
         {
             var e = h.collider.GetComponentInParent<EnemyAI>();
-            if (e != null) e.Hurt(damage, h.point);
+            if (e != null)
+            {
+                // The number is the feedback: 26 off a soldier with 100 left is
+                // four shots, and the player can count that without a readout.
+                bool killed = e.Hurt(damage, h.point);
+                Hud.PopDamage(h.point, Mathf.RoundToInt(damage), false);
+                if (killed) Hud.PopDamage(h.point + Vector3.up * 0.35f, 100, true);
+            }
             Hud.HitMarker();
         }
     }

@@ -19,6 +19,26 @@
 - TouchPlayer.AimAt + aimLocked so the photo pass owns the look while it shoots.
 - New FRAMES marker every DIAG tick: frames= since boot, secs= since PLAY, worstGap= longest frame in the window, fps=. The emulator's 1-2 fps meant "the frame loop ran" was true at one frame a second and could not fail; a harness can now require a frame count over real seconds.
 
+## code29 (M1 close-out: damage numbers, pause, settings, an enemy that fights)
+- Damage numbers: `Hud.PopDamage` was an empty stub, so a hit only blinked the
+  crosshair. Every hit now prints the number it took off, pooled at 16, rising
+  and fading in world space; a kill adds a gold +100. Logs `DAMAGE_NUM n= kill=`.
+- Pause: a pause plate on the HUD (top right, clear of FIRE/JUMP and of the
+  band the harness drags across) opens PAUSED / RESUME / SETTINGS / EXIT on its
+  own canvas at sorting 30, and stops the clock rather than unloading. Logs
+  `PAUSE_OPEN` / `PAUSE_RESUME` / `PAUSE_EXIT_TO_MENU`.
+- SETTINGS was a dead button (`OnSettings` was empty). It now opens a real page
+  with SHADOWS and MUSIC rows, both saved to PlayerPrefs and applied at boot.
+- Enemy behaviour (defect D1): he charged from 23 m to under 1 m without ever
+  stopping. He now holds a 9-26 m band, stops, fires bursts of 2-4 with a pause
+  between them, shifts sideways between bursts, and backs off when the player
+  closes inside 9 m. Logs `ENEMY_STATE name= state= dist=` and `ENEMY_BURST`.
+- Enemies walked through buildings. A chest-height probe with a sideways slide
+  keeps them in the streets.
+- Harness: a FIRE burst during the FACE_ENEMY lock (a damage number is the one
+  M1 item a frame can prove), and a separate launch that opens and resumes the
+  pause page. UI_RECTS now also reports the pause plate.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.

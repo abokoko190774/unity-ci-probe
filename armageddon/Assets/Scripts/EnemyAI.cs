@@ -9,8 +9,20 @@ public class EnemyAI : MonoBehaviour
     public float sight = 55f;
     public float fireRange = 30f;
 
+    // The firing band. He used to run at the player until he was close enough
+    // to touch - 23 m to under 1 m in seven seconds, twice, from different
+    // spawns - which reads as a charge, not a fight: there was no moment where
+    // the player chose to shoot. Holding a band, stopping to fire a burst and
+    // shifting sideways gives the engagement a beat.
+    public float engageMin = 9f;
+    public float engageMax = 26f;
+
     Vector3 wanderTarget;
-    float nextWander, nextShot, stuckT;
+    float nextWander, stuckT;
+    int burstLeft;
+    float nextBurstShot, nextBurst;
+    float strafeUntil, nextStrafe, strafeDir;
+    string state = "wander";
     float noticeT;      // time the player first came into view
     float reactDelay = 1f;
     bool noticed;
@@ -169,39 +181,51 @@ public class EnemyAI : MonoBehaviour
         bool ready = noticed && (Time.time - noticeT) > reactDelay;
         bool graceOver = (Time.time - GameState.playStart) > 4f;
 
-        if (sees && dist < fireRange && ready && graceOver)
+        if (sees)
         {
-            nextShot -= dt;
-            if (nextShot <= 0f)
+            Vector3 toward = dist > 0.01f ? toP.normalized : Vector3.forward;
+            if (dist > engageMax)
             {
-                nextShot = Random.Range(1.2f, 2.2f);
-                LoadClips();
-                if (enemyShotClip != null) AudioSource.PlayClipAtPoint(enemyShotClip, transform.position, 0.35f);
-
-                // Poor at range, better up close, never a guaranteed hit.
-                float acc = Mathf.Clamp01(1f - dist / fireRange) * 0.6f + 0.12f;
-                if (Random.value < acc && Time.time > GameState.godUntil)
+                SetState("advance", dist);
+                Move(toward, run, dt);
+            }
+            else if (dist < engageMin)
+            {
+                // Too close is not a win for him: backing off keeps the fight
+                // at a range where both sides are shooting.
+                SetState("back off", dist);
+                Move(-toward, walk, dt);
+            }
+            else
+            {
+                SetState("hold", dist);
+                // A stationary target is a target. Between bursts he shifts
+                // sideways along the arc, which is what makes him hard to track.
+                if (Time.time > nextStrafe)
                 {
-                    if (playerHurtClip != null) AudioSource.PlayClipAtPoint(playerHurtClip, transform.position, 0.3f);
-                    GameState.Damage(Random.Range(5f, 9f));
-                    Hud.DamageFlash();
+                    nextStrafe = Time.time + Random.Range(2.5f, 5f);
+                    strafeDir = Random.value < 0.5f ? -1f : 1f;
+                    strafeUntil = Time.time + Random.Range(0.8f, 1.4f);
+                }
+                if (Time.time < strafeUntil)
+                {
+                    Vector3 side = Vector3.Cross(Vector3.up, toward) * strafeDir;
+                    Move(side, walk, dt);
                 }
             }
-            transform.position += toP.normalized * run * 0.15f * dt;
-        }
-        else if (sees)
-        {
-            transform.position += toP.normalized * run * dt;
+            if (dist <= fireRange && ready && graceOver) Burst(dist);
         }
         else
         {
+            SetState("wander", dist);
+            burstLeft = 0;
             if (Time.time > nextWander)
             {
                 nextWander = Time.time + Random.Range(3f, 7f);
                 wanderTarget = transform.position + new Vector3(Random.Range(-25f, 25f), 0f, Random.Range(-25f, 25f));
             }
             Vector3 w = wanderTarget - transform.position; w.y = 0f;
-            if (w.magnitude > 1.5f) transform.position += w.normalized * walk * dt;
+            if (w.magnitude > 1.5f) Move(w.normalized, walk, dt);
         }
 
         if (toP.sqrMagnitude > 0.01f && (sees || (wanderTarget - transform.position).sqrMagnitude > 1.5f))
@@ -238,6 +262,76 @@ public class EnemyAI : MonoBehaviour
         }
     }
 
+    // Bursts, not a shot every two seconds: two to four rounds with a gap
+    // between them, then a pause. The player can hear where the pause is and
+    // move inside it, which is the whole point of a firefight.
+    void Burst(float dist)
+    {
+        if (burstLeft > 0)
+        {
+            if (Time.time < nextBurstShot) return;
+            burstLeft--;
+            nextBurstShot = Time.time + 0.16f;
+            Fire(dist);
+            if (burstLeft == 0) nextBurst = Time.time + Random.Range(1.5f, 2.6f);
+            return;
+        }
+        if (Time.time < nextBurst) return;
+        burstLeft = Random.Range(2, 5);
+        nextBurstShot = 0f;
+        Debug.Log("ENEMY_BURST name=" + name + " rounds=" + burstLeft + " dist=" + dist.ToString("F1"));
+    }
+
+    void Fire(float dist)
+    {
+        LoadClips();
+        if (enemyShotClip != null) AudioSource.PlayClipAtPoint(enemyShotClip, transform.position, 0.35f);
+        // Poor at range, better up close, never a guaranteed hit.
+        float acc = Mathf.Clamp01(1f - dist / fireRange) * 0.6f + 0.12f;
+        if (Random.value < acc && Time.time > GameState.godUntil)
+        {
+            if (playerHurtClip != null) AudioSource.PlayClipAtPoint(playerHurtClip, transform.position, 0.3f);
+            GameState.Damage(Random.Range(5f, 9f));
+            Hud.DamageFlash();
+        }
+    }
+
+    void SetState(string s, float dist)
+    {
+        if (state == s) return;
+        state = s;
+        Debug.Log("ENEMY_STATE name=" + name + " state=" + s + " dist=" + dist.ToString("F1"));
+    }
+
+    void Move(Vector3 dir, float speed, float dt)
+    {
+        if (dir.sqrMagnitude < 0.0001f) return;
+        Vector3 d = Avoid(dir.normalized, 1f);
+        if (d.sqrMagnitude < 0.0001f) return;
+        transform.position += d * speed * dt;
+    }
+
+    // Buildings are solid to the player and were not to the enemy: they walked
+    // through walls. A short probe at chest height and a sideways slide when it
+    // is blocked keeps them in the streets without a navmesh.
+    Vector3 Avoid(Vector3 dir, float probe)
+    {
+        Vector3 o = transform.position + Vector3.up * 0.95f;
+        if (!Blocked(o, dir, probe)) return dir;
+        Vector3 left = Vector3.Cross(Vector3.up, dir).normalized;
+        if (!Blocked(o, left, probe)) return left;
+        if (!Blocked(o, -left, probe)) return -left;
+        return Vector3.zero;
+    }
+
+    bool Blocked(Vector3 o, Vector3 d, float probe)
+    {
+        if (!Physics.Raycast(o, d, out RaycastHit h, probe + 0.45f)) return false;
+        if (h.collider.GetComponentInParent<EnemyAI>() != null) return false;   // other soldiers are not walls
+        if (h.collider.GetComponentInParent<TouchPlayer>() != null) return false;
+        return true;
+    }
+
     static AudioClip hitClip, deathClip, enemyShotClip, playerHurtClip;
 
     static void LoadClips()
@@ -249,7 +343,7 @@ public class EnemyAI : MonoBehaviour
         playerHurtClip = Resources.Load<AudioClip>("audio/hurt");
     }
 
-    public void Hurt(float dmg, Vector3 point)
+    public bool Hurt(float dmg, Vector3 point)
     {
         LoadClips();
         if (hitClip != null) AudioSource.PlayClipAtPoint(hitClip, transform.position, 0.6f);
@@ -259,9 +353,10 @@ public class EnemyAI : MonoBehaviour
             if (deathClip != null) AudioSource.PlayClipAtPoint(deathClip, transform.position, 0.7f);
             GameState.score += 100;
             GameState.kills++;
-            Hud.PopDamage(point, 100);
             Destroy(gameObject);
             Spawn(Random.Range(0, 999));
+            return true;
         }
+        return false;
     }
 }

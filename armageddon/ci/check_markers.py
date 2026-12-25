@@ -14,6 +14,7 @@ MARKERS = [
     "SCALE_EYE", "SCALE_NEAREST", "SPAWN_CLEAR", "PLAYERPROFILE",
     "WEAPON_AXIS", "WEAPON_FIT", "WEAPON_CANDIDATE", "VIEWMODEL_CAM",
     "AUDIO wind loop", "AUDIO music loop",
+    "DAMAGE_NUM", "PAUSE_OPEN", "PAUSE_RESUME", "SETTINGS_OPEN", "ENEMY_STATE",
 ]
 
 src = "\n".join(p.read_text() for p in pathlib.Path("Assets/Scripts").rglob("*.cs"))

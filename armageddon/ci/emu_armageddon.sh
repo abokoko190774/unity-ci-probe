@@ -285,6 +285,14 @@ for b in 1 2 3 4 5 6; do
   sleep 0.4
   adb exec-out screencap -p > "frames/07_enemy_b$b.png"
 done
+# The damage number is the one item on the M1 bar a frame can prove, and the
+# lock is the only moment the gun is pointed at a soldier. Hold FIRE for a
+# burst and photograph it: 26 off a 100 hp soldier is four hits to the kill.
+adb shell input swipe "$FX" "$FY" "$FX" "$FY" 800
+sleep 1
+adb exec-out screencap -p > frames/07c_enemy_fired.png
+adb logcat -d | grep -oE "DAMAGE_NUM n=[0-9]+ kill=[A-Za-z]+" | head -8 | tee -a frames/extras.txt
+adb logcat -d | grep -c "DAMAGE_NUM" | sed -e "s/^/DAMAGE_NUM_COUNT=/"
 for i in $(seq 1 20); do
   if adb logcat -d | grep -q "FACE_ENEMY_DONE"; then break; fi
   sleep 0.5
@@ -293,6 +301,38 @@ adb exec-out screencap -p > frames/07b_enemy.png
 adb logcat -d | grep -oE "FACE_ENEMY[A-Z_]* name=[^ ]* dist=[^ ]* onscreen=[A-Za-z]+ screen=[^ ]* pos=[^ ]* held=[0-9.]+" | tail -3 | tee -a frames/extras.txt
 adb logcat -d | grep -oE "FRAMES frames=[0-9]+ secs=[0-9.]+ worstGap=[0-9.]+ fps=[0-9.]+" | tail -1 | tee -a frames/extras.txt
 adb logcat -d > frames/logcat_face.txt || true
+
+# Pause gets its own launch: the face run ends with the player possibly dead,
+# and a pause tap on a death screen would prove nothing. This launch is fresh,
+# so the HUD is live and the pause plate is where UI_RECTS said it is.
+echo "=== pause ==="
+launch_extra pause | tee -a frames/extras.txt
+sleep 2
+PAUSE=$(adb logcat -d | grep -o "pause=[0-9]*,[0-9]*" | tail -1 | cut -d= -f2)
+[ -z "$PAUSE" ] && PAUSE="1220,120"
+echo "PAUSE_TAP=$PAUSE"
+adb shell input tap "${PAUSE%,*}" "${PAUSE#*,}"
+PAUSED=0
+for i in $(seq 1 12); do
+  if adb logcat -d | grep -q "PAUSE_OPEN"; then PAUSED=1; echo "PAUSE_OPEN_SEEN after ${i}s"; break; fi
+  sleep 1
+done
+[ "$PAUSED" = "0" ] && echo "PAUSE_NOT_OPENED"
+sleep 1
+adb exec-out screencap -p > frames/08_paused.png
+# RESUME is the first button on the pause page: half the width, a third of the
+# way up the screen.
+adb shell input tap 640 482
+RESUMED=0
+for i in $(seq 1 12); do
+  if adb logcat -d | grep -q "PAUSE_RESUME"; then RESUMED=1; echo "PAUSE_RESUME_SEEN after ${i}s"; break; fi
+  sleep 1
+done
+[ "$RESUMED" = "0" ] && echo "PAUSE_NOT_RESUMED"
+sleep 1
+adb exec-out screencap -p > frames/09_resumed.png
+adb logcat -d | grep -oE "PAUSE_[A-Z_]+|SETTINGS_[A-Z_]+" | tail -8 | tee -a frames/extras.txt
+adb logcat -d > frames/logcat_pause.txt || true
 
 # A test that can pass without exercising the game is not evidence, so the run
 # states what it actually proved. Any FAIL here means the frames prove nothing.

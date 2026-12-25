@@ -24,9 +24,10 @@ public class UiRects : MonoBehaviour
         string play = ready ? Centre(MenuUI.playRect) : "0,0";
         string fire = ready ? Centre(TouchUI.fireRect) : "0,0";
         string jump = ready ? Centre(TouchUI.jumpRect) : "0,0";
+        string pause = Hud.PauseRect != null ? Centre(Hud.PauseRect) : "0,0";
         int sx = Mathf.RoundToInt(Screen.width * 0.14f);
         int sy = Mathf.RoundToInt(Screen.height * 0.78f);
-        Debug.Log("UI_RECTS play=" + play + " fire=" + fire + " jump=" + jump +
+        Debug.Log("UI_RECTS play=" + play + " fire=" + fire + " jump=" + jump + " pause=" + pause +
                   " stick=" + sx + "," + sy + " screen=" + Screen.width + "x" + Screen.height +
                   " ready=" + ready + " frames=" + frames);
         enabled = false;

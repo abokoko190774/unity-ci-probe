@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -9,6 +10,22 @@ public class Hud : MonoBehaviour
     static float hitT, dmgT, healthBarWidth;
     static Light sunLog;
     static Weapon cachedWeapon;
+
+    // Damage numbers. A hit that only blinks the crosshair tells the player
+    // nothing about whether the shot was worth taking, so every hit prints the
+    // number it took off. Pooled, because a 620 rpm rifle puts four numbers on
+    // screen inside a second and allocating a Text per hit is how a phone
+    // starts stuttering.
+    class DmgNum { public Text text; public Vector3 world; public float t, life; }
+    static readonly List<DmgNum> dmgPool = new List<DmgNum>();
+    static Transform dmgRoot;
+    static int dmgLogged;
+
+    // Pause is the one control that has to be reachable while playing, so it
+    // lives on the HUD, clear of the FIRE/JUMP cluster and of the top band the
+    // harness drags across.
+    static RectTransform pauseRect;
+    public static RectTransform PauseRect { get { return pauseRect; } }
 
     public static void Build()
     {
@@ -58,6 +75,35 @@ public class Hud : MonoBehaviour
             new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(320f, 40f), new Vector2(-46f, -34f));
         healthText = Txt(go.transform, "Health", "100", 20, TextAnchor.LowerLeft,
             new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(120f, 30f), new Vector2(46f, 84f));
+
+        var pauseBtn = Img(go.transform, "Pause", new Color(0.06f, 0.08f, 0.10f, 0.55f),
+            new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(64f, 64f), new Vector2(-30f, -96f));
+        pauseBtn.raycastTarget = true;
+        pauseRect = pauseBtn.rectTransform;
+        var pauseHit = pauseBtn.gameObject.AddComponent<Button>();
+        pauseHit.targetGraphic = pauseBtn;
+        pauseHit.onClick.AddListener(() => { if (!MenuUI.IsOpen) PauseUI.Open(); });
+        Img(pauseBtn.transform, "BarA", new Color(0.93f, 0.94f, 0.95f, 0.95f),
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(7f, 26f), new Vector2(-8f, 0f));
+        Img(pauseBtn.transform, "BarB", new Color(0.93f, 0.94f, 0.95f, 0.95f),
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(7f, 26f), new Vector2(8f, 0f));
+
+        var dmgGo = new GameObject("DamageNumbers");
+        var dmgCanvas = dmgGo.AddComponent<Canvas>();
+        dmgCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        dmgCanvas.sortingOrder = 11;
+        var dsc = dmgGo.AddComponent<CanvasScaler>();
+        dsc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        dsc.referenceResolution = new Vector2(1600f, 720f);
+        dsc.matchWidthOrHeight = 0.5f;
+        dmgRoot = dmgGo.transform;
+        for (int i = 0; i < 16; i++)
+        {
+            var dt = Txt(dmgRoot, "Dmg" + i, "", 30, TextAnchor.MiddleCenter,
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0.5f, 0.5f), new Vector2(140f, 44f), Vector2.zero);
+            dt.gameObject.SetActive(false);
+            dmgPool.Add(new DmgNum { text = dt });
+        }
     }
 
     float diagT, fpsAcc;
@@ -67,6 +113,7 @@ public class Hud : MonoBehaviour
 
     void Update()
     {
+        UpdateDamageNumbers();
         fpsAcc += Time.unscaledDeltaTime;
         fpsFrames++;
         totalFrames++;
@@ -90,7 +137,8 @@ public class Hud : MonoBehaviour
                       " enemies=" + Object.FindObjectsOfType<EnemyAI>().Length +
                       " score=" + GameState.score +
                       " ammo=" + (wq != null ? wq.mag : -1) +
-                      " playing=" + (!MenuUI.IsOpen) +
+                      " playing=" + (!MenuUI.IsOpen && !PauseUI.IsOpen) +
+                      " paused=" + PauseUI.IsOpen +
                       " substeps=" + TouchPlayer.lastSteps +
                       " x=" + PlayerX().ToString("F1") +
                       " z=" + PlayerZ().ToString("F1"));
@@ -168,7 +216,56 @@ public class Hud : MonoBehaviour
 
     public static void HitMarker() { hitT = 1f; }
     public static void DamageFlash() { dmgT = 1f; }
-    public static void PopDamage(Vector3 world, int amount) { }
+    public static void PopDamage(Vector3 world, int amount) { PopDamage(world, amount, false); }
+
+    public static void PopDamage(Vector3 world, int amount, bool kill)
+    {
+        if (amount <= 0 || dmgPool.Count == 0) return;
+        DmgNum slot = null;
+        for (int i = 0; i < dmgPool.Count; i++)
+        {
+            if (dmgPool[i].t <= 0f) { slot = dmgPool[i]; break; }
+        }
+        // All sixteen busy is not a state a rifle can produce; if it happens,
+        // the oldest number gives up its slot rather than the hit going unseen.
+        if (slot == null)
+        {
+            slot = dmgPool[0];
+            for (int i = 1; i < dmgPool.Count; i++) if (dmgPool[i].t < slot.t) slot = dmgPool[i];
+        }
+        slot.world = world + new Vector3(Random.Range(-0.16f, 0.16f), Random.Range(0f, 0.18f), Random.Range(-0.16f, 0.16f));
+        slot.life = kill ? 1.15f : 0.8f;
+        slot.t = slot.life;
+        slot.text.text = kill ? "+" + amount : amount.ToString();
+        slot.text.fontSize = kill ? 40 : 30;
+        slot.text.color = kill ? new Color(1f, 0.80f, 0.30f, 1f) : new Color(1f, 0.96f, 0.92f, 1f);
+        slot.text.gameObject.SetActive(true);
+        if (dmgLogged < 40)
+        {
+            dmgLogged++;
+            Debug.Log("DAMAGE_NUM n=" + amount + " kill=" + kill);
+        }
+    }
+
+    void UpdateDamageNumbers()
+    {
+        var cam = Camera.main;
+        if (cam == null || dmgRoot == null) return;
+        for (int i = 0; i < dmgPool.Count; i++)
+        {
+            var d = dmgPool[i];
+            if (d.t <= 0f) continue;
+            d.t -= Time.deltaTime;
+            if (d.t <= 0f) { d.text.gameObject.SetActive(false); continue; }
+            float k = 1f - d.t / d.life;                       // 0 at the hit, 1 when it is gone
+            Vector3 sp = cam.WorldToScreenPoint(d.world + Vector3.up * (0.30f + k * 0.55f));
+            if (sp.z <= 0f) { d.text.gameObject.SetActive(false); d.t = 0f; continue; }
+            d.text.rectTransform.position = sp;
+            var c = d.text.color;
+            c.a = k < 0.6f ? 1f : 1f - (k - 0.6f) / 0.4f;       // hold, then fade
+            d.text.color = c;
+        }
+    }
 
     public static Image Img(Transform parent, string name, Color col, Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 size, Vector2 pos)
     {
