@@ -33,6 +33,7 @@ public class Bootstrap : MonoBehaviour
         CityScatter.Build();
         FindOpenSpawn(player.transform);
         EnemyAI.BodyOff = IntentFlag("nobody");
+        EnemyAI.Frozen = IntentFlag("freeze");
         EnemyAI.SpawnWave(10, player.transform);
         // One soldier down the street he opens onto. The first frame of a game
         // should have an enemy in it, and a deterministic photo needs a soldier
@@ -41,7 +42,7 @@ public class Bootstrap : MonoBehaviour
         if (IntentFlag("spawnenemy"))
         {
             EnemyAI.PlaceFirst(player.transform.position + player.transform.forward * 6f);
-            Debug.Log("SPAWN_ENEMY on=True dist=6");
+            Debug.Log("SPAWN_ENEMY on=True dist=6 frozen=" + EnemyAI.Frozen);
         }
         Hud.Build();
         TouchUI.Build();

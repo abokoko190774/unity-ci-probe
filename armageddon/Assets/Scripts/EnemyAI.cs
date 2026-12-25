@@ -29,6 +29,7 @@ public class EnemyAI : MonoBehaviour
     Vector3 lastPos;
 
     public static bool BodyOff;   // diagnostic: photograph the glTF soldier alone
+    public static bool Frozen;    // diagnostic: stand still so a photo is deterministic
 
     static readonly System.Collections.Generic.List<EnemyAI> spawned = new System.Collections.Generic.List<EnemyAI>();
 
@@ -191,60 +192,68 @@ public class EnemyAI : MonoBehaviour
                 modelDrawn = true;
 
                 // He is a rigged soldier and his bind pose is a T-pose, which
-                // reads as a scarecrow with his arms out. Give him a clip if one
-                // is reachable, and if not, put his arms down.
+                // reads as a scarecrow with his arms straight out. glTFast's
+                // clips are not legacy clips, so they cannot be added to a
+                // legacy Animation as they are: each one is cloned and marked
+                // legacy first. The build that skipped that step reported the
+                // clips by name and played none of them, so every step here is
+                // logged and the last resort is logged with the bone names.
                 string clipsSeen = "";
+                int added = 0;
+                string states = "";
                 Animation anim = m.GetComponentInChildren<Animation>();
-                if (anim == null)
+                if (anim == null) anim = m.AddComponent<Animation>();
+                var clips = Resources.LoadAll<AnimationClip>("models/enemy_h");
+                if (clips != null)
                 {
-                    var clips = Resources.LoadAll<AnimationClip>("models/enemy_h");
-                    if (clips != null && clips.Length > 0)
+                    foreach (var cl in clips)
                     {
-                        anim = m.AddComponent<Animation>();
-                        foreach (var cl in clips)
-                        {
-                            if (cl == null) continue;
-                            anim.AddClip(cl, cl.name);
-                            clipsSeen += cl.name + ",";
-                        }
+                        if (cl == null) continue;
+                        clipsSeen += cl.name + ",";
+                        var copy = Instantiate(cl);
+                        copy.name = cl.name;
+                        copy.legacy = true;
+                        if (anim.AddClip(copy, cl.name)) added++;
                     }
+                }
+                foreach (AnimationState st0 in anim) states += st0.name + ",";
+
+                string playing = "none";
+                foreach (AnimationState st1 in anim)
+                {
+                    string nm = st1.name.ToLower();
+                    if (nm.Contains("walk")) { playing = st1.name; break; }
+                    if (playing == "none" && nm.Contains("run")) playing = st1.name;
+                }
+                if (playing != "none")
+                {
+                    anim.Play(playing);
+                    anim[playing].time = UnityEngine.Random.Range(0f, 0.9f);
+                    anim[playing].speed = 0.9f;
                 }
                 else
                 {
-                    foreach (AnimationState st0 in anim) clipsSeen += st0.name + ",";
-                }
-                string playing = "none";
-                if (anim != null)
-                {
-                    foreach (AnimationState st1 in anim)
-                    {
-                        string nm = st1.name.ToLower();
-                        if (nm.Contains("walk")) { playing = st1.name; break; }
-                        if (playing == "none" && nm.Contains("run")) playing = st1.name;
-                    }
-                    if (playing != "none")
-                    {
-                        anim.Play(playing);
-                        anim[playing].time = UnityEngine.Random.Range(0f, 0.9f);
-                        anim[playing].speed = 0.9f;
-                    }
-                }
-                if (playing == "none")
-                {
-                    int arms = 0;
+                    // No clip could be played: put his arms down about the
+                    // character's own forward axis, which is the rotation that
+                    // takes a T-pose to a stance whatever the rig calls its
+                    // bones.
+                    int posed = 0;
+                    string bones = "";
                     foreach (var bt in m.GetComponentsInChildren<Transform>())
                     {
+                        if (bones.Length < 80) bones += bt.name + ",";
                         string nm = bt.name.ToLower();
                         if (!nm.Contains("arm")) continue;
-                        if (!(nm.Contains("upper") || nm.Contains("shoulder"))) continue;
+                        if (nm.Contains("fore") || nm.Contains("hand") || nm.Contains("wrist")) continue;
                         float dir = (nm.Contains("left") || nm.Contains("_l")) ? -1f : 1f;
-                        bt.localRotation = bt.localRotation * Quaternion.Euler(0f, 0f, 58f * dir);
-                        arms++;
+                        bt.rotation = Quaternion.AngleAxis(58f * dir, root.transform.forward) * bt.rotation;
+                        posed++;
                     }
-                    playing = "posed arms=" + arms;
+                    playing = "posed=" + posed;
                 }
                 if (i < 3) Debug.Log("ENEMY_ANIM name=" + root.name + " clips=" + clipsSeen +
-                                     " playing=" + playing);
+                                     " added=" + added + " states=" + states +
+                                     " playing=" + playing + " bones=" + bones);
             }
             // The body goes on either way. The mesh reports a correct 1.8 m
             // bounds box at the man's own position (ENEMY_MESH offset=0.0
@@ -321,6 +330,7 @@ public class EnemyAI : MonoBehaviour
     void Update()
     {
         if (MenuUI.IsOpen || player == null) return;
+        if (Frozen) return;
         float dt = Time.deltaTime;
         Vector3 toP = player.position - transform.position;
         toP.y = 0f;

@@ -320,7 +320,7 @@ adb logcat -d > frames/logcat_face.txt || true
 # them. This settles the question every other run has dodged: does an enemy
 # draw at all.
 echo "=== soldier at 6 m ==="
-launch_extra soldier --ez spawnenemy true | tee -a frames/extras.txt
+launch_extra soldier --ez spawnenemy true --ez freeze true | tee -a frames/extras.txt
 # At 1-2 fps a screencap taken a few seconds after PLAY can still be the frame
 # from before it, which is exactly how the first attempt at this photo produced
 # a picture of the menu and proved nothing. Two captures three seconds apart,
@@ -341,7 +341,7 @@ adb logcat -d > frames/logcat_soldier.txt || true
 # The glTF soldier on his own, with the primitive body switched off, so the
 # answer to "does the model draw at all" is a frame and not a guess.
 echo "=== glTF soldier only ==="
-launch_extra gltf --ez spawnenemy true --ez nobody true | tee -a frames/extras.txt
+launch_extra gltf --ez spawnenemy true --ez nobody true --ez freeze true | tee -a frames/extras.txt
 sleep 4
 adb exec-out screencap -p > frames/11a_gltf.png
 sleep 3

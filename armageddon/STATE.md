@@ -168,6 +168,22 @@
   in uniform olive with a faint self-lit tone so a backlit man is not a cut-out.
   The scene lighting is untouched.
 
+## code43 (a soldier that stands still, and a clip that actually plays)
+- code42 logged `clips=run,walk playing=posed arms=0`: the clips were found and
+  added, but glTFast clips are not legacy clips, so `Animation.AddClip` took
+  none of them and no state ever existed. Each clip is now cloned and marked
+  legacy before it is added, and the log carries `added=` and `states=` so a
+  clip that cannot play says so instead of being reported as if it did.
+- The bone fallback now matches any bone with "arm" in its name, excluding
+  forearm/hand/wrist, and rotates it about the character's own forward axis -
+  the rotation that takes a T-pose to a stance whatever the rig calls its bones.
+  The log prints the first few bone names so the next build can pose exactly if
+  this is wrong.
+- `freeze` intent: the enemy stands still. The 6 m soldier photo has been a
+  lottery because the AI walks the man toward or away from the camera between
+  the spawn and the capture; frozen, the distance in the frame is the distance
+  in the log.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.
