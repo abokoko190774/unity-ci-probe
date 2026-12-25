@@ -81,8 +81,17 @@ jobs:
         env:
           BUILD_VERSION_CODE: ${{ github.run_number }}${{ github.run_attempt }}
           BUILD_VERSION_NAME: 0.1.${{ github.run_number }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
           set +e
+          # The signing key is never in this tree. It comes out of the repository
+          # secret store for the length of the build, which is why the APK has a
+          # stable signer and an update installs over the last one.
+          if [ -z "$KEYSTORE_B64" ]; then echo "KEYSTORE SECRET MISSING"; exit 1; fi
+          export KEYSTORE_PATH="$RUNNER_TEMP/armageddon.keystore"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_PATH"
+          ls -l "$KEYSTORE_PATH"
           EDITOR=$(find "$HOME/Unity" -maxdepth 6 -type f -name Unity -path '*/Editor/Unity' | head -1)
           echo "editor: $EDITOR"
           if [ -z "$EDITOR" ]; then echo "NO EDITOR FOUND"; exit 1; fi
@@ -93,6 +102,18 @@ jobs:
           grep -nE "error CS|Exception|Aborting|Error building" /tmp/unity.log | tail -60
           ls -la armageddon/build/ || true
           test -s armageddon/build/armageddon.apk
+
+      - name: State the signing certificate in the log
+        if: always()
+        run: |
+          APK=armageddon/build/armageddon.apk
+          [ -f "$APK" ] || { echo "SIGNING no apk produced"; exit 0; }
+          APKSIGNER=$(ls ${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/*/apksigner 2>/dev/null | tail -1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK" 2>&1 | head -14
+          else
+            echo "SIGNING no apksigner found"
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()

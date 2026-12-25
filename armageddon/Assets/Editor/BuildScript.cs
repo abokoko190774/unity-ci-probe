@@ -144,6 +144,26 @@ public static class BuildScript
         PlayerSettings.allowedAutorotateToLandscapeRight = true;
         PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Low);
 
+        // One signing key, so an update installs over the previous build instead
+        // of forcing an uninstall first. Unity's default is a debug keystore
+        // generated on each machine, which makes every build a different
+        // signer - the exact fault the football build had to fix. The key is
+        // NOT in this repository, which is public: the job writes it out of the
+        // repository's secret store and points KEYSTORE_PATH at it.
+        string keystorePath = System.Environment.GetEnvironmentVariable("KEYSTORE_PATH");
+        string keystorePass = System.Environment.GetEnvironmentVariable("KEYSTORE_PASS");
+        if (string.IsNullOrEmpty(keystorePath) || !File.Exists(keystorePath) || string.IsNullOrEmpty(keystorePass))
+        {
+            // Refuse rather than ship an APK signed by some other key.
+            throw new BuildFailedException("SIGNING KEYSTORE MISSING - refusing to build with a different key");
+        }
+        PlayerSettings.Android.useCustomKeystore = true;
+        PlayerSettings.Android.keystoreName = keystorePath;
+        PlayerSettings.Android.keystorePass = keystorePass;
+        PlayerSettings.Android.keyaliasName = "football";
+        PlayerSettings.Android.keyaliasPass = keystorePass;
+        Debug.Log("SIGNING keystore from custody: " + keystorePath);
+
         Directory.CreateDirectory("build");
         var opts = new BuildPlayerOptions
         {
