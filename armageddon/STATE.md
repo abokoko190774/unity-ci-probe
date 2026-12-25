@@ -184,6 +184,15 @@
   the spawn and the capture; frozen, the distance in the frame is the distance
   in the log.
 
+## code44 (the rifle and the light on him)
+- code43 played the walk clip (`added=2 states=run,walk playing=walk`), and the
+  6 m frame finally shows a man: helmet, shoulders, arms down, boots. Two things
+  were still wrong in that frame. The rifle stood upright in front of him like a
+  staff, because nothing had looked at which axis the model's barrel runs along;
+  it is now measured and laid along his front. And the camo was invisible in a
+  night street - he was a black silhouette - so the self-lit uniform is lifted to
+  about twice what it was. The scene lighting is still untouched.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.
