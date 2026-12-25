@@ -964,7 +964,10 @@ public class Hud : MonoBehaviour
     void DrawMenuButton(Rect r, string label, Texture2D pill, float w, float h)
     {
         Ui.Nine(pill, r, Ui.PillBorder, Ui.PillPad);
-        Tracked(r, label, Px(26f, h), new Color(1f, 1f, 1f, 0.97f), Px(2.2f, h), TextAnchor.MiddleCenter, true);
+        // Ink on the gold pill, gold on the dark one: white on amber is the one
+        // pairing the reference frame never uses, and it is the hardest to read.
+        Color labelCol = (pill == Ui.PillGold) ? Ui.Ink : Ui.Gold;
+        Tracked(r, label, Px(26f, h), labelCol, Px(2.2f, h), TextAnchor.MiddleCenter, true);
     }
 
     static void Fill(Rect r, Color c)
