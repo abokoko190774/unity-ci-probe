@@ -92,6 +92,24 @@ public class Hud : MonoBehaviour
         return new Rect(w * 0.5f - bw * 0.5f, h * (0.235f + i * 0.148f), bw, h * 0.108f);
     }
 
+    static Rect TournRowRect(int i, float w, float h)
+    {
+        float bw = Mathf.Min(w * 0.52f, h * 0.90f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * (0.235f + i * 0.100f), bw, h * 0.085f);
+    }
+
+    static Rect TournPlayRect(float w, float h)
+    {
+        float bw = Mathf.Min(w * 0.52f, h * 0.90f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * 0.665f, bw, h * 0.100f);
+    }
+
+    static Rect TournBackRect(float w, float h)
+    {
+        float bw = Mathf.Min(w * 0.26f, h * 0.44f);
+        return new Rect(w * 0.5f - bw * 0.5f, h * 0.785f, bw, h * 0.080f);
+    }
+
     static Rect SettingsRect(float w, float h)
     {
         float bw = Mathf.Min(w * 0.52f, h * 0.90f);
@@ -268,8 +286,23 @@ public class Hud : MonoBehaviour
                 SettingsTap(pos, w, h);
                 return;
             }
+            if (screen == "tournament")
+            {
+                if (TournPlayRect(w, h).Contains(pos))
+                {
+                    if (!Progress.TournamentInProgress) Progress.StartTournament();
+                    g.StartMatch("tournament");
+                    Sfx.I.Click();
+                }
+                else if (TournBackRect(w, h).Contains(pos))
+                {
+                    screen = "modes";
+                    Sfx.I.Click();
+                }
+                return;
+            }
             if (ModeRect(0, w, h).Contains(pos)) { g.StartMatch("quick"); Sfx.I.Click(); }
-            else if (ModeRect(1, w, h).Contains(pos)) { Progress.StartTournament(); g.StartMatch("tournament"); Sfx.I.Click(); }
+            else if (ModeRect(1, w, h).Contains(pos)) { screen = "tournament"; Sfx.I.Click(); }
             else if (ModeRect(2, w, h).Contains(pos)) { g.StartMatch("shootout"); Sfx.I.Click(); }
             else if (SettingsRect(w, h).Contains(pos)) { screen = "settings"; Sfx.I.Click(); }
             return;
@@ -453,6 +486,7 @@ public class Hud : MonoBehaviour
         if (!g.started)
         {
             if (screen == "modes") DrawModeMenu(g, w, h);
+            else if (screen == "tournament") DrawTournament(w, h);
             else if (screen == "settings") DrawSettings(w, h);
             else DrawStartScreen(g, w, h);
             return;
@@ -940,6 +974,59 @@ public class Hud : MonoBehaviour
                 new Color(0.62f, 0.70f, 0.82f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
 
         DrawMenuButton(SettingsRect(w, h), "SETTINGS", Ui.PillDark, w, h);
+    }
+
+    // The tournament has to explain itself on the screen. It is four matches of
+    // sixty seconds, his team against the CPU, and losing ends the run - which
+    // is a rule nobody can read off a menu that only says TOURNAMENT.
+    static bool loggedTournament;
+
+    void DrawTournament(float w, float h)
+    {
+        if (!loggedTournament)
+        {
+            loggedTournament = true;
+            Debug.Log("TOURNAMENT_SCREEN rounds=" + Progress.Rounds + " round=" + Progress.Round +
+                      " best=" + Progress.BestRound);
+        }
+        Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.90f));
+
+        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.34f, h * 0.62f), h * 0.08f,
+                             Mathf.Min(w * 0.68f, h * 1.24f), h * 0.80f);
+        Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
+
+        Shadow(new Rect(0f, h * 0.105f, w, h * 0.09f), "TOURNAMENT", Px(44f, h),
+               new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
+        Tracked(new Rect(0f, h * 0.180f, w, h * 0.035f), "four matches, sixty seconds each", Px(13f, h),
+                new Color(0.80f, 0.86f, 0.94f), Px(1.4f, h), TextAnchor.MiddleCenter, false);
+
+        int cur = Progress.Round;
+        for (int i = 0; i < Progress.Rounds; i++)
+        {
+            int roundNo = i + 1;
+            bool now = cur == roundNo;
+            bool done = cur > 0 && roundNo < cur;
+            Rect r = TournRowRect(i, w, h);
+            Ui.Nine(now ? Ui.PillGreen : Ui.PillDark, r, Ui.PillBorder, Ui.PillPad);
+            Color nameCol = now ? Color.white : new Color(1f, 1f, 1f, done ? 0.55f : 0.85f);
+            Tracked(new Rect(r.x + h * 0.035f, r.y, r.width * 0.55f, r.height), Progress.RoundName(roundNo),
+                    Px(18f, h), nameCol, Px(1.8f, h), TextAnchor.MiddleLeft, true);
+            string state = now ? "NEXT" : (done ? "WON" : "vs CPU");
+            Color stateCol = now ? Color.white : new Color(0.72f, 0.80f, 0.90f, done ? 0.55f : 0.85f);
+            Tracked(new Rect(r.x, r.y, r.width - h * 0.035f, r.height), state,
+                    Px(14f, h), stateCol, Px(1.6f, h), TextAnchor.MiddleRight, false);
+        }
+
+        Tracked(new Rect(0f, h * 0.635f, w, h * 0.030f), "win and you go through   lose and the run ends",
+                Px(13f, h), new Color(0.72f, 0.80f, 0.90f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
+
+        DrawMenuButton(TournPlayRect(w, h), cur == 0 ? "START ROUND ONE" : "PLAY ROUND " + cur, Ui.PillGreen, w, h);
+
+        string best = Progress.BestRound > 0 ? "BEST ROUND " + Progress.RoundName(Progress.BestRound) : "BEST ROUND -";
+        Tracked(new Rect(0f, h * 0.772f, w, h * 0.026f), best, Px(12f, h),
+                new Color(0.62f, 0.70f, 0.82f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
+
+        DrawMenuButton(TournBackRect(w, h), "BACK", Ui.PillDark, w, h);
     }
 
     void DrawSettings(float w, float h)

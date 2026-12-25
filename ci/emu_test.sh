@@ -175,6 +175,17 @@ tap $((SW / 2)) $((SH / 2))
 sleep 1
 adb exec-out screencap -p > frames/00b_modes.png
 cat "$LCF" | grep -q "PROGRESS_LOADED" && echo "PROGRESS_READ" || echo "PROGRESS_NOT_READ"
+
+# The tournament has to explain itself, so the run photographs the screen that
+# does the explaining and asserts it drew: a mode nobody understands is a broken
+# mode whatever the ladder behind it does.
+tap $((SW / 2)) $((SH * 4370 / 10000))
+sleep 1
+adb exec-out screencap -p > frames/00c_tournament.png
+cat "$LCF" | grep -q "TOURNAMENT_SCREEN" && echo "TOURNAMENT_SHOWN" || echo "TOURNAMENT_NOT_SHOWN"
+tap $((SW / 2)) $((SH * 8250 / 10000))
+sleep 1
+adb exec-out screencap -p > frames/00d_modes_again.png
 MODE_Y=$((SH * 2890 / 10000))
 SO_Y=$((SH * 5850 / 10000))
 tap $((SW / 2)) $MODE_Y
@@ -373,7 +384,7 @@ adb exec-out screencap -p > frames/22_shootout_centre_result.png
 
 so_aim 2
 echo "-- penalty 2: the corner, stick held at full"
-steer 0 "$JR" 900
+steer "$JR" 0 900
 sleep 0.4
 ALIVE2=$(cat "$LCF" | grep -c "DIAG t=")
 tap "$SH_X" "$SH_Y"
@@ -394,7 +405,7 @@ n=3
 while [ "$n" -le 16 ]; do
   cat "$LCF" | grep -q "SHOOTOUT_END" && break
   so_aim "$n" || break
-  steer 0 "$JR" 900
+  steer "$JR" 0 900
   sleep 0.3
   tap "$SH_X" "$SH_Y"
   sleep 2.5
@@ -585,6 +596,7 @@ check "$(has 'vol=0.80')" "the volume reached the sources as a number"
 check "$(has 'COLD_FRAME_S=[0-9]')" "the cold boot reached a drawn frame (COLD_FRAME_S)"
 COLD_OK=$(grep -oE 'COLD_FRAME_S=[0-9]+' "$RUNLOG" | tail -1 | cut -d= -f2)
 check "$(if [ -n "$COLD_OK" ] && [ "$COLD_OK" -le 20 ]; then echo 1; else echo 0; fi)" "the cold boot reached a frame in under 20s"
+check "$(has 'TOURNAMENT_SHOWN')" "the tournament screen drew its ladder"
 check "$(has 'SHOOTOUT_MODE_ENTERED')" "the shootout was entered from the mode menu"
 check "$(has 'SHOOTOUT_STARTED')" "the shootout set itself up"
 check "$(has 'SHOOTOUT_SHOT')" "a penalty was struck from the spot"

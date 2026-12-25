@@ -41,6 +41,7 @@ public class Shootout : MonoBehaviour
     public bool PlayerTurn { get; private set; }
     public bool SuddenDeath { get; private set; }
     public float AimZ { get; private set; }
+    public float AimY { get; private set; }
     public string Line { get; private set; }
     public string Sub { get; private set; }
 
@@ -61,7 +62,11 @@ public class Shootout : MonoBehaviour
     Transform shooter;
     Rigidbody keeperBody;
     GameObject aimBar;
+    Transform aimVert, aimHoriz;
     Material aimMat;
+    bool dragging;
+    Vector2 dragStart;
+    int dragFinger = -1;
     float baseFov = 50f;
     readonly System.Collections.Generic.List<PlayerController> held = new System.Collections.Generic.List<PlayerController>();
 
@@ -80,6 +85,7 @@ public class Shootout : MonoBehaviour
         CpuTaken = 0;
         SuddenDeath = false;
         AimZ = 0f;
+        AimY = 0.55f;
         Line = "";
         Sub = "five each, then sudden death";
         g.playerScore = 0;
@@ -196,7 +202,7 @@ public class Shootout : MonoBehaviour
         shooter = playerTurn ? g.home[1].transform : g.away[1].transform;
         keeperBody = keeper.GetComponent<Rigidbody>();
         Place(keeper, sign * KeeperX, 0f);
-        Place(shooter, spot - sign * ShooterGap, -1.5f);
+        Place(shooter, spot - sign * ShooterGap, -3.2f);
 
         keeperFromZ = 0f;
         keeperTargetZ = 0f;
@@ -213,7 +219,7 @@ public class Shootout : MonoBehaviour
             state = "aim";
             AimZ = 0f;
             Line = "";
-            Sub = "push the stick to aim";
+            Sub = "drag where you want it";
             Debug.Log("SHOOTOUT_AIM turn=player taken=" + PlayerTaken + " you=" + PlayerGoals + " cpu=" + CpuGoals +
                       " sudden=" + SuddenDeath);
         }
@@ -236,21 +242,24 @@ public class Shootout : MonoBehaviour
         // the side of the ball rather than between it and the lens, because a
         // man's back in the middle of the frame hides the one thing the shot is
         // supposed to show.
-        g.cam.fieldOfView = 56f;
-        g.cam.transform.position = new Vector3(sign * (SpotX - 3.4f), 2.6f, 0f);
-        g.cam.transform.LookAt(new Vector3(sign * (GameBootstrap.GoalLineX - 0.5f), 0.6f, 0f));
+        // A tight lens from further back, so the goal and the keeper fill the
+        // middle of the frame instead of sitting at the end of it. He said the
+        // goal was small, and he was looking at a three-metre goal drawn at a
+        // fifth of the screen - the geometry was right and the lens was wrong.
+        g.cam.fieldOfView = 32f;
+        g.cam.transform.position = new Vector3(sign * (SpotX - 5.5f), 2.4f, 0f);
+        g.cam.transform.LookAt(new Vector3(sign * (GameBootstrap.GoalLineX - 0.4f), 0.5f, 0f));
     }
 
     // ---------- the aim ----------
 
+    // The reticle is a cross on the goal plane at the point the ball will go.
+    // A marker that shows where the shot is aimed is the difference between a
+    // penalty he can play and a button that rolls a dice.
     void EnsureAimBar()
     {
         if (aimBar != null) return;
-        aimBar = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        aimBar.name = "AimBar";
-        Collider c = aimBar.GetComponent<Collider>();
-        if (c != null) Destroy(c);
-        aimBar.transform.localScale = new Vector3(0.05f, 1.1f, 0.1f);
+        aimBar = new GameObject("AimReticle");
         Shader s = Shader.Find("Standard");
         if (s == null) s = Shader.Find("Legacy Shaders/Diffuse");
         if (s == null) s = Shader.Find("Diffuse");
@@ -261,27 +270,138 @@ public class Shootout : MonoBehaviour
             aimMat.EnableKeyword("_EMISSION");
             aimMat.SetColor("_EmissionColor", new Color(1f, 0.78f, 0.18f) * 0.9f);
         }
-        aimBar.GetComponent<Renderer>().sharedMaterial = aimMat;
+        aimVert = ReticleBar("aim_v", new Vector3(0.05f, 0.42f, 0.06f));
+        aimHoriz = ReticleBar("aim_h", new Vector3(0.05f, 0.06f, 0.42f));
         aimBar.SetActive(false);
     }
 
+    Transform ReticleBar(string name, Vector3 scale)
+    {
+        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = name;
+        Collider c = go.GetComponent<Collider>();
+        if (c != null) Destroy(c);
+        go.transform.SetParent(aimBar.transform, false);
+        go.transform.localScale = scale;
+        Renderer r = go.GetComponent<Renderer>();
+        if (r != null) r.sharedMaterial = aimMat;
+        return go.transform;
+    }
+
+    // Two ways to aim, both of them deliberate.
+    //
+    // The drag is the one he was asked for: touch anywhere on the pitch, drag
+    // toward the corner, and let go. The point under his finger is cast onto the
+    // goal plane, so the reticle sits exactly where the ball will go and the
+    // release strikes it there. Left, right, high, low - all of it.
+    //
+    // The stick does the same thing for anyone who would rather not drag: across
+    // the screen is across the goal, up the screen is up the goal.
     void UpdateAim()
     {
+        float sign = PlayerTurn ? 1f : -1f;
+
         Vector2 joy = Controls.Joy;
-        if (joy.magnitude > 0.25f) AimZ = Mathf.Clamp(joy.y, -1f, 1f) * AimHalf;
+        if (joy.magnitude > 0.25f)
+        {
+            AimZ = Mathf.Clamp(-joy.x, -1f, 1f) * AimHalf;
+            AimY = Mathf.Clamp(0.55f + joy.y * 0.45f, 0.12f, GameBootstrap.GoalHeight + 0.6f);
+        }
+
+        int n = Input.touchCount;
+        for (int i = 0; i < n; i++)
+        {
+            Touch t = Input.GetTouch(i);
+            if (t.phase == TouchPhase.Began)
+            {
+                if (dragging) continue;
+                if (InControlZone(t.position)) continue;
+                dragging = true;
+                dragFinger = t.fingerId;
+                dragStart = t.position;
+                SetAimFromScreen(t.position);
+            }
+            else if (dragging && t.fingerId == dragFinger)
+            {
+                if (t.phase == TouchPhase.Moved || t.phase == TouchPhase.Stationary)
+                {
+                    SetAimFromScreen(t.position);
+                }
+                else if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
+                {
+                    dragging = false;
+                    dragFinger = -1;
+                    SetAimFromScreen(t.position);
+                    // A tap is not a shot; a drag is. Otherwise the first touch
+                    // of the screen fires a penalty he did not mean to take.
+                    if (Vector2.Distance(t.position, dragStart) > Screen.height * 0.03f) Shoot();
+                }
+            }
+        }
+        if (n == 0)
+        {
+            if (Input.GetMouseButtonDown(0))
+            {
+                Vector2 mp = new Vector2(Input.mousePosition.x, Input.mousePosition.y);
+                if (!InControlZone(mp))
+                {
+                    dragging = true;
+                    dragStart = mp;
+                    SetAimFromScreen(mp);
+                }
+            }
+            else if (Input.GetMouseButton(0) && dragging)
+            {
+                SetAimFromScreen(new Vector2(Input.mousePosition.x, Input.mousePosition.y));
+            }
+            else if (Input.GetMouseButtonUp(0) && dragging)
+            {
+                Vector2 mp = new Vector2(Input.mousePosition.x, Input.mousePosition.y);
+                dragging = false;
+                SetAimFromScreen(mp);
+                if (Vector2.Distance(mp, dragStart) > Screen.height * 0.03f) Shoot();
+            }
+        }
+
         if (aimBar != null)
         {
             aimBar.SetActive(true);
-            float sign = PlayerTurn ? 1f : -1f;
-            aimBar.transform.position = new Vector3(sign * (GameBootstrap.GoalLineX - 0.07f), 0.55f, AimZ);
+            float x = sign * (GameBootstrap.GoalLineX - 0.08f);
+            aimBar.transform.position = new Vector3(x, AimY, AimZ);
         }
+    }
+
+    // The stick and the action plates are the HUD's; a drag that starts on one
+    // of them is not an aim. Both live in the bottom half of the screen.
+    bool InControlZone(Vector2 p)
+    {
+        float h = Screen.height;
+        float w = Screen.width;
+        if (p.y < h * 0.34f) return true;                       // bottom strip
+        if (p.y < h * 0.62f && p.x < w * 0.42f) return true;     // joystick
+        if (p.y < h * 0.62f && p.x > w * 0.78f) return true;     // SHOOT
+        return false;
+    }
+
+    void SetAimFromScreen(Vector2 p)
+    {
+        if (g == null || g.cam == null) return;
+        float sign = PlayerTurn ? 1f : -1f;
+        Ray r = g.cam.ScreenPointToRay(new Vector3(p.x, p.y, 0f));
+        float planeX = sign * (GameBootstrap.GoalLineX + 0.3f);
+        if (Mathf.Abs(r.direction.x) < 0.0001f) return;
+        float t = (planeX - r.origin.x) / r.direction.x;
+        if (t <= 0f) return;
+        Vector3 hit = r.origin + r.direction * t;
+        AimZ = Mathf.Clamp(hit.z, -GameBootstrap.GoalHalfWidth - 0.7f, GameBootstrap.GoalHalfWidth + 0.7f);
+        AimY = Mathf.Clamp(hit.y, 0.06f, GameBootstrap.GoalHeight + 0.9f);
     }
 
     public void Shoot()
     {
         if (!Running || state != "aim") return;
         Vector3 b = g.ball.position;
-        Vector3 target = new Vector3(GameBootstrap.GoalLineX + 0.4f, 0.45f, AimZ);
+        Vector3 target = new Vector3(GameBootstrap.GoalLineX + 0.4f, AimY, AimZ);
         Vector3 dir = (target - b).normalized;
         Rb.SetVelocity(g.ball, dir * ShotSpeed);
         g.lastTouchPlayer = true;
