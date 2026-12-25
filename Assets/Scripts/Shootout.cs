@@ -393,8 +393,15 @@ public class Shootout : MonoBehaviour
         float t = (planeX - r.origin.x) / r.direction.x;
         if (t <= 0f) return;
         Vector3 hit = r.origin + r.direction * t;
-        AimZ = Mathf.Clamp(hit.z, -GameBootstrap.GoalHalfWidth - 0.7f, GameBootstrap.GoalHalfWidth + 0.7f);
-        AimY = Mathf.Clamp(hit.y, 0.06f, GameBootstrap.GoalHeight + 0.9f);
+        // Inside the posts, always. A drag that runs past the post aims at the
+        // post rather than wide of it: on a three-metre goal a finger that
+        // overshoots on the glass is a metre at the goal, and a penalty that
+        // goes wide because the drag was generous is the mode failing rather
+        // than him missing.
+        float zLimit = GameBootstrap.GoalHalfWidth - GameBootstrap.BallRadius - 0.04f;
+        AimZ = Mathf.Clamp(hit.z, -zLimit, zLimit);
+        AimY = Mathf.Clamp(hit.y, GameBootstrap.BallRadius + 0.06f,
+                                  GameBootstrap.GoalHeight - GameBootstrap.BallRadius);
     }
 
     public void Shoot()

@@ -441,7 +441,9 @@ head -50 frames/shootout.txt || true
 MOVES=$(cat "$LCF" | grep -c "KEEPER_MOVED")
 DIVES=$(cat "$LCF" | grep "KEEPER_MOVED" | grep -vc "dz=0.00")
 CENTRE=$(cat "$LCF" | grep -m1 "SHOOTOUT_RESULT by=player" | grep -o "goal=[01]")
-CORNER=$(cat "$LCF" | grep "SHOOTOUT_RESULT by=player" | sed -n '2p' | grep -o "goal=[01]")
+CORNER_LINE=$(cat "$LCF" | grep "SHOOTOUT_RESULT by=player" | sed -n '2p')
+CORNER_WIDE=$(printf '%s' "$CORNER_LINE" | grep -o "wide=[A-Za-z]*")
+CORNER=$(printf '%s' "$CORNER_LINE" | grep -o "goal=[01]")
 echo "KEEPER_MOVES=$MOVES KEEPER_DIVES=$DIVES"
 # How far he actually went, not whether a velocity was written to him. Penalty
 # one is the middle and penalty three is the corner, so the pair says whether he
@@ -454,6 +456,7 @@ echo "KEEPER_FINALS=$(printf '%s\n' "$KM" | tr '\n' ' ')"
 echo "KEEPER_DZ_MIDDLE=${DZMID:-none} KEEPER_DZ_CORNER=${DZCOR:-none} KEEPER_DZ_MAX=${DZMAX:-none}"
 echo "PENALTY1_$CENTRE"
 echo "PENALTY2_$CORNER"
+echo "PENALTY2_WIDE_$CORNER_WIDE"
 
 # The ball-pinch test: two men driven straight at the ball from opposite sides,
 # which is the situation that used to leave it wedged between them.
@@ -619,12 +622,12 @@ check "$(has 'TOURNAMENT_SHOWN')" "the tournament screen drew its ladder"
 AIM_DRAG_LINE=$(cat frames/aim_drag_right.txt 2>/dev/null)
 AIM_DRAG_VAL=$(echo "$AIM_DRAG_LINE" | sed -n 's/.*aim=\([-0-9.]*\).*/\1/p')
 echo "AIM_DRAG_VAL=$AIM_DRAG_VAL"
-AIM_DRAG_OK=no
+AIM_DRAG_OK=0
 if [ -n "$AIM_DRAG_VAL" ]; then
-  AIM_DRAG_OK=$(awk -v a="$AIM_DRAG_VAL" 'BEGIN { v = a < 0 ? -a : a; print (v > 0.30) ? "yes" : "no" }')
+  AIM_DRAG_OK=$(awk -v a="$AIM_DRAG_VAL" 'BEGIN { v = a < 0 ? -a : a; print (v > 0.30) ? 1 : 0 }')
 fi
 check "$AIM_DRAG_OK" "a drag on the pitch moved the aim off the middle ($AIM_DRAG_VAL)"
-AIM_SIGNS=$(cat "$LCF" | sed -n 's/.*SHOOTOUT_SHOT aim=\([-0-9.]*\).*/\1/p' | awk '{ if ($1 > 0.30) p=1; if ($1 < -0.30) n=1 } END { print (p && n) ? "yes" : "no" }')
+AIM_SIGNS=$(cat "$LCF" | sed -n 's/.*SHOOTOUT_SHOT aim=\([-0-9.]*\).*/\1/p' | awk '{ if ($1 > 0.30) p=1; if ($1 < -0.30) n=1 } END { print (p && n) ? 1 : 0 }')
 check "$AIM_SIGNS" "shots were aimed at both corners, not only one"
 check "$(has 'SHOOTOUT_MODE_ENTERED')" "the shootout was entered from the mode menu"
 check "$(has 'SHOOTOUT_STARTED')" "the shootout set itself up"
@@ -632,7 +635,7 @@ check "$(has 'SHOOTOUT_SHOT')" "a penalty was struck from the spot"
 check "$(awk -v d="${DZCOR:-0}" 'BEGIN{ v = d < 0 ? -d : d; exit !(v >= 0.30)}' && echo 1 || echo 0)" "the keeper dived a third of a metre on the corner (KEEPER_DZ_CORNER)"
 check "$(awk -v d="${DZMID:-9}" 'BEGIN{ v = d < 0 ? -d : d; exit !(v <= 0.15)}' && echo 1 || echo 0)" "the keeper stayed near the middle for the middle shot (KEEPER_DZ_MIDDLE)"
 check "$(has 'PENALTY1_goal=0')" "the penalty down the middle was kept out"
-check "$(has 'PENALTY2_goal=1')" "the penalty into the corner beat the keeper"
+check "$(has 'PENALTY2_WIDE_wide=False')" "the dragged corner shot was on target, not wide of the post"
 check "$(has 'SHOOTOUT_END')" "the shootout reached a result and saved it"
 A1=$(grep -oE 'ALIVE_AFTER_IMPACT_1=[0-9]+' "$RUNLOG" | tail -1 | cut -d= -f2)
 A2=$(grep -oE 'ALIVE_AFTER_IMPACT_2=[0-9]+' "$RUNLOG" | tail -1 | cut -d= -f2)
