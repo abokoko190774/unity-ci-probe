@@ -135,8 +135,15 @@ public class EnemyAI : MonoBehaviour
             {
                 Destroy(m);
                 Debug.Log("ENEMY_FALLBACK name=" + root.name + " reason=mesh_offset offset=" + meshOff.ToString("F1"));
-                BuildBody(root.transform);
             }
+            // The body goes on either way. The mesh reports a correct 1.8 m
+            // bounds box at the man's own position (ENEMY_MESH offset=0.0
+            // bounds_y=1.80) and still draws nothing at the crosshair, so the
+            // only way to guarantee something to shoot at is to build one that
+            // cannot fail to draw. If the model does render on the device it
+            // sits over this, inside the same 1.8 m volume.
+            BuildBody(root.transform);
+            if (i < 3) Debug.Log("ENEMY_BODY name=" + root.name + " built=True");
 
             var helmet = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             helmet.name = "Helmet";
