@@ -84,6 +84,7 @@ public class EnemyAI : MonoBehaviour
         if (i < 3) Debug.Log("ENEMY_SPAWN name=" + root.name + " tries=" + tries + " free=" + free);
 
         var prefab = Resources.Load<GameObject>("models/character_male_a");
+        bool modelDrawn = false;
         if (prefab != null)
         {
             var m = Instantiate(prefab, root.transform);
@@ -137,19 +138,26 @@ public class EnemyAI : MonoBehaviour
             skin.color = new Color(0.78f, 0.79f, 0.75f);
             skin.SetFloat("_Glossiness", 0.15f);
 
+            bool anyTex = false;
             foreach (var rend in mr)
             {
                 var mat = new Material(Shader.Find("Standard"));
                 if (rend.sharedMaterial != null && rend.sharedMaterial.mainTexture != null)
                 {
                     mat.mainTexture = rend.sharedMaterial.mainTexture;
-                    mat.color = new Color(0.95f, 0.95f, 0.92f);
+                    mat.color = new Color(1f, 1f, 1f);
+                    anyTex = true;
                 }
                 else
                 {
                     mat.color = new Color(0.78f, 0.79f, 0.75f);
                 }
                 mat.SetFloat("_Glossiness", 0.2f);
+                // The street is a night street and the man is often backlit.
+                // A little self-lit uniform keeps him from being a black cut-out
+                // without brightening the scene: the light stays exactly as it is.
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", new Color(0.085f, 0.09f, 0.08f));
                 rend.sharedMaterial = mat;
             }
 
@@ -178,15 +186,23 @@ public class EnemyAI : MonoBehaviour
                 Destroy(m);
                 Debug.Log("ENEMY_FALLBACK name=" + root.name + " reason=mesh_offset offset=" + meshOff.ToString("F1"));
             }
+            else
+            {
+                modelDrawn = true;
+            }
             // The body goes on either way. The mesh reports a correct 1.8 m
             // bounds box at the man's own position (ENEMY_MESH offset=0.0
             // bounds_y=1.80) and still draws nothing at the crosshair, so the
             // only way to guarantee something to shoot at is to build one that
             // cannot fail to draw. If the model does render on the device it
             // sits over this, inside the same 1.8 m volume.
-            if (!BodyOff) BuildBody(root.transform);
-            if (i < 3) Debug.Log("ENEMY_BODY name=" + root.name + " built=" + (!BodyOff));
+            bool builtBody = !modelDrawn && !BodyOff;
+            if (builtBody) BuildBody(root.transform);
+            if (i < 3) Debug.Log("ENEMY_BODY name=" + root.name + " built=" + builtBody +
+                                 " model=" + modelDrawn + " tex=" + anyTex);
 
+            if (!modelDrawn && !BodyOff)
+            {
             var helmet = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             helmet.name = "Helmet";
             helmet.transform.SetParent(root.transform, false);
@@ -202,9 +218,10 @@ public class EnemyAI : MonoBehaviour
             shoulders.transform.localScale = new Vector3(0.56f, 0.16f, 0.28f);
             Destroy(shoulders.GetComponent<Collider>());
             shoulders.GetComponent<Renderer>().sharedMaterial = kit;
+            }
 
             var gunPrefab = Resources.Load<GameObject>("models/rifle");
-            if (gunPrefab != null)
+            if (gunPrefab != null && !BodyOff)
             {
                 var gun = Instantiate(gunPrefab, root.transform);
                 gun.name = "EnemyRifle";
@@ -216,7 +233,7 @@ public class EnemyAI : MonoBehaviour
                     for (int gi = 1; gi < gr.Length; gi++) gb.Encapsulate(gr[gi].bounds);
                     float glen = Mathf.Max(gb.size.x, Mathf.Max(gb.size.y, gb.size.z));
                     if (glen > 0.01f) gun.transform.localScale = Vector3.one * (0.62f / glen);
-                    foreach (var g in gr) g.sharedMaterial = kit;
+                    if (!modelDrawn) foreach (var g in gr) g.sharedMaterial = kit;
                 }
                 gun.transform.localPosition = new Vector3(0.10f, 1.28f, 0.34f);
                 gun.transform.localRotation = Quaternion.Euler(0f, 0f, 0f);
