@@ -204,6 +204,13 @@
 - The 4.5 m frozen photograph is the soldier frame from now on: at 10 m the
   rifle could not be judged at all.
 
+## code48 (a rifle that reads as a weapon)
+- The box rifle was steel grey and read as a pale plank hanging off his side.
+  It is dark now, sits closer to his centre line, and is turned eighteen degrees
+  across his body so it reads as held rather than parked beside him.
+- code47 turned the frozen soldier to face the player, which is also where he
+  would be looking in a fight; the photograph was of his back before that.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.

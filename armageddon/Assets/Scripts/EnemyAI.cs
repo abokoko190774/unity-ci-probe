@@ -299,18 +299,18 @@ public class EnemyAI : MonoBehaviour
             if (!BodyOff)
             {
                 var gunMat = new Material(Shader.Find("Standard"));
-                gunMat.color = new Color(0.13f, 0.13f, 0.13f);
-                gunMat.SetFloat("_Glossiness", 0.35f);
-                gunMat.EnableKeyword("_EMISSION");
-                gunMat.SetColor("_EmissionColor", new Color(0.05f, 0.05f, 0.05f));
+                // Dark, not pale: a light grey rifle in a night street reads as a
+                // plank hanging off the man's side rather than a weapon.
+                gunMat.color = new Color(0.075f, 0.075f, 0.08f);
+                gunMat.SetFloat("_Glossiness", 0.3f);
                 var steelMat = new Material(Shader.Find("Standard"));
-                steelMat.color = new Color(0.22f, 0.22f, 0.23f);
-                steelMat.SetFloat("_Glossiness", 0.5f);
+                steelMat.color = new Color(0.12f, 0.12f, 0.13f);
+                steelMat.SetFloat("_Glossiness", 0.45f);
 
                 var gunRoot = new GameObject("EnemyRifle");
                 gunRoot.transform.SetParent(root.transform, false);
-                gunRoot.transform.localPosition = new Vector3(0.17f, 1.22f, 0.28f);
-                gunRoot.transform.localRotation = Quaternion.Euler(10f, 0f, 0f);
+                gunRoot.transform.localPosition = new Vector3(0.11f, 1.20f, 0.22f);
+                gunRoot.transform.localRotation = Quaternion.Euler(14f, 18f, 0f);
                 SoldierPart(gunRoot.transform, "GunBody", PrimitiveType.Cube,
                             new Vector3(0f, 0f, 0f), new Vector3(0.06f, 0.10f, 0.34f), gunMat, 0f);
                 SoldierPart(gunRoot.transform, "GunBarrel", PrimitiveType.Cube,
