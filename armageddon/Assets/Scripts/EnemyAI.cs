@@ -51,6 +51,10 @@ public class EnemyAI : MonoBehaviour
         for (int i = 0; i < 10 && Physics.CheckSphere(pos + Vector3.up * 1.25f, 0.85f); i++)
             pos += back * 1.5f;
         e.transform.position = pos;
+        // A frozen soldier is a photograph, and a photograph of his back says
+        // nothing about whether he reads as a soldier. Turn him to face the
+        // player, which is also where he would be looking in a fight.
+        if (Frozen) e.transform.rotation = Quaternion.LookRotation(back);
         Debug.Log("ENEMY_WATCH name=" + e.name +
                   " pos=" + pos.x.ToString("F1") + "," + pos.z.ToString("F1") +
                   " dist=" + Vector3.Distance(pos, player.position).ToString("F1"));
