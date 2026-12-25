@@ -798,8 +798,8 @@ public class GameBootstrap : MonoBehaviour
     // frame, and the price is that the whole cage no longer fits at once, so the
     // camera slides along the pitch with the ball and the minimap carries the
     // far end.
-    static readonly Vector3 CameraPos = new Vector3(0f, 5.6f, -9.6f);
-    const float CameraPan = 4.0f;
+    static readonly Vector3 CameraPos = new Vector3(0f, 6.2f, -10.6f);
+    const float CameraPan = 5.5f;
     float camX;
 
     void FollowBall(float dt)
