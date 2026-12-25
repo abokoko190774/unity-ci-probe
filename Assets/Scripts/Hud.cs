@@ -866,6 +866,11 @@ public class Hud : MonoBehaviour
     // and a label that would land on one already drawn is dropped instead, so at
     // kickoff, when all six are inside a few metres, you get the men nearest the
     // camera and the one you control rather than six words stacked on each other.
+    // Which players already have a label this frame. Cleared at the top of every
+    // DrawPlayerNames, because it is per-frame state and a list that outlives the
+    // frame would suppress every label after the first.
+    readonly List<PlayerController> labeled = new List<PlayerController>();
+
     void DrawPlayerNames(GameBootstrap g, float w, float h)
     {
         Camera cam = Camera.main;
