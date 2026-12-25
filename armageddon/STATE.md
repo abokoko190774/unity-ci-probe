@@ -143,6 +143,18 @@
   `SPAWN_OPEN pos= moved= sky=True`. The watch soldier is then placed down that
   line from the new position.
 
+## code40 (soldiers and buildings: the two art gaps he will judge)
+- The soldier's head was a pale tan ball, which read as a bright yellow helmet
+  at 14 m - the "Atari" tell more than the shapes are. It is dark olive now.
+- `nobody` intent: skips the primitive body so a run photographs the glTF
+  soldier alone (`11_gltf.png`). We still do not know whether the model draws;
+  every visible soldier so far has been the primitive body.
+- Buildings: the carried-over models have dome roofs, which read as a village.
+  Every building now gets a flat roof cap and a parapet at its own top, which
+  hides the dome and gives a flat city skyline, and buildings over 24 m get a
+  rooftop unit for silhouette variety. Spawn-block heights are 18-34 m instead
+  of 12-24 m. Roofs use the concrete texture, so they are not flat colour.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.

@@ -8,6 +8,7 @@ public static class CityScatter
 
     static int CollidersMeshed;
     static int CollidersBoxed;
+    static Material roofMat;
 
     public const float HalfW = 180f;
     public const float HalfL = 400f;
@@ -82,6 +83,22 @@ public static class CityScatter
     // Places one building. Height is driven by intended metres, never by the
     // import's own bounds: scale is uniform so proportions survive, and the
     // collider is taken from the mesh bounds before the building is rotated.
+    static Material RoofMat()
+    {
+        if (roofMat != null) return roofMat;
+        roofMat = new Material(Shader.Find("Standard"));
+        var t = Resources.Load<Texture2D>("tex/concrete_diff");
+        if (t != null)
+        {
+            roofMat.mainTexture = t;
+            roofMat.mainTextureScale = new Vector2(3f, 3f);
+            roofMat.color = new Color(0.55f, 0.55f, 0.57f);
+        }
+        else roofMat.color = new Color(0.22f, 0.22f, 0.24f);
+        roofMat.SetFloat("_Glossiness", 0.08f);
+        return roofMat;
+    }
+
     static GameObject PlaceBuilding(Transform parent, System.Random rng, Vector3 pos, float targetH, string tag, int idx)
     {
         string name = Models[rng.Next(Models.Length)];
@@ -139,6 +156,44 @@ public static class CityScatter
             }
         }
         CollidersMeshed++;
+
+        // Urban roof. The carried-over models have dome roofs, which read as a
+        // village rather than a city. A flat cap at the building's own top gives
+        // a skyline of flat roofs, hides the dome behind it, and costs two
+        // boxes. Tall buildings get a rooftop unit so the silhouette varies.
+        if (r != null)
+        {
+            Bounds wb = r.bounds;
+            float fx = wb.size.x * 1.03f;
+            float fz = wb.size.z * 1.03f;
+            float top = wb.max.y;
+            var cap = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cap.name = go.name + "_cap";
+            cap.transform.SetParent(parent);
+            cap.transform.position = new Vector3(pos.x, top + 0.25f, pos.z);
+            cap.transform.localScale = new Vector3(fx, 0.5f, fz);
+            cap.GetComponent<Renderer>().sharedMaterial = RoofMat();
+            Object.Destroy(cap.GetComponent<Collider>());
+
+            var parapet = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            parapet.name = go.name + "_parapet";
+            parapet.transform.SetParent(parent);
+            parapet.transform.position = new Vector3(pos.x, top + 0.85f, pos.z);
+            parapet.transform.localScale = new Vector3(fx * 0.94f, 0.7f, fz * 0.94f);
+            parapet.GetComponent<Renderer>().sharedMaterial = RoofMat();
+            Object.Destroy(parapet.GetComponent<Collider>());
+
+            if (targetH > 24f)
+            {
+                var unit = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                unit.name = go.name + "_roofunit";
+                unit.transform.SetParent(parent);
+                unit.transform.position = new Vector3(pos.x + fx * 0.18f, top + 2.1f, pos.z - fz * 0.15f);
+                unit.transform.localScale = new Vector3(fx * 0.28f, 2.2f, fz * 0.28f);
+                unit.GetComponent<Renderer>().sharedMaterial = RoofMat();
+                Object.Destroy(unit.GetComponent<Collider>());
+            }
+        }
 
         go.transform.rotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f);
         return go;
@@ -242,7 +297,7 @@ public static class CityScatter
                     if (Mathf.Abs(p.x - x) < 11f && Mathf.Abs(p.z - z) < 11f) { clash = true; break; }
                 if (clash) continue;
 
-                float h = 12f + (float)rng.NextDouble() * 12f;   // a street of 12-24 m buildings
+                float h = 18f + (float)rng.NextDouble() * 16f;   // 18-34 m: urban massing, not a village
                 var go = PlaceBuilding(parent, rng, new Vector3(x, 0f, z), h, "_b", n);
 
                 // The cell may be far enough while the footprint reaches back to

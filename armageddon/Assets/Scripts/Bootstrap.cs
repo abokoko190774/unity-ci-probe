@@ -32,6 +32,7 @@ public class Bootstrap : MonoBehaviour
         var player = BuildPlayer();
         CityScatter.Build();
         FindOpenSpawn(player.transform);
+        EnemyAI.BodyOff = IntentFlag("nobody");
         EnemyAI.SpawnWave(10, player.transform);
         // One soldier down the street he opens onto. The first frame of a game
         // should have an enemy in it, and a deterministic photo needs a soldier

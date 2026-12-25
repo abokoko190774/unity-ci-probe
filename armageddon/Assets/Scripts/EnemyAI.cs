@@ -28,6 +28,8 @@ public class EnemyAI : MonoBehaviour
     bool noticed;
     Vector3 lastPos;
 
+    public static bool BodyOff;   // diagnostic: photograph the glTF soldier alone
+
     static readonly System.Collections.Generic.List<EnemyAI> spawned = new System.Collections.Generic.List<EnemyAI>();
 
     // Put the first soldier of the wave at a chosen spot. The opening frame of
@@ -182,8 +184,8 @@ public class EnemyAI : MonoBehaviour
             // only way to guarantee something to shoot at is to build one that
             // cannot fail to draw. If the model does render on the device it
             // sits over this, inside the same 1.8 m volume.
-            BuildBody(root.transform);
-            if (i < 3) Debug.Log("ENEMY_BODY name=" + root.name + " built=True");
+            if (!BodyOff) BuildBody(root.transform);
+            if (i < 3) Debug.Log("ENEMY_BODY name=" + root.name + " built=" + (!BodyOff));
 
             var helmet = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             helmet.name = "Helmet";
@@ -475,7 +477,9 @@ public class EnemyAI : MonoBehaviour
         head.transform.localScale = new Vector3(0.24f, 0.26f, 0.24f);
         Destroy(head.GetComponent<Collider>());
         var hm = new Material(Shader.Find("Standard"));
-        hm.color = new Color(0.62f, 0.58f, 0.50f);
+        // A dark helmet, not a pale ball: the tan head read as a bright yellow
+        // helmet at 14 m, which is the "Atari" tell more than the shapes are.
+        hm.color = new Color(0.24f, 0.26f, 0.22f);
         head.GetComponent<Renderer>().sharedMaterial = hm;
     }
 

@@ -338,6 +338,18 @@ fi
 adb logcat -d | grep -oE "SPAWN_ENEMY[^\"]*|ENEMY_WATCH[^\"]*" | tail -3 | tee -a frames/extras.txt
 adb logcat -d > frames/logcat_soldier.txt || true
 
+# The glTF soldier on his own, with the primitive body switched off, so the
+# answer to "does the model draw at all" is a frame and not a guess.
+echo "=== glTF soldier only ==="
+launch_extra gltf --ez spawnenemy true --ez nobody true | tee -a frames/extras.txt
+sleep 4
+adb exec-out screencap -p > frames/11a_gltf.png
+sleep 3
+adb exec-out screencap -p > frames/11_gltf.png
+cmp -s frames/11a_gltf.png frames/11_gltf.png && echo "GLTF_FRAME_STALE" | tee -a frames/extras.txt
+adb logcat -d | grep -oE "ENEMY_BODY[^\"]*|ENEMY_MODEL[^\"]*" | tail -3 | tee -a frames/extras.txt
+adb logcat -d > frames/logcat_gltf.txt || true
+
 # Pause gets its own launch: the face run ends with the player possibly dead,
 # and a pause tap on a death screen would prove nothing. This launch is fresh,
 # so the HUD is live and the pause plate is where UI_RECTS said it is.
