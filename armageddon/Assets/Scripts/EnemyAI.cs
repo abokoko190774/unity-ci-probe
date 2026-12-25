@@ -39,6 +39,14 @@ public class EnemyAI : MonoBehaviour
         var e = spawned[0];
         if (e == null) return;
         pos.y = 0f;
+        // Walk the spot back toward the player until it is clear, so the soldier
+        // is never placed inside a wall - with real building colliders a spot
+        // that looked open can be inside one.
+        Vector3 back = player.position - pos;
+        back.y = 0f;
+        back = back.normalized;
+        for (int i = 0; i < 10 && Physics.CheckSphere(pos + Vector3.up * 1.25f, 0.85f); i++)
+            pos += back * 1.5f;
         e.transform.position = pos;
         Debug.Log("ENEMY_WATCH name=" + e.name +
                   " pos=" + pos.x.ToString("F1") + "," + pos.z.ToString("F1") +

@@ -156,17 +156,17 @@ public class Bootstrap : MonoBehaviour
 
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Exponential;
-        RenderSettings.fogDensity = 0.006f;
+        RenderSettings.fogDensity = 0.0045f;
         RenderSettings.fogColor = new Color(0.10f, 0.13f, 0.17f);
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
         RenderSettings.ambientSkyColor = new Color(0.40f, 0.47f, 0.58f);
         RenderSettings.ambientEquatorColor = new Color(0.26f, 0.29f, 0.33f);
         RenderSettings.ambientGroundColor = new Color(0.12f, 0.12f, 0.13f);
-        RenderSettings.ambientIntensity = 1.25f;
+        RenderSettings.ambientIntensity = 1.70f;
 
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.intensity = 0.95f;
+        sun.intensity = 1.25f;
         sun.color = new Color(0.68f, 0.78f, 1.0f);
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.85f;

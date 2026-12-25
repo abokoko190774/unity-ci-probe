@@ -321,8 +321,20 @@ adb logcat -d > frames/logcat_face.txt || true
 # draw at all.
 echo "=== soldier at 6 m ==="
 launch_extra soldier --ez spawnenemy true | tee -a frames/extras.txt
+# At 1-2 fps a screencap taken a few seconds after PLAY can still be the frame
+# from before it, which is exactly how the first attempt at this photo produced
+# a picture of the menu and proved nothing. Two captures three seconds apart,
+# and the second is only trusted if the picture moved.
+sleep 4
+adb exec-out screencap -p > frames/10a_soldier.png
 sleep 3
 adb exec-out screencap -p > frames/10_soldier.png
+if cmp -s frames/10a_soldier.png frames/10_soldier.png; then
+  echo "SOLDIER_FRAME_STALE first pair identical" | tee -a frames/extras.txt
+  sleep 3
+  adb exec-out screencap -p > frames/10_soldier.png
+  cmp -s frames/10a_soldier.png frames/10_soldier.png && echo "SOLDIER_FRAME_STALE still identical" | tee -a frames/extras.txt
+fi
 adb logcat -d | grep -oE "SPAWN_ENEMY[^\"]*|ENEMY_WATCH[^\"]*" | tail -3 | tee -a frames/extras.txt
 adb logcat -d > frames/logcat_soldier.txt || true
 

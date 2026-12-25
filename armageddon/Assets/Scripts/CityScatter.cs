@@ -311,6 +311,31 @@ public static class CityScatter
             lamps++;
         }
 
+        // Two lamps over the spawn street. The opening frame is the one the
+        // player judges the whole game by, and at night the street he opens onto
+        // had no light on it at all: depth that is really there read as a void.
+        for (int i = 0; i < 2; i++)
+        {
+            float side = i == 0 ? -1f : 1f;
+            var lampGo = new GameObject("SpawnLamp" + i);
+            lampGo.transform.SetParent(parent);
+            lampGo.transform.position = new Vector3(Spawn.x + side * 4.5f, 6.1f, Spawn.z + 10f);
+            var lt = lampGo.AddComponent<Light>();
+            lt.type = LightType.Point;
+            lt.range = 32f;
+            lt.intensity = 3.4f;
+            lt.color = warm;
+            lt.shadows = LightShadows.None;
+            lamps++;
+
+            var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pole.transform.SetParent(parent);
+            pole.transform.position = new Vector3(Spawn.x + side * 4.5f, 3f, Spawn.z + 10f);
+            pole.transform.localScale = new Vector3(0.18f, 3f, 0.18f);
+            pole.GetComponent<Renderer>().sharedMaterial = poleMat;
+            var pc = pole.GetComponent<Collider>(); if (pc != null) Object.Destroy(pc);
+        }
+
         // Lit windows: quads parented to their own building, placed in the
         // building's local space and clamped inside its height. A window that
         // cannot be proven inside its building is not drawn at all.

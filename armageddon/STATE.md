@@ -102,6 +102,17 @@
   A single `input swipe` is consumed between two frames at 1-2 fps, which is why
   no run ever proved the turn.
 
+## code37 (light on the opening street, and a soldier that is really placed)
+- `PlaceFirst` now walks the spot back toward the player until it is clear. With
+  real building colliders a spot that looked open can be inside a wall.
+- Night was too dark to see the depth that code36 gave the spawn: sun 0.95 ->
+  1.25, ambient 1.25 -> 1.70, fog 0.006 -> 0.0045, and two lamps over the spawn
+  street (`SpawnLamp0/1`). The first frame after PLAY is the frame the player
+  judges the game by.
+- The soldier photo takes two captures three seconds apart and says
+  `SOLDIER_FRAME_STALE` if they are identical, because the first attempt
+  photographed the pre-PLAY frame and proved nothing.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.
