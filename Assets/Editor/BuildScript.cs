@@ -9,8 +9,46 @@ using UnityEngine;
 // window is ever needed.
 public static class BuildScript
 {
+    // The first launch after the app's data is cleared sat on the Unity splash
+    // for four minutes with the game's own Awake already logged. That is the
+    // engine compiling the shader variants the first frame needs while the
+    // splash is still up. A variant collection moves that work to the build and
+    // puts the compiled variants in the APK, so a phone that has never run the
+    // game has none of it to do.
+    static void PreloadShaders()
+    {
+        var svc = new ShaderVariantCollection();
+        string[] names = { "Standard", "Legacy Shaders/Diffuse", "Sprites/Default" };
+        int added = 0;
+        foreach (string n in names)
+        {
+            Shader sh = Shader.Find(n);
+            if (sh == null) continue;
+            ShaderVariantCollection.ShaderVariant[] entries =
+                ShaderUtil.GetShaderVariantEntriesFiltered(sh, 600, new string[0]);
+            if (entries == null) continue;
+            for (int i = 0; i < entries.Length; i++)
+            {
+                svc.Add(entries[i]);
+                added++;
+            }
+        }
+        if (added == 0)
+        {
+            Debug.Log("SHADER_PRELOAD none");
+            return;
+        }
+        const string path = "Assets/PreloadedShaders.shadervariants";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(svc, path);
+        UnityEngine.Rendering.GraphicsSettings.preloadedShaders = new[] { svc };
+        AssetDatabase.SaveAssets();
+        Debug.Log("SHADER_PRELOAD variants=" + added);
+    }
+
     public static void Build()
     {
+        PreloadShaders();
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
         {
             EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
