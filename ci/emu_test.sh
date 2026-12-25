@@ -349,8 +349,17 @@ so_aim() {
 
 so_aim 1
 echo "-- penalty 1: down the middle, no aim"
+# Liveness across the impact, not the absence of a crash. The freeze that ate
+# two runs tonight left a process that was alive, focused and drawing nothing:
+# no crash, no ANR, no dialog. The only thing that was missing was frames, so
+# frames are what is counted, from the strike across the moment the ball
+# reaches the keeper.
+ALIVE0=$(cat "$LCF" | grep -c "DIAG t=")
 tap "$SH_X" "$SH_Y"
 adb exec-out screencap -p > frames/21_shootout_centre_strike.png
+sleep 0.4
+ALIVE1=$(cat "$LCF" | grep -c "DIAG t=")
+echo "ALIVE_AFTER_IMPACT_1=$((ALIVE1 - ALIVE0))"
 sleep 0.35
 adb exec-out screencap -p > frames/21b_keeper_centre.png
 sleep 3
@@ -360,8 +369,12 @@ so_aim 2
 echo "-- penalty 2: the corner, stick held at full"
 steer 0 "$JR" 900
 sleep 0.4
+ALIVE2=$(cat "$LCF" | grep -c "DIAG t=")
 tap "$SH_X" "$SH_Y"
 adb exec-out screencap -p > frames/23_shootout_corner_strike.png
+sleep 0.4
+ALIVE3=$(cat "$LCF" | grep -c "DIAG t=")
+echo "ALIVE_AFTER_IMPACT_2=$((ALIVE3 - ALIVE2))"
 sleep 0.35
 adb exec-out screencap -p > frames/23b_keeper_corner.png
 sleep 3
@@ -566,6 +579,9 @@ check "$(awk -v d="${DZMID:-9}" 'BEGIN{exit !(d <= 0.15)}' && echo 1 || echo 0)"
 check "$(has 'PENALTY1_goal=0')" "the penalty down the middle was kept out"
 check "$(has 'PENALTY2_goal=1')" "the penalty into the corner beat the keeper"
 check "$(has 'SHOOTOUT_END')" "the shootout reached a result and saved it"
+A1=$(grep -oE 'ALIVE_AFTER_IMPACT_1=[0-9]+' "$RUNLOG" | tail -1 | cut -d= -f2)
+A2=$(grep -oE 'ALIVE_AFTER_IMPACT_2=[0-9]+' "$RUNLOG" | tail -1 | cut -d= -f2)
+check "$(if [ -n "$A1" ] && [ "$A1" -ge 2 ] && [ -n "$A2" ] && [ "$A2" -ge 2 ]; then echo 1; else echo 0; fi)" "the game kept drawing frames across both impacts (ALIVE_AFTER_IMPACT)"
 echo "CHECKS_FAILED=$FAILS"
 if [ "$FAILS" -ne 0 ]; then
   echo "RUN_NOT_GREEN the artefact was not exercised as the checks require"
