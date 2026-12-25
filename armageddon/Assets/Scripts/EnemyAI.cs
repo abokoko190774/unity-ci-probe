@@ -28,6 +28,23 @@ public class EnemyAI : MonoBehaviour
     bool noticed;
     Vector3 lastPos;
 
+    static readonly System.Collections.Generic.List<EnemyAI> spawned = new System.Collections.Generic.List<EnemyAI>();
+
+    // Put the first soldier of the wave at a chosen spot. The opening frame of
+    // a game should have something in it, and a deterministic photo needs a
+    // soldier with nothing between him and the camera.
+    public static void PlaceFirst(Vector3 pos)
+    {
+        if (spawned.Count == 0 || player == null) return;
+        var e = spawned[0];
+        if (e == null) return;
+        pos.y = 0f;
+        e.transform.position = pos;
+        Debug.Log("ENEMY_WATCH name=" + e.name +
+                  " pos=" + pos.x.ToString("F1") + "," + pos.z.ToString("F1") +
+                  " dist=" + Vector3.Distance(pos, player.position).ToString("F1"));
+    }
+
     public static void SpawnWave(int count, Transform target)
     {
         player = target;
@@ -205,7 +222,7 @@ public class EnemyAI : MonoBehaviour
 
         var col = root.AddComponent<CapsuleCollider>();
         col.height = 1.8f; col.radius = 0.35f; col.center = new Vector3(0f, 0.9f, 0f);
-        root.AddComponent<EnemyAI>();
+        spawned.Add(root.AddComponent<EnemyAI>());
     }
 
     Transform body;

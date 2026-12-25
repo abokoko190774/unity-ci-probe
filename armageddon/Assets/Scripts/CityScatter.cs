@@ -6,6 +6,9 @@ public static class CityScatter
     static readonly string[] Models = { "building_a", "building_c", "building_e", "building_g", "building_k", "building_n" };
     static readonly string[] Props = { "barrel", "box", "box_large", "fence_fortified", "rock_a", "rock_b" };
 
+    static int CollidersMeshed;
+    static int CollidersBoxed;
+
     public const float HalfW = 180f;
     public const float HalfL = 400f;
     static readonly Vector3 Spawn = new Vector3(0f, 0f, -6f);
@@ -69,6 +72,7 @@ public static class CityScatter
         BuildWall(root.transform);
         BuildSkyline(root.transform);
 
+        Debug.Log("BUILDING_COLLIDERS mesh=" + CollidersMeshed + " total=" + (CollidersMeshed + CollidersBoxed));
         Debug.Log("CITY instances=" + instances + " props=" + props + " models_loaded=" + modelsLoaded +
                   " fallbacks=" + fallbacks + " tries=" + tries +
                   " mapsize=" + (HalfW * 2f) + "x" + (HalfL * 2f) + " spawnblock=" + block);
@@ -105,15 +109,36 @@ public static class CityScatter
         float k = targetH / Mathf.Max(0.01f, size0.y);
         go.transform.localScale = Vector3.one * k;
 
-        var b = go.AddComponent<BoxCollider>();
-        b.size = size0 / k;
-        b.center = new Vector3(0f, b.size.y * 0.5f, 0f);
-        if (r != null)
+        // The collider must be the drawn geometry, not a box around it. A
+        // bounds box is bigger than the facade and sits off its centre, and
+        // everything that asks the physics a question has been getting the
+        // wrong answer ever since: a spawn direction reads 120 m clear while
+        // the screen shows a wall 1.5 m away, an enemy walks into a building,
+        // and a ray to a soldier standing behind a facade reports clear. A
+        // MeshCollider on the same mesh cannot disagree with what is drawn.
+        bool meshed = false;
+        var mf = go.GetComponentInChildren<MeshFilter>();
+        if (mf != null && mf.sharedMesh != null)
         {
-            // Use the mesh's real footprint, not an assumed base-centred pivot.
-            Vector3 c = go.transform.InverseTransformPoint(r.bounds.center);
-            b.center = c;
+            var mc = mf.gameObject.AddComponent<MeshCollider>();
+            mc.sharedMesh = mf.sharedMesh;
+            mc.convex = false;
+            meshed = true;
         }
+        if (!meshed)
+        {
+            CollidersBoxed++;
+            var b = go.AddComponent<BoxCollider>();
+            b.size = size0 / k;
+            b.center = new Vector3(0f, b.size.y * 0.5f, 0f);
+            if (r != null)
+            {
+                // Use the mesh's real footprint, not an assumed base-centred pivot.
+                Vector3 c = go.transform.InverseTransformPoint(r.bounds.center);
+                b.center = c;
+            }
+        }
+        CollidersMeshed++;
 
         go.transform.rotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f);
         return go;

@@ -16,6 +16,7 @@ MARKERS = [
     "AUDIO wind loop", "AUDIO music loop",
     "DAMAGE_NUM", "PAUSE_OPEN", "PAUSE_RESUME", "SETTINGS_OPEN", "ENEMY_STATE",
     "ENEMY_MODEL", "ENEMY_MESH", "ENEMY_FALLBACK", "SPAWN_FACE",
+    "ENEMY_WATCH", "SPAWN_ENEMY", "BUILDING_COLLIDERS", "yaw=",
 ]
 
 src = "\n".join(p.read_text() for p in pathlib.Path("Assets/Scripts").rglob("*.cs"))

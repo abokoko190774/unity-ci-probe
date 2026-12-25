@@ -151,12 +151,26 @@ shot 01c_gun28
 sleep 6
 shot 01d_gun32
 
-# turn 90 degrees so the frames show whether the block surrounds the player
-adb shell input swipe 1150 200 700 200 500
+# Turn the view with a drag delivered as separate events, so Unity samples it
+# across frames. A single `input swipe` is consumed between two frames at 1-2
+# fps and the turn silently never happens, which is why no emulator run has ever
+# proved that drag-to-look works.
+YAW0=$(adb logcat -d | grep -o "yaw=[-0-9.]*" | tail -1 | cut -d= -f2)
+adb shell input motionevent DOWN 1150 200
+sleep 1
+adb shell input motionevent MOVE 1030 200
+sleep 1
+adb shell input motionevent MOVE 910 200
+sleep 1
+adb shell input motionevent MOVE 790 200
+sleep 1
+adb shell input motionevent MOVE 700 200
+sleep 1
+adb shell input motionevent UP 700 200
 sleep 2
-shot 02_turn90 4 || { echo "TURN_NOT_REGISTERED retrying the drag"; SHOT_FAILS=$((SHOT_FAILS-1)); adb shell input swipe 1150 200 700 200 500; sleep 2; shot 02_turn90 4 || true; }
-adb shell input swipe 700 200 1150 200 500
-sleep 2
+YAW1=$(adb logcat -d | grep -o "yaw=[-0-9.]*" | tail -1 | cut -d= -f2)
+echo "LOOK yaw0=$YAW0 yaw1=$YAW1" | tee -a frames/extras.txt
+shot 02_turn90 4 || true
 
 # walk and fire
 if adb logcat -d | grep -q "DEATH_SCREEN"; then echo "DEAD_BEFORE_WALK"; else
@@ -302,6 +316,16 @@ adb logcat -d | grep -oE "FACE_ENEMY[A-Z_]* name=[^ ]* dist=[^ ]* onscreen=[A-Za
 adb logcat -d | grep -oE "FRAMES frames=[0-9]+ secs=[0-9.]+ worstGap=[0-9.]+ fps=[0-9.]+" | tail -1 | tee -a frames/extras.txt
 adb logcat -d > frames/logcat_face.txt || true
 
+# A soldier six metres in front of the player, in the open, nothing between
+# them. This settles the question every other run has dodged: does an enemy
+# draw at all.
+echo "=== soldier at 6 m ==="
+launch_extra soldier --ez spawnenemy true | tee -a frames/extras.txt
+sleep 3
+adb exec-out screencap -p > frames/10_soldier.png
+adb logcat -d | grep -oE "SPAWN_ENEMY[^\"]*|ENEMY_WATCH[^\"]*" | tail -3 | tee -a frames/extras.txt
+adb logcat -d > frames/logcat_soldier.txt || true
+
 # Pause gets its own launch: the face run ends with the player possibly dead,
 # and a pause tap on a death screen would prove nothing. This launch is fresh,
 # so the HUD is live and the pause plate is where UI_RECTS said it is.
@@ -387,4 +411,9 @@ grep -q "FRAMES frames=" frames/extras.txt && FR=1 || FR=0
 check "$ST" "the tight-shadow launch took (SHADOW_TIGHT on=True)"
 check "$FE" "the enemy was on screen when it was photographed (onscreen=True)"
 check "$FR" "the frame counter reported over real seconds (FRAMES frames=)"
+LOOK=0
+if [ -n "$YAW0" ] && [ -n "$YAW1" ]; then
+  LOOK=$(python3 -c "print(1 if abs(float('$YAW1')-float('$YAW0'))>5 else 0)")
+fi
+check "$LOOK" "the drag moved the view (yaw $YAW0 -> $YAW1)"
 echo "CHECKS_FAILED=$FAILS"

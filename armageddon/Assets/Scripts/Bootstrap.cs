@@ -33,6 +33,15 @@ public class Bootstrap : MonoBehaviour
         CityScatter.Build();
         FaceOpenStreet(player.transform);
         EnemyAI.SpawnWave(10, player.transform);
+        // One soldier down the street he opens onto. The first frame of a game
+        // should have an enemy in it, and a deterministic photo needs a soldier
+        // with nothing between him and the camera.
+        EnemyAI.PlaceFirst(player.transform.position + player.transform.forward * 14f);
+        if (IntentFlag("spawnenemy"))
+        {
+            EnemyAI.PlaceFirst(player.transform.position + player.transform.forward * 6f);
+            Debug.Log("SPAWN_ENEMY on=True dist=6");
+        }
         Hud.Build();
         TouchUI.Build();
         MenuUI.Build();
@@ -217,14 +226,14 @@ public class Bootstrap : MonoBehaviour
         float best = -1f;
         float bestYaw = 0f;
         Vector3 eye = p.position + Vector3.up * 1.6f;
-        Vector3 knee = p.position + Vector3.up * 0.6f;
-        for (int i = 0; i < 12; i++)
+        Vector3 chest = p.position + Vector3.up * 1.0f;
+        for (int i = 0; i < 16; i++)
         {
-            float yaw = i * 30f;
+            float yaw = i * 22.5f;
             Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
-            float clear = 120f;
-            if (Physics.Raycast(eye, dir, out RaycastHit h, 120f)) clear = h.distance;
-            if (Physics.Raycast(knee, dir, out RaycastHit h2, 120f)) clear = Mathf.Min(clear, h2.distance);
+            float clear = 200f;
+            if (Physics.Raycast(eye, dir, out RaycastHit h, 200f)) clear = h.distance;
+            if (Physics.Raycast(chest, dir, out RaycastHit h2, 200f)) clear = Mathf.Min(clear, h2.distance);
             if (clear > best) { best = clear; bestYaw = yaw; }
         }
         var tp = p.GetComponent<TouchPlayer>();

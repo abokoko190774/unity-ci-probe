@@ -143,6 +143,7 @@ public class Hud : MonoBehaviour
                       " playing=" + (!MenuUI.IsOpen && !PauseUI.IsOpen) +
                       " paused=" + PauseUI.IsOpen +
                       " substeps=" + TouchPlayer.lastSteps +
+                      " yaw=" + PlayerYaw().ToString("F1") +
                       " x=" + PlayerX().ToString("F1") +
                       " z=" + PlayerZ().ToString("F1"));
             TouchPlayer.lastSteps = 0;
@@ -206,6 +207,14 @@ public class Hud : MonoBehaviour
         if (go != null) playerT = go.transform;
         return playerT;
     }
+    static float PlayerYaw()
+    {
+        var t = PlayerT();
+        if (t == null) return -999f;
+        var tp = t.GetComponent<TouchPlayer>();
+        return tp != null ? tp.Yaw : -999f;
+    }
+
     static float PlayerX() { var t = PlayerT(); return t != null ? t.position.x : -999f; }
     static float PlayerZ() { var t = PlayerT(); return t != null ? t.position.z : -999f; }
 

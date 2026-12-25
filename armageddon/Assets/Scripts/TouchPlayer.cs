@@ -27,6 +27,8 @@ public class TouchPlayer : MonoBehaviour
         yaw = transform.eulerAngles.y;
     }
 
+    public float Yaw { get { return yaw; } }
+
     // Turn the player without a drag, for the spawn framing.
     public void FaceYaw(float deg)
     {

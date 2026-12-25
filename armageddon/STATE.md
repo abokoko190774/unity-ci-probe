@@ -79,6 +79,29 @@
 - This is the M1 answer, not the art answer: a visible capsule that shoots at
   you is playable, an invisible enemy that takes damage is not.
 
+## code36 (the physics and the picture were different worlds)
+- THE ROOT CAUSE OF EVERYTHING SINCE code28. Buildings got a BoxCollider from
+  the mesh's bounds, which is bigger than the facade and sits off its centre.
+  Everything that asks the physics a question got the wrong answer: a spawn
+  direction reported 120 m clear while the screen showed a wall 1.5 m away, an
+  enemy walked into a building, and a ray to a soldier behind a facade reported
+  clear - which is why the soldier could never be photographed and why he was
+  killed by men he could not see. Buildings now get a MeshCollider on the same
+  mesh (`BUILDING_COLLIDERS mesh= boxed=`), which cannot disagree with what is
+  drawn. The box path stays as a fallback when there is no readable mesh.
+- Spawn view: 16 directions at eye and chest height, longest clear line wins
+  (`SPAWN_FACE yaw= clear=`), and the first soldier of the wave is placed 14 m
+  down that line (`ENEMY_WATCH`) so the opening frame has an enemy in it.
+- A deterministic soldier photo: launch with the extra `spawnenemy` and the same
+  soldier stands 6 m in front of the player in the open (`SPAWN_ENEMY`), frame
+  10_soldier.png. This settles "does an enemy draw at all" without the city in
+  the way.
+- Drag-to-look is now proved rather than assumed: the harness delivers the drag
+  as DOWN/MOVE/MOVE/MOVE/MOVE/UP with a second between events so Unity samples
+  it across frames, and checks the camera yaw before and after (`yaw=` in DIAG).
+  A single `input swipe` is consumed between two frames at 1-2 fps, which is why
+  no run ever proved the turn.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.
