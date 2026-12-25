@@ -213,12 +213,14 @@ public class EnemyAI : MonoBehaviour
                         var copy = Instantiate(cl);
                         copy.name = cl.name;
                         copy.legacy = true;
-                        if (anim.AddClip(copy, cl.name)) added++;
+                        anim.AddClip(copy, cl.name);
+                        if (anim.GetClip(cl.name) != null) added++;
                     }
                 }
                 foreach (AnimationState st0 in anim) states += st0.name + ",";
 
                 string playing = "none";
+                string bones = "";
                 foreach (AnimationState st1 in anim)
                 {
                     string nm = st1.name.ToLower();
@@ -238,7 +240,6 @@ public class EnemyAI : MonoBehaviour
                     // takes a T-pose to a stance whatever the rig calls its
                     // bones.
                     int posed = 0;
-                    string bones = "";
                     foreach (var bt in m.GetComponentsInChildren<Transform>())
                     {
                         if (bones.Length < 80) bones += bt.name + ",";
