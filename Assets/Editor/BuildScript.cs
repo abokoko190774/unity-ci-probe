@@ -40,7 +40,7 @@ public static class BuildScript
         EditorSceneManager.SaveScene(scene, "Assets/Scenes/Main.unity");
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/Main.unity", true) };
 
-        PlayerSettings.productName = "Abokoko Football";
+        PlayerSettings.productName = "عركة";  // the name he chose; this is the label under the icon
         PlayerSettings.companyName = "Abokoko";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.abokoko.footballtrial");
         // The version code has to rise for every build, otherwise an update cannot

@@ -7,6 +7,7 @@
 set -uo pipefail
 
 PKG=com.abokoko.footballtrial
+APP_LABEL="${APP_LABEL:-عركة}"
 # Everything this script prints also goes to frames/run.log. The checks at the
 # end read it: a marker the script prints and nobody reads is how a run with no
 # play in it reports success.
@@ -71,9 +72,22 @@ adb install -r -g "$APK" || { echo "INSTALL_FAILED"; exit 1; }
 # resources and still be wrong on the phone, because the launcher decides how it
 # masks and crops it. Photographed before the game is ever started.
 echo "== launcher icon"
+# The app list, not the home screen. A freshly installed app is not pinned to the
+# home screen, so a HOME capture shows the wallpaper and the stock icons and
+# proves nothing about ours - the first run of this check photographed exactly
+# that. KEYCODE_ALL_APPS opens the drawer, and the dump is the assertion: the
+# package has to appear in the drawer with its label, or the check says so.
 adb shell input keyevent KEYCODE_HOME || true
+sleep 2
+adb shell input keyevent 284 || true
 sleep 3
 adb exec-out screencap -p > frames/00_launcher.png
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml 2>/dev/null > frames/launcher_ui.xml || true
+DRAWER_HIT=$(grep -c -F "$APP_LABEL" frames/launcher_ui.xml 2>/dev/null || true)
+echo "DRAWER_LABEL_HITS=${DRAWER_HIT:-0} APP_LABEL=$APP_LABEL"
+adb shell input keyevent KEYCODE_BACK || true
+sleep 1
 adb shell dumpsys package "$PKG" 2>/dev/null | grep -iE "versionName|icon" | head -4 || true
 adb logcat -c || true
 # One continuous logcat stream into a file, and every read below reads that
