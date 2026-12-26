@@ -439,7 +439,18 @@ public class EnemyAI : MonoBehaviour
 
     void ProbeBone()
     {
-        if (probeDone || probeBone == null) return;
+        if (probeDone) return;
+        // The probe used to look for the skinned renderer once, in Start, and
+        // find nothing, which is why a frame that was clearly animated arrived
+        // with no ENEMY_BONE line. It looks every frame until it finds one.
+        if (probeBone == null)
+        {
+            var smrNow = GetComponentInChildren<SkinnedMeshRenderer>();
+            if (smrNow != null && smrNow.bones != null && smrNow.bones.Length > 0)
+                probeBone = smrNow.bones[0];
+            else
+                return;
+        }
         if (!probeStarted) { probeStarted = true; probeR0 = probeBone.localRotation; return; }
         float deg = Quaternion.Angle(probeR0, probeBone.localRotation);
         if (deg > 0.5f)
