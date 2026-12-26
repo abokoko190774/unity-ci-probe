@@ -230,6 +230,18 @@
   the muzzle up, 0.78 m end to end, so the silhouette is a line rather than a
   bar across the waist.
 
+## code51 (the arms are posed, not hoped for)
+- Disabling the model's Animator did not change the pose: the man still stands
+  in the A-pose. The clip is added, told to play, and drives nothing. So the
+  arms are posed directly - every bone with arm/shoulder/clavicle in its name,
+  rotated 62 degrees down about the character's own forward axis - and swung
+  with a sine in Update. That cannot silently do nothing: `ENEMY_POSE arms=<n>`
+  is the count of bones it found, and `bones=` prints the names it saw.
+- `ENEMY_ANIMATOR has= controller=` says whether the model carries an Animator
+  and a controller, which is what a proper fix would need.
+- The photograph keeps 3.4 m of distance now: walking the soldier back toward
+  the player until his spot was clear put him 1.5 m from the camera.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.

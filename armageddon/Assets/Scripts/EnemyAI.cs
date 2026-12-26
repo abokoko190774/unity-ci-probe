@@ -49,7 +49,10 @@ public class EnemyAI : MonoBehaviour
         back.y = 0f;
         back = back.normalized;
         for (int i = 0; i < 10 && Physics.CheckSphere(pos + Vector3.up * 1.25f, 0.85f); i++)
+        {
+            if (Vector3.Distance(pos, player.position) < 3.4f) break;
             pos += back * 1.5f;
+        }
         e.transform.position = pos;
         // A frozen soldier is a photograph, and a photograph of his back says
         // nothing about whether he reads as a soldier. Turn him to face the
@@ -210,7 +213,15 @@ public class EnemyAI : MonoBehaviour
                 // Animation every frame, which is exactly how a soldier ends up
                 // standing in an A-pose while the log says a clip is playing.
                 var animator = m.GetComponentInChildren<Animator>();
+                string ctrl = "none";
+                if (animator != null && animator.runtimeAnimatorController != null)
+                {
+                    var rac = animator.runtimeAnimatorController;
+                    ctrl = rac.name + ":" + rac.animationClips.Length;
+                }
                 if (animator != null) animator.enabled = false;
+                if (i < 3) Debug.Log("ENEMY_ANIMATOR name=" + root.name + " has=" + (animator != null) +
+                                     " controller=" + ctrl);
                 Animation anim = m.GetComponentInChildren<Animation>();
                 if (anim == null) anim = m.AddComponent<Animation>();
                 var clips = Resources.LoadAll<AnimationClip>("models/enemy_h");
@@ -261,14 +272,6 @@ public class EnemyAI : MonoBehaviour
                         posed++;
                     }
                     playing = "posed=" + posed;
-                }
-                if (i < 3 && playing != "none")
-                {
-                    var probe = root.AddComponent<BoneProbe>();
-                    probe.clipName = playing;
-                    var smr = m.GetComponentInChildren<SkinnedMeshRenderer>();
-                    if (smr != null && smr.bones != null && smr.bones.Length > 0)
-                        probe.bone = smr.bones[0];
                 }
                 if (i < 3) Debug.Log("ENEMY_ANIM name=" + root.name + " clips=" + clipsSeen +
                                      " added=" + added + " states=" + states +
@@ -348,10 +351,60 @@ public class EnemyAI : MonoBehaviour
 
         var col = root.AddComponent<CapsuleCollider>();
         col.height = 1.8f; col.radius = 0.35f; col.center = new Vector3(0f, 0.9f, 0f);
-        spawned.Add(root.AddComponent<EnemyAI>());
+        var ai = root.AddComponent<EnemyAI>();
+        if (modelDrawn) ai.SetupPose(root.transform);
+        spawned.Add(ai);
     }
 
     Transform body;
+
+    Transform[] poseBones;
+    Quaternion[] poseBase;
+    float[] poseDir;
+
+    // The clip is not driving this rig: the log says a clip was added and told
+    // to play, and the man stands in the model's A-pose with his arms out at
+    // forty-five degrees. So the arms are posed here instead - down at his
+    // sides, swinging with his walk - which is visible and cannot silently do
+    // nothing. The bone names are logged so a wrong guess is one frame away.
+    public void SetupPose(Transform root)
+    {
+        var found = new System.Collections.Generic.List<Transform>();
+        string names = "";
+        foreach (var t in root.GetComponentsInChildren<Transform>())
+        {
+            string n = t.name.ToLower();
+            if (names.Length < 200) names += t.name + ",";
+            bool arm = n.Contains("arm") || n.Contains("shoulder") || n.Contains("clavicle");
+            if (!arm) continue;
+            if (n.Contains("fore") || n.Contains("hand") || n.Contains("wrist") ||
+                n.Contains("finger") || n.Contains("thumb")) continue;
+            found.Add(t);
+        }
+        poseBones = found.ToArray();
+        poseBase = new Quaternion[poseBones.Length];
+        poseDir = new float[poseBones.Length];
+        for (int i = 0; i < poseBones.Length; i++)
+        {
+            poseDir[i] = poseBones[i].name.ToLower().Contains("left") ? -1f : 1f;
+            // A T-pose or an A-pose both come down with a rotation about the
+            // character's own forward axis.
+            poseBones[i].rotation = Quaternion.AngleAxis(62f * poseDir[i], transform.forward) * poseBones[i].rotation;
+            poseBase[i] = poseBones[i].rotation;
+        }
+        Debug.Log("ENEMY_POSE name=" + name + " arms=" + poseBones.Length + " bones=" + names);
+    }
+
+    void PoseArms()
+    {
+        if (poseBones == null || poseBones.Length == 0) return;
+        float swing = Mathf.Sin(Time.time * 3.4f) * 16f;
+        for (int i = 0; i < poseBones.Length; i++)
+        {
+            if (poseBones[i] == null) continue;
+            poseBones[i].rotation = Quaternion.AngleAxis(swing * poseDir[i], transform.right) * poseBase[i];
+        }
+    }
 
     void Start()
     {
@@ -363,6 +416,7 @@ public class EnemyAI : MonoBehaviour
 
     void Update()
     {
+        PoseArms();
         if (MenuUI.IsOpen || player == null) return;
         if (Frozen) return;
         float dt = Time.deltaTime;
@@ -663,33 +717,5 @@ public class EnemyAI : MonoBehaviour
             return true;
         }
         return false;
-    }
-}
-
-// Says whether the clip is driving the skeleton, not just that it was found:
-// a bone sampled twice, a second and a half apart, either moved or it did not.
-public class BoneProbe : MonoBehaviour
-{
-    public Transform bone;
-    public string clipName;
-    float t0;
-    bool done;
-    Quaternion r0;
-
-    void Start()
-    {
-        t0 = Time.time;
-        if (bone != null) r0 = bone.localRotation;
-    }
-
-    void Update()
-    {
-        if (done) return;
-        if (bone == null) { done = true; Debug.Log("ENEMY_BONE bone=none clip=" + clipName); return; }
-        if (Time.time - t0 < 1.5f) return;
-        done = true;
-        float deg = Quaternion.Angle(r0, bone.localRotation);
-        Debug.Log("ENEMY_BONE bone=" + bone.name + " clip=" + clipName +
-                  " moved_deg=" + deg.ToString("F1") + " moved=" + (deg > 0.5f));
     }
 }
