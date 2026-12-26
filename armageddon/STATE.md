@@ -250,6 +250,19 @@
 - The arms come down 40 degrees rather than 62: this rig binds in an A-pose, so
   62 would have put them through his body.
 
+## code53 (the clip plays through Playables)
+- `ENEMY_ANIMATOR has=True controller=none` is the actual fault: a model carrying
+  an Animator with no controller holds the bind pose, and a bare glTFast clip
+  cannot be assigned to that Animator or played by the legacy Animation
+  component. It is played with `AnimationPlayableUtilities.PlayClip(animator,
+  clip, out graph)` and `graph.Play()`, which is the route that plays a clip on
+  an Animator with no AnimatorController.
+- `ENEMY_PLAYABLES on=<bool> clip=<name>` says whether that route worked.
+- `ENEMY_BONE moved=<bool> moved_deg=<n> graph=<bool>` samples a bone: if the
+  clip is driving the skeleton the pose is left alone, and only if it provably
+  is not does the arm pose apply (`ENEMY_POSE applied=True`). A posed soldier is
+  not a walk cycle and the log says which one shipped.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.

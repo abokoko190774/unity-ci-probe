@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 
 public class EnemyAI : MonoBehaviour
 {
@@ -219,7 +221,6 @@ public class EnemyAI : MonoBehaviour
                     var rac = animator.runtimeAnimatorController;
                     ctrl = rac.name + ":" + rac.animationClips.Length;
                 }
-                if (animator != null) animator.enabled = false;
                 if (i < 3) Debug.Log("ENEMY_ANIMATOR name=" + root.name + " has=" + (animator != null) +
                                      " controller=" + ctrl);
                 Animation anim = m.GetComponentInChildren<Animation>();
@@ -352,7 +353,25 @@ public class EnemyAI : MonoBehaviour
         var col = root.AddComponent<CapsuleCollider>();
         col.height = 1.8f; col.radius = 0.35f; col.center = new Vector3(0f, 0.9f, 0f);
         var ai = root.AddComponent<EnemyAI>();
-        if (modelDrawn) ai.SetupPose(root.transform);
+        if (modelDrawn)
+        {
+            ai.SetupPose(root.transform);
+            var walkClip = Resources.Load<AnimationClip>("models/enemy_h_walk");
+            if (walkClip == null)
+            {
+                var allClips = Resources.LoadAll<AnimationClip>("models/enemy_h");
+                if (allClips != null)
+                    foreach (var cl in allClips)
+                    {
+                        if (cl == null) continue;
+                        if (cl.name.ToLower().Contains("walk")) { walkClip = cl; break; }
+                        if (walkClip == null) walkClip = cl;
+                    }
+            }
+            var animOnModel = m.GetComponentInChildren<Animator>();
+            if (animOnModel == null) animOnModel = m.AddComponent<Animator>();
+            ai.SetupAnim(animOnModel, walkClip);
+        }
         spawned.Add(ai);
     }
 
@@ -361,6 +380,21 @@ public class EnemyAI : MonoBehaviour
     Transform[] poseBones;
     Quaternion[] poseBase;
     float[] poseDir;
+    Animator animComp;
+    AnimationClip walkClip;
+    PlayableGraph graph;
+    bool graphOn;
+    Transform probeBone;
+    Quaternion probeR0;
+    bool probeStarted;
+    bool probeDone;
+    bool poseApplied;
+
+    public void SetupAnim(Animator a, AnimationClip c)
+    {
+        animComp = a;
+        walkClip = c;
+    }
 
     // The clip is not driving this rig: the log says a clip was added and told
     // to play, and the man stands in the model's A-pose with his arms out at
@@ -391,15 +425,45 @@ public class EnemyAI : MonoBehaviour
         for (int i = 0; i < poseBones.Length; i++)
         {
             poseDir[i] = poseBones[i].name.ToLower().Contains("left") ? -1f : 1f;
-            // A T-pose or an A-pose both come down with a rotation about the
-            // character's own forward axis.
-            poseBones[i].rotation = Quaternion.AngleAxis(40f * poseDir[i], transform.forward) * poseBones[i].rotation;
             poseBase[i] = poseBones[i].rotation;
         }
         string picked = "";
         for (int i = 0; i < poseBones.Length; i++) picked += poseBones[i].name + ",";
         Debug.Log("ENEMY_POSE name=" + name + " arms=" + poseBones.Length + " picked=" + picked +
                   " bones=" + names);
+    }
+
+    void ProbeBone()
+    {
+        if (probeDone || probeBone == null) return;
+        if (!probeStarted) { probeStarted = true; probeR0 = probeBone.localRotation; return; }
+        float deg = Quaternion.Angle(probeR0, probeBone.localRotation);
+        if (deg > 0.5f)
+        {
+            probeDone = true;
+            Debug.Log("ENEMY_BONE name=" + name + " bone=" + probeBone.name +
+                      " moved_deg=" + deg.ToString("F1") + " moved=True graph=" + graphOn);
+            return;
+        }
+        if (Time.time - GameState.playStart > 2.5f)
+        {
+            probeDone = true;
+            Debug.Log("ENEMY_BONE name=" + name + " bone=" + probeBone.name +
+                      " moved_deg=" + deg.ToString("F1") + " moved=False graph=" + graphOn);
+            if (!poseApplied) { poseApplied = true; ApplyPose(); }
+        }
+    }
+
+    void ApplyPose()
+    {
+        if (poseBones == null) return;
+        for (int i = 0; i < poseBones.Length; i++)
+        {
+            if (poseBones[i] == null) continue;
+            poseBase[i] = poseBones[i].rotation;
+            poseBones[i].rotation = Quaternion.AngleAxis(40f * poseDir[i], transform.forward) * poseBones[i].rotation;
+        }
+        Debug.Log("ENEMY_POSE name=" + name + " applied=True arms=" + poseBones.Length);
     }
 
     void PoseArms()
@@ -416,6 +480,30 @@ public class EnemyAI : MonoBehaviour
     void Start()
     {
         body = transform.childCount > 0 ? transform.GetChild(0) : null;
+        var smr = GetComponentInChildren<SkinnedMeshRenderer>();
+        if (smr != null && smr.bones != null && smr.bones.Length > 0) probeBone = smr.bones[0];
+        // A bare AnimationClip on an Animator that has no controller will not
+        // play through the Animation component and cannot be assigned to the
+        // Animator, so it goes through Playables, which is the one route that
+        // plays a clip on an Animator with no AnimatorController at all.
+        if (animComp != null && walkClip != null)
+        {
+            try
+            {
+                AnimationPlayableUtilities.PlayClip(animComp, walkClip, out graph);
+                if (!graph.IsPlaying()) graph.Play();
+                graphOn = true;
+                Debug.Log("ENEMY_PLAYABLES name=" + name + " clip=" + walkClip.name + " on=True");
+            }
+            catch (System.Exception e)
+            {
+                Debug.Log("ENEMY_PLAYABLES name=" + name + " on=False err=" + e.GetType().Name);
+            }
+        }
+        else
+        {
+            Debug.Log("ENEMY_PLAYABLES name=" + name + " on=False missing=animator_or_clip");
+        }
         wanderTarget = transform.position;
         nextWander = 0f;
         lastPos = transform.position;
@@ -423,7 +511,7 @@ public class EnemyAI : MonoBehaviour
 
     void Update()
     {
-        PoseArms();
+        ProbeBone();
         if (MenuUI.IsOpen || player == null) return;
         if (Frozen) return;
         float dt = Time.deltaTime;
