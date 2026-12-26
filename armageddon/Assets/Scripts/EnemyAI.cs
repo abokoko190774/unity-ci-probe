@@ -377,6 +377,10 @@ public class EnemyAI : MonoBehaviour
             if (names.Length < 200) names += t.name + ",";
             bool arm = n.Contains("arm") || n.Contains("shoulder") || n.Contains("clavicle");
             if (!arm) continue;
+            // "Armature" contains "arm". Rotating it rotates the whole skeleton
+            // and the soldier's mesh collapses into the street, which is exactly
+            // what the frame after the first attempt showed.
+            if (n.Contains("armature")) continue;
             if (n.Contains("fore") || n.Contains("hand") || n.Contains("wrist") ||
                 n.Contains("finger") || n.Contains("thumb")) continue;
             found.Add(t);
@@ -389,10 +393,13 @@ public class EnemyAI : MonoBehaviour
             poseDir[i] = poseBones[i].name.ToLower().Contains("left") ? -1f : 1f;
             // A T-pose or an A-pose both come down with a rotation about the
             // character's own forward axis.
-            poseBones[i].rotation = Quaternion.AngleAxis(62f * poseDir[i], transform.forward) * poseBones[i].rotation;
+            poseBones[i].rotation = Quaternion.AngleAxis(40f * poseDir[i], transform.forward) * poseBones[i].rotation;
             poseBase[i] = poseBones[i].rotation;
         }
-        Debug.Log("ENEMY_POSE name=" + name + " arms=" + poseBones.Length + " bones=" + names);
+        string picked = "";
+        for (int i = 0; i < poseBones.Length; i++) picked += poseBones[i].name + ",";
+        Debug.Log("ENEMY_POSE name=" + name + " arms=" + poseBones.Length + " picked=" + picked +
+                  " bones=" + names);
     }
 
     void PoseArms()

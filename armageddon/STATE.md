@@ -242,6 +242,14 @@
 - The photograph keeps 3.4 m of distance now: walking the soldier back toward
   the player until his spot was clear put him 1.5 m from the camera.
 
+## code52 (Armature is not an arm)
+- code51's arm matcher also matched the skeleton's root node, "Armature",
+  because it contains "arm". Rotating it rotated the whole skeleton and the
+  soldier's mesh collapsed into the street - the frame showed a floating rifle
+  and no man. "Armature" is excluded now.
+- The arms come down 40 degrees rather than 62: this rig binds in an A-pose, so
+  62 would have put them through his body.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.
