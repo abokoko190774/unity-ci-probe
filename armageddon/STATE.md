@@ -217,6 +217,19 @@
   the horizontal line of the weapon with the barrel past his shoulder. The
   barrel is longer and darker than code48's.
 
+## code50 (prove the clip drives the bones, and a rifle that reads as one)
+- The soldier stood in an A-pose while `playing=walk` was in the log. glTFast
+  puts an Animator on the model, and an Animator with no controller still holds
+  the bind pose and overrides a legacy Animation every frame. The Animator is
+  disabled before the legacy Animation is used.
+- `ENEMY_BONE bone=<name> clip=<name> moved_deg=<n> moved=<bool>`: a bone sampled
+  twice 1.5 s apart. This is the line that says whether a clip drives the
+  skeleton, as opposed to saying a clip was found and a component was added.
+- The rifle is five parts, not four boxes: receiver, barrel past the hand,
+  magazine under it, stock behind, grip. Held diagonally across the chest with
+  the muzzle up, 0.78 m end to end, so the silhouette is a line rather than a
+  bar across the waist.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.

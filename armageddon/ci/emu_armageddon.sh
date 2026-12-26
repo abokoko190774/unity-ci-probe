@@ -347,7 +347,7 @@ adb exec-out screencap -p > frames/11a_gltf.png
 sleep 3
 adb exec-out screencap -p > frames/11_gltf.png
 cmp -s frames/11a_gltf.png frames/11_gltf.png && echo "GLTF_FRAME_STALE" | tee -a frames/extras.txt
-adb logcat -d | grep -oE "ENEMY_BODY[^\"]*|ENEMY_MODEL[^\"]*|ENEMY_ANIM[^\"]*" | tail -5 | tee -a frames/extras.txt
+adb logcat -d | grep -oE "ENEMY_BODY[^\"]*|ENEMY_MODEL[^\"]*|ENEMY_ANIM[^\"]*|ENEMY_BONE[^\"]*|ENEMY_RIFLE[^\"]*" | tail -8 | tee -a frames/extras.txt
 adb logcat -d > frames/logcat_gltf.txt || true
 
 # Pause gets its own launch: the face run ends with the player possibly dead,

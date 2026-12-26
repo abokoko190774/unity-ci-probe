@@ -205,6 +205,12 @@ public class EnemyAI : MonoBehaviour
                 string clipsSeen = "";
                 int added = 0;
                 string states = "";
+                // glTFast puts an Animator on the model. An Animator with no
+                // controller still holds the bind pose and overrides a legacy
+                // Animation every frame, which is exactly how a soldier ends up
+                // standing in an A-pose while the log says a clip is playing.
+                var animator = m.GetComponentInChildren<Animator>();
+                if (animator != null) animator.enabled = false;
                 Animation anim = m.GetComponentInChildren<Animation>();
                 if (anim == null) anim = m.AddComponent<Animation>();
                 var clips = Resources.LoadAll<AnimationClip>("models/enemy_h");
@@ -256,6 +262,14 @@ public class EnemyAI : MonoBehaviour
                     }
                     playing = "posed=" + posed;
                 }
+                if (i < 3 && playing != "none")
+                {
+                    var probe = root.AddComponent<BoneProbe>();
+                    probe.clipName = playing;
+                    var smr = m.GetComponentInChildren<SkinnedMeshRenderer>();
+                    if (smr != null && smr.bones != null && smr.bones.Length > 0)
+                        probe.bone = smr.bones[0];
+                }
                 if (i < 3) Debug.Log("ENEMY_ANIM name=" + root.name + " clips=" + clipsSeen +
                                      " added=" + added + " states=" + states +
                                      " playing=" + playing + " bones=" + bones);
@@ -291,39 +305,37 @@ public class EnemyAI : MonoBehaviour
             }
 
             // A rifle the size and shape of a rifle, built rather than loaded.
-            // The carried-over rifle model imports at about eight metres long
-            // and its bounding box does not describe its barrel, so two attempts
-            // to lay it along his front produced a pale pole standing next to
-            // him. Four boxes are predictable, cost nothing, and at 4.5 m they
-            // are what the eye reads as a weapon.
+            // The carried-over rifle model imports about eight metres long and
+            // its bounding box does not describe its barrel, so it is out. The
+            // first box rifle was a plain bar across the waist, which reads as a
+            // board; this one has the parts that say "weapon" at 4.5 m - a
+            // barrel past the hand, a magazine under the receiver, a stock
+            // behind it - and it is held diagonally across the chest with the
+            // muzzle up, so the silhouette is a line, not a bar.
             if (!BodyOff)
             {
                 var gunMat = new Material(Shader.Find("Standard"));
-                // Dark, not pale: a light grey rifle in a night street reads as a
-                // plank hanging off the man's side rather than a weapon.
-                gunMat.color = new Color(0.075f, 0.075f, 0.08f);
-                gunMat.SetFloat("_Glossiness", 0.3f);
+                gunMat.color = new Color(0.085f, 0.085f, 0.09f);
+                gunMat.SetFloat("_Glossiness", 0.35f);
                 var steelMat = new Material(Shader.Find("Standard"));
-                steelMat.color = new Color(0.10f, 0.10f, 0.11f);
-                steelMat.SetFloat("_Glossiness", 0.45f);
+                steelMat.color = new Color(0.17f, 0.17f, 0.18f);
+                steelMat.SetFloat("_Glossiness", 0.5f);
 
                 var gunRoot = new GameObject("EnemyRifle");
                 gunRoot.transform.SetParent(root.transform, false);
-                // Held ACROSS the chest, not pointed at the camera: seen from
-                // the front a rifle that points at you is a grey wedge, and the
-                // thing that reads as a rifle at a glance is the horizontal
-                // line of it with the barrel sticking out past his shoulder.
-                gunRoot.transform.localPosition = new Vector3(0.02f, 1.14f, 0.30f);
-                gunRoot.transform.localRotation = Quaternion.Euler(0f, 90f, -14f);
-                SoldierPart(gunRoot.transform, "GunBody", PrimitiveType.Cube,
-                            new Vector3(0f, 0f, 0f), new Vector3(0.06f, 0.10f, 0.34f), gunMat, 0f);
+                gunRoot.transform.localPosition = new Vector3(-0.02f, 1.30f, 0.26f);
+                gunRoot.transform.localRotation = Quaternion.Euler(0f, 0f, -26f);
+                SoldierPart(gunRoot.transform, "GunReceiver", PrimitiveType.Cube,
+                            new Vector3(-0.04f, 0f, 0f), new Vector3(0.30f, 0.095f, 0.06f), gunMat, 0f);
                 SoldierPart(gunRoot.transform, "GunBarrel", PrimitiveType.Cube,
-                            new Vector3(0f, 0.01f, 0.36f), new Vector3(0.028f, 0.028f, 0.40f), steelMat, 0f);
+                            new Vector3(0.28f, 0.01f, 0f), new Vector3(0.34f, 0.032f, 0.032f), steelMat, 0f);
                 SoldierPart(gunRoot.transform, "GunMag", PrimitiveType.Cube,
-                            new Vector3(0f, -0.10f, 0.04f), new Vector3(0.045f, 0.15f, 0.09f), gunMat, 0f);
+                            new Vector3(-0.04f, -0.11f, 0f), new Vector3(0.07f, 0.17f, 0.045f), gunMat, 0f);
                 SoldierPart(gunRoot.transform, "GunStock", PrimitiveType.Cube,
-                            new Vector3(0f, -0.01f, -0.23f), new Vector3(0.055f, 0.09f, 0.14f), gunMat, 0f);
-                if (i < 3) Debug.Log("ENEMY_RIFLE name=" + root.name + " built=boxes len=0.66");
+                            new Vector3(-0.25f, -0.02f, 0f), new Vector3(0.17f, 0.075f, 0.05f), gunMat, 0f);
+                SoldierPart(gunRoot.transform, "GunGrip", PrimitiveType.Cube,
+                            new Vector3(-0.12f, -0.08f, 0f), new Vector3(0.05f, 0.11f, 0.045f), gunMat, 0f);
+                if (i < 3) Debug.Log("ENEMY_RIFLE name=" + root.name + " built=parts len=0.78");
             }
         }
         else
@@ -651,5 +663,33 @@ public class EnemyAI : MonoBehaviour
             return true;
         }
         return false;
+    }
+}
+
+// Says whether the clip is driving the skeleton, not just that it was found:
+// a bone sampled twice, a second and a half apart, either moved or it did not.
+public class BoneProbe : MonoBehaviour
+{
+    public Transform bone;
+    public string clipName;
+    float t0;
+    bool done;
+    Quaternion r0;
+
+    void Start()
+    {
+        t0 = Time.time;
+        if (bone != null) r0 = bone.localRotation;
+    }
+
+    void Update()
+    {
+        if (done) return;
+        if (bone == null) { done = true; Debug.Log("ENEMY_BONE bone=none clip=" + clipName); return; }
+        if (Time.time - t0 < 1.5f) return;
+        done = true;
+        float deg = Quaternion.Angle(r0, bone.localRotation);
+        Debug.Log("ENEMY_BONE bone=" + bone.name + " clip=" + clipName +
+                  " moved_deg=" + deg.ToString("F1") + " moved=" + (deg > 0.5f));
     }
 }
