@@ -263,6 +263,14 @@
   is not does the arm pose apply (`ENEMY_POSE applied=True`). A posed soldier is
   not a walk cycle and the log says which one shipped.
 
+## code54 (which way the arms come down)
+- The code52 frame has the man in it with the rifle across his chest, but the
+  arms went UP toward his head rather than down: this rig's arm axis runs the
+  other way from the assumption, and 40 degrees was too much on top of it. The
+  fallback rotation is -26 degrees now.
+- The fallback only runs when `ENEMY_BONE moved=False`; if the Playables route in
+  code53 drives the skeleton it never applies.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.

@@ -461,7 +461,7 @@ public class EnemyAI : MonoBehaviour
         {
             if (poseBones[i] == null) continue;
             poseBase[i] = poseBones[i].rotation;
-            poseBones[i].rotation = Quaternion.AngleAxis(40f * poseDir[i], transform.forward) * poseBones[i].rotation;
+            poseBones[i].rotation = Quaternion.AngleAxis(-26f * poseDir[i], transform.forward) * poseBones[i].rotation;
         }
         Debug.Log("ENEMY_POSE name=" + name + " applied=True arms=" + poseBones.Length);
     }
