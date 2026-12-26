@@ -304,17 +304,21 @@ public class EnemyAI : MonoBehaviour
                 gunMat.color = new Color(0.075f, 0.075f, 0.08f);
                 gunMat.SetFloat("_Glossiness", 0.3f);
                 var steelMat = new Material(Shader.Find("Standard"));
-                steelMat.color = new Color(0.12f, 0.12f, 0.13f);
+                steelMat.color = new Color(0.10f, 0.10f, 0.11f);
                 steelMat.SetFloat("_Glossiness", 0.45f);
 
                 var gunRoot = new GameObject("EnemyRifle");
                 gunRoot.transform.SetParent(root.transform, false);
-                gunRoot.transform.localPosition = new Vector3(0.11f, 1.20f, 0.22f);
-                gunRoot.transform.localRotation = Quaternion.Euler(14f, 18f, 0f);
+                // Held ACROSS the chest, not pointed at the camera: seen from
+                // the front a rifle that points at you is a grey wedge, and the
+                // thing that reads as a rifle at a glance is the horizontal
+                // line of it with the barrel sticking out past his shoulder.
+                gunRoot.transform.localPosition = new Vector3(0.02f, 1.14f, 0.30f);
+                gunRoot.transform.localRotation = Quaternion.Euler(0f, 90f, -14f);
                 SoldierPart(gunRoot.transform, "GunBody", PrimitiveType.Cube,
                             new Vector3(0f, 0f, 0f), new Vector3(0.06f, 0.10f, 0.34f), gunMat, 0f);
                 SoldierPart(gunRoot.transform, "GunBarrel", PrimitiveType.Cube,
-                            new Vector3(0f, 0.01f, 0.32f), new Vector3(0.032f, 0.032f, 0.32f), steelMat, 0f);
+                            new Vector3(0f, 0.01f, 0.36f), new Vector3(0.028f, 0.028f, 0.40f), steelMat, 0f);
                 SoldierPart(gunRoot.transform, "GunMag", PrimitiveType.Cube,
                             new Vector3(0f, -0.10f, 0.04f), new Vector3(0.045f, 0.15f, 0.09f), gunMat, 0f);
                 SoldierPart(gunRoot.transform, "GunStock", PrimitiveType.Cube,

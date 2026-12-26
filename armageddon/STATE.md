@@ -211,6 +211,12 @@
 - code47 turned the frozen soldier to face the player, which is also where he
   would be looking in a fight; the photograph was of his back before that.
 
+## code49 (the rifle across the chest)
+- Pointed at the camera, a box rifle is a grey wedge and reads as nothing. It
+  is held across the chest now - yaw ninety, muzzle dipped - so what shows is
+  the horizontal line of the weapon with the barrel past his shoulder. The
+  barrel is longer and darker than code48's.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.
