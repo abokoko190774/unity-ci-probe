@@ -368,8 +368,12 @@ public class EnemyAI : MonoBehaviour
                         if (walkClip == null) walkClip = cl;
                     }
             }
-            var animOnModel = m.GetComponentInChildren<Animator>();
-            if (animOnModel == null) animOnModel = m.AddComponent<Animator>();
+            var animOnModel = root.GetComponentInChildren<Animator>();
+            if (animOnModel == null)
+            {
+                var modelChild = root.transform.childCount > 0 ? root.transform.GetChild(0).gameObject : root;
+                animOnModel = modelChild.AddComponent<Animator>();
+            }
             ai.SetupAnim(animOnModel, walkClip);
         }
         spawned.Add(ai);
