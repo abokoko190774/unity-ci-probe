@@ -2,12 +2,17 @@
 // front of the owner, so every one of them is a string here and nothing else -
 // changing a name must never mean touching a scene, a model or a layout.
 //
-// Identity is carried three ways, cheapest first: a name over the head on the
-// pitch, an accent colour on the shared model (collar, belt, boots), and a card
-// with a portrait when the portraits land. The kit colour still says which team
-// a player is on; the accent says which player. That order matters - an accent
-// loud enough to compete with the kit would make a team unreadable at a glance,
-// which is the fault the accent exists to fix in the first place.
+// The stats are real now, and this is the only place they live. Each player has
+// a multiplier on his side's base top speed, acceleration and shot power, an
+// absolute turn rate in degrees per second, and his own skill dash. A multiplier
+// rather than an absolute number on purpose: the two sides keep the human/AI
+// difference the game already had, and the roster only shapes each side.
+//
+// The two trios are tuned to the same total with a different shape - your three
+// are quicker and turn faster, their three hit harder and turn slower. The
+// averages are within a few percent of each other on speed, acceleration and
+// shot; turning is the widest gap, which is why it is the first thing to look at
+// if one side starts feeling stronger.
 //
 // No real footballers, no real kits, no crests, no sponsor marks: invented
 // nicknames and invented faces only.
@@ -17,30 +22,54 @@ public static class Roster
     {
         public readonly string Name;      // what is over his head
         public readonly string Archetype; // what he is, in one word
-        public readonly string Move;      // his signature move, for the card
+        public readonly string Move;      // his signature move, for the card and the skill plate
         public readonly string Note;      // one line of what it means in play
         public readonly string Accent;    // his colour zone on the model
+        public readonly float Speed;      // multiplier on his side's top speed
+        public readonly float Accel;      // multiplier on his side's acceleration
+        public readonly float Shot;       // multiplier on his side's shot power
+        public readonly float Turn;       // degrees per second he can turn
+        public readonly float DashTime;   // his skill move, seconds
+        public readonly float DashCooldown;
+        public readonly float DashSpeed;  // m/s while dashing
 
-        public Entry(string name, string archetype, string move, string note, string accent)
+        public Entry(string name, string archetype, string move, string note, string accent,
+                     float speed, float accel, float shot, float turn,
+                     float dashTime, float dashCooldown, float dashSpeed)
         {
             Name = name; Archetype = archetype; Move = move; Note = note; Accent = accent;
+            Speed = speed; Accel = accel; Shot = shot; Turn = turn;
+            DashTime = dashTime; DashCooldown = dashCooldown; DashSpeed = dashSpeed;
         }
     }
 
+    // What a player gets when there is no roster entry: exactly the game as it
+    // was before the roster, so a missing entry can never make someone broken.
+    public static readonly Entry Default = new Entry("", "", "", "", "#ffffff",
+        1f, 1f, 1f, 240f, 0.32f, 1.1f, 10.5f);
+
     public static readonly Entry[] All =
     {
+        // Your three: quick, nimble, quicker to turn.
         new Entry("صاروخ", "سريع", "الانطلاقة",
-                  "بيسبق آخر مدافع، وضعيف في الالتحام", "#e8b23c"),
+                  "بيسبق آخر مدافع، وضعيف في الالتحام", "#e8b23c",
+                  1.15f, 1.15f, 1.00f, 300f, 0.30f, 1.20f, 10.5f),
         new Entry("حيطة", "سند", "التثبيت",
-                  "بيحتفظ بالكورة، وبطيء في اللف", "#c9622a"),
+                  "بيحتفظ بالكورة، وبطيء في اللف", "#c9622a",
+                  0.90f, 0.88f, 1.05f, 170f, 0.28f, 1.30f, 10.0f),
         new Entry("نحلة", "مراوغ", "الرقصة",
-                  "تحكم قريب، وبتتزق بسهولة", "#8a8f3c"),
+                  "تحكم قريب، وبتتزق بسهولة", "#8a8f3c",
+                  1.05f, 1.12f, 0.95f, 330f, 0.32f, 1.10f, 10.5f),
+        // Their three: heavier, harder shooting, slower to come round.
         new Entry("مطرقة", "مدمر", "الدفعة",
-                  "بيستعيد الكورة، وبيعمل أخطاء", "#8e2f2a"),
+                  "بيستعيد الكورة، وبيعمل أخطاء", "#8e2f2a",
+                  1.02f, 0.98f, 1.10f, 240f, 0.28f, 1.25f, 10.0f),
         new Entry("ثعلب", "مخادع", "الخدعة",
-                  "المهارة ليه، وأضعف تسديدة", "#7d3560"),
+                  "المهارة ليه، وأضعف تسديدة", "#7d3560",
+                  1.08f, 1.10f, 0.85f, 330f, 0.44f, 0.80f, 11.5f),
         new Entry("صخرة", "صندوق", "الصدمة",
-                  "قوي وبطيء، والأفضل في الهوا", "#9a6b34"),
+                  "قوي وبطيء، والأفضل في الهوا", "#9a6b34",
+                  0.92f, 0.85f, 1.05f, 210f, 0.26f, 1.35f, 9.5f),
     };
 
     public static int Count { get { return All.Length; } }
@@ -55,7 +84,7 @@ public static class Roster
 
     public static Entry For(int index)
     {
-        if (All.Length == 0) return null;
+        if (All.Length == 0) return Default;
         return All[((index % All.Length) + All.Length) % All.Length];
     }
 

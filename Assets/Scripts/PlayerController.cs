@@ -61,6 +61,23 @@ public class PlayerController : MonoBehaviour
     public int Slot { get { return slot; } }
     public int RosterIndex;
 
+    Roster.Entry stats;
+    public Roster.Entry Stats
+    {
+        get
+        {
+            if (stats == null) stats = Roster.For(RosterIndex);
+            return stats != null ? stats : Roster.Default;
+        }
+    }
+
+    // The roster shapes each side, it does not replace the human/AI difference:
+    // the base speed is still 6.0 for the player and 4.2 for the AI, and a
+    // player's multiplier is applied on top of his side's base.
+    float TopSpeed { get { return Speed * Stats.Speed; } }
+    float AiPace { get { return AiSpeed * Pace * Stats.Speed; } }
+    float LanePace { get { return LaneSpeed * Stats.Speed; } }
+
     public Vector3 FacingDir()
     {
         Vector3 v = rb != null ? Rb.GetVelocity(rb) : Vector3.zero;
@@ -137,9 +154,9 @@ public class PlayerController : MonoBehaviour
                     tz = game.ball.position.z > 0f ? -4.2f : 4.2f;
                 }
                 float dx = target - transform.position.x;
-                if (Mathf.Abs(dx) > 0.25f) vx = Mathf.Sign(dx) * AiSpeed * Pace;
+                if (Mathf.Abs(dx) > 0.25f) vx = Mathf.Sign(dx) * AiPace;
                 float dz = tz - transform.position.z;
-                if (Mathf.Abs(dz) > 0.12f) vz = Mathf.Sign(dz) * AiSpeed * Pace;
+                if (Mathf.Abs(dz) > 0.12f) vz = Mathf.Sign(dz) * AiPace;
                 float ballGap = GameBootstrap.Flat(game.ball.position - transform.position);
                 // The CPU hesitates before shooting, so a 3v3 cage stays winnable,
                 // and looks for a pass when a team mate is better placed.
@@ -156,15 +173,15 @@ public class PlayerController : MonoBehaviour
             bool steering = joy.sqrMagnitude > 0.03f;
             if (steering)
             {
-                vx = Mathf.Clamp(joy.x, -1f, 1f) * Speed;
-                vz = Mathf.Clamp(joy.y, -1f, 1f) * Speed;
+                vx = Mathf.Clamp(joy.x, -1f, 1f) * TopSpeed;
+                vz = Mathf.Clamp(joy.y, -1f, 1f) * TopSpeed;
             }
             else
             {
                 // Hands off the stick: he drifts back onto the ball's lane, so a
                 // beginner still finds himself near the play.
                 float dz = LaneTargetZ(true) - transform.position.z;
-                if (Mathf.Abs(dz) > 0.08f) vz = Mathf.Sign(dz) * Mathf.Min(LaneSpeed, Mathf.Abs(dz) * 6f);
+                if (Mathf.Abs(dz) > 0.08f) vz = Mathf.Sign(dz) * Mathf.Min(LanePace, Mathf.Abs(dz) * 6f);
             }
             if (Controls.ShootQueued) { Controls.ShootQueued = false; wantKick = true; }
             if (Controls.PassQueued) { Controls.PassQueued = false; wantPass = true; }
@@ -187,9 +204,9 @@ public class PlayerController : MonoBehaviour
                 float px = Mathf.Clamp(game.ball.position.x, -GameBootstrap.GoalLineX + 1f, GameBootstrap.GoalLineX - 1f);
                 float pz = Mathf.Clamp(game.ball.position.z, -GameBootstrap.FieldHalfWidth + 0.8f, GameBootstrap.FieldHalfWidth - 0.8f);
                 float pdx = px - transform.position.x;
-                if (Mathf.Abs(pdx) > 0.2f) vx = Mathf.Sign(pdx) * AiSpeed * 1.25f * Pace;
+                if (Mathf.Abs(pdx) > 0.2f) vx = Mathf.Sign(pdx) * AiPace * 1.25f;
                 float pdz = pz - transform.position.z;
-                if (Mathf.Abs(pdz) > 0.2f) vz = Mathf.Sign(pdz) * AiSpeed * 1.25f * Pace;
+                if (Mathf.Abs(pdz) > 0.2f) vz = Mathf.Sign(pdz) * AiPace * 1.25f;
             }
             else if (game.phase == "play")
             {
@@ -211,9 +228,9 @@ public class PlayerController : MonoBehaviour
                     tz = game.ball.position.z > 0f ? -4.2f : 4.2f;
                 }
                 float dx = target - transform.position.x;
-                if (Mathf.Abs(dx) > 0.35f) vx = Mathf.Sign(dx) * AiSpeed * 0.9f * Pace;
+                if (Mathf.Abs(dx) > 0.35f) vx = Mathf.Sign(dx) * AiPace * 0.9f;
                 float dz = tz - transform.position.z;
-                if (Mathf.Abs(dz) > 0.15f) vz = Mathf.Sign(dz) * AiSpeed * 0.8f * Pace;
+                if (Mathf.Abs(dz) > 0.15f) vz = Mathf.Sign(dz) * AiPace * 0.8f;
             }
         }
 
@@ -226,16 +243,16 @@ public class PlayerController : MonoBehaviour
             Vector2 jd = Controls.Joy;
             Vector3 d = jd.sqrMagnitude > 0.03f ? new Vector3(jd.x, 0f, jd.y).normalized : FacingDir();
             dashDir = d;
-            dashTimer = 0.32f;
-            dashCooldown = 1.1f;
+            dashTimer = Stats.DashTime;
+            dashCooldown = Stats.DashCooldown;
             if (Sfx.I != null) Sfx.I.Step();
             Debug.Log("SKILL dash dir=" + GameBootstrap.Fmt(dashDir));
         }
         if (dashTimer > 0f)
         {
             dashTimer -= dt;
-            vx = dashDir.x * 10.5f;
-            vz = dashDir.z * 10.5f;
+            vx = dashDir.x * Stats.DashSpeed;
+            vz = dashDir.z * Stats.DashSpeed;
         }
 
         Vector3 v = Rb.GetVelocity(rb);
@@ -245,7 +262,9 @@ public class PlayerController : MonoBehaviour
         // slower, and letting go of the stick is slower still, so he carries a
         // little of his own momentum into a turn and coasts to a stop.
         bool asking = Mathf.Abs(vx) > 0.01f || Mathf.Abs(vz) > 0.01f;
-        float accel = dashTimer > 0f ? 60f : (asking ? 21f : 13f);
+        // Per player now: صاروخ gets going in a stride, صخرة takes a moment to
+        // shift his weight. The dash still overrides both.
+        float accel = dashTimer > 0f ? 60f : (asking ? 21f : 13f) * Stats.Accel;
         v.x = Mathf.MoveTowards(v.x, vx, accel * dt);
         v.z = Mathf.MoveTowards(v.z, vz, accel * dt);
         if (wantJump && Grounded() && v.y < 0.5f) v.y = JumpSpeed;
@@ -327,7 +346,7 @@ public class PlayerController : MonoBehaviour
         }
 
         // A flat, hard shot: the ball stays low enough to go in under the bar.
-        float power = ai ? 4.2f : 6.2f;
+        float power = (ai ? 4.2f : 6.2f) * Stats.Shot;
         Vector3 impulse = new Vector3(dir.x * power, 0.32f, dir.z * power);
         game.ball.AddForce(impulse, ForceMode.Impulse);
         game.lastTouchPlayer = !ai;

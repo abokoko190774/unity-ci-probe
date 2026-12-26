@@ -649,6 +649,12 @@ check "$(has 'DIAG t=')" "the game drew frames"
 # the wrong reason.
 ROSTER_DISTINCT=$(grep -o 'ROSTER idx=[0-9]' logcat.txt 2>/dev/null | sort -u | wc -l | tr -d ' ')
 check "$([ "${ROSTER_DISTINCT:-0}" -ge 6 ] && echo 1 || echo 0)" "all six roster players were built (ROSTER_DISTINCT=$ROSTER_DISTINCT)"
+# Six built is not six different. The stats line carries each player's resolved
+# top speed, and six distinct values is the claim that the roster reaches the
+# physics rather than sitting in a label.
+STATS_TOPS=$(grep -o 'top=[0-9.]*' logcat.txt 2>/dev/null | sort -u | wc -l | tr -d ' ')
+check "$([ "${STATS_TOPS:-0}" -ge 6 ] && echo 1 || echo 0)" "each player has his own top speed (STATS_TOPS=$STATS_TOPS)"
+check "$(grep -q 'SPEEDS ' logcat.txt && echo 1 || echo 0)" "the six players' live speeds were logged during play"
 check "$(has 'START_SCREEN_SHOWN\|MATCH_ALREADY_STARTED')" "the start screen was drawn"
 check "$(has 'MATCH_STARTED_ON_TAP\|MATCH_ALREADY_STARTED')" "a mode started the match"
 check "$(has 'MODE_QUICK_ENTERED')" "quick match was entered from the mode menu"

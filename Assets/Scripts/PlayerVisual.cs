@@ -557,11 +557,17 @@ public class PlayerVisual : MonoBehaviour
             return;
         }
 
-        // Turn to face the way he is actually going, smoothly.
+        // Turn to face the way he is actually going, at his own maximum rate.
+        // This was one slerp factor for everybody, which is not a turn rate: a
+        // fixed fraction per frame turns a big angle fast and a small one slow,
+        // so "slow to turn" could not exist. A degrees-per-second cap means
+        // صخرة at 210 is visibly still coming round while نحلة at 330 has already
+        // planted his feet.
         Vector3 dir = controller.FacingDir();
         float targetYaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
-        model.transform.localRotation = Quaternion.Slerp(model.transform.localRotation,
-            Quaternion.Euler(0f, targetYaw, 0f), Mathf.Clamp01(Time.deltaTime * 12f));
+        float turnRate = controller.Stats != null ? controller.Stats.Turn : 240f;
+        model.transform.localRotation = Quaternion.RotateTowards(model.transform.localRotation,
+            Quaternion.Euler(0f, targetYaw, 0f), turnRate * Time.deltaTime);
 
         GameBootstrap g = GameBootstrap.I;
         if (g != null && g.celebrating && controller.IsAi == g.celebratePlayerTeam) Play("Throw");

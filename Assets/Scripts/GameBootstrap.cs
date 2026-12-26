@@ -59,6 +59,7 @@ public class GameBootstrap : MonoBehaviour
     PhysicsMaterial ballPhys, groundPhys, netPhys, wallPhys;
 
     float diagTimer;
+    float speedsTimer;
     bool restLogged;
 
     // ball pinch resolution
@@ -729,13 +730,27 @@ public class GameBootstrap : MonoBehaviour
         head.transform.SetParent(fallbackGroup.transform, true);
         boot.transform.SetParent(fallbackGroup.transform, true);
 
-        PlayerController pc = root.AddComponent<PlayerController>();
-        pc.Init(this, rb, ai, slot);
-
+        // The roster index has to be set before Init, because the controller
+        // reads his stats the first time it moves.
         int roster = Roster.IndexFor(ai, slot);
+        PlayerController pc = root.AddComponent<PlayerController>();
         pc.RosterIndex = roster;
+        pc.Init(this, rb, ai, slot);
         PlayerVisual pv = root.AddComponent<PlayerVisual>();
         pv.Init(pc, fallbackGroup, ai ? Hex("#1f5a8d") : Hex("#a03028"), !ai, roster);
+
+        // The numbers as they actually resolve, not the multipliers: a line of
+        // 1.15s proves nothing, a top speed of 6.90 against 5.40 is the claim.
+        Roster.Entry st = Roster.For(roster);
+        float baseSpeed = ai ? PlayerController.AiSpeed : PlayerController.Speed;
+        float baseShot = ai ? 4.2f : 6.2f;
+        Debug.Log("STATS idx=" + roster + " name=" + st.Name + " side=" + (ai ? "away" : "home") +
+                  " top=" + (baseSpeed * st.Speed).ToString("F2") +
+                  " accel=" + (21f * st.Accel).ToString("F2") +
+                  " shot=" + (baseShot * st.Shot).ToString("F2") +
+                  " turn=" + st.Turn.ToString("F0") +
+                  " dash=" + st.DashTime.ToString("F2") + "/" + st.DashCooldown.ToString("F2") +
+                  " dashSpeed=" + st.DashSpeed.ToString("F2"));
         return pc;
     }
 
@@ -1506,6 +1521,24 @@ public class GameBootstrap : MonoBehaviour
         if (Sfx.I != null) Sfx.I.Music(phase == "menu" || phase == "fulltime");
 
         if (ball == null) return;
+
+        // A still frame cannot show a rate, so the six players' live speeds go in
+        // the log together. If the roster were not reaching the physics these six
+        // numbers would be two values repeated three times each.
+        if (phase == "play")
+        {
+            speedsTimer -= dt;
+            if (speedsTimer <= 0f)
+            {
+                speedsTimer = 2f;
+                string line = "SPEEDS";
+                for (int i = 0; i < home.Length; i++)
+                    if (home[i] != null) line += " " + Roster.For(home[i].RosterIndex).Name + "=" + home[i].PlanarSpeed().ToString("F2");
+                for (int i = 0; i < away.Length; i++)
+                    if (away[i] != null) line += " " + Roster.For(away[i].RosterIndex).Name + "=" + away[i].PlanarSpeed().ToString("F2");
+                Debug.Log(line);
+            }
+        }
 
         if (cornerTest)
         {

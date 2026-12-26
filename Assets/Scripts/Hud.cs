@@ -621,7 +621,7 @@ public class Hud : MonoBehaviour
         DrawJoystick(w, h);
         DrawPlate(PassRect(w, h), Ui.PlateDark, Ui.IconChev, "PASS", passFlash > 0f, 0.34f, w, h);
         DrawPlate(ShootRect(w, h), Ui.PlateShoot, Ui.IconBall, "SHOOT", shootFlash > 0f, 0.42f, w, h);
-        DrawPlate(SkillRect(w, h), Ui.PlateDark, Ui.IconBolt, "SKILL", skillFlash > 0f, 0.40f, w, h);
+        DrawPlate(SkillRect(w, h), Ui.PlateDark, Ui.IconBolt, SkillLabel(g), skillFlash > 0f, 0.40f, w, h);
         DrawPressPill(w, h);
 
         DrawPauseButton(w, h);
@@ -870,6 +870,18 @@ public class Hud : MonoBehaviour
     // DrawPlayerNames, because it is per-frame state and a list that outlives the
     // frame would suppress every label after the first.
     readonly List<PlayerController> labeled = new List<PlayerController>();
+
+    // The skill move carries its owner's name now, because it is his: ثعلب's dash
+    // is longer and comes back sooner than anyone else's. It used to be a generic
+    // SKILL on every player's screen, which was honest when everyone dashed the
+    // same and is not honest now.
+    string SkillLabel(GameBootstrap g)
+    {
+        if (g == null || g.active == null) return "SKILL";
+        Roster.Entry who = Roster.For(g.active.RosterIndex);
+        if (who == null || string.IsNullOrEmpty(who.Move)) return "SKILL";
+        return who.Move;
+    }
 
     void DrawPlayerNames(GameBootstrap g, float w, float h)
     {
