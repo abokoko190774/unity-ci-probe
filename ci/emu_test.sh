@@ -744,6 +744,22 @@ echo "ANIM_WEIGHTS $ANIM_W"
 # And the pose itself, which is what the player actually saw: one bone on each side,
 # counted for distinct positions. A run cycle that advances its clock but never moves
 # a thigh is the fault, and this is the check that says so.
+# The stick and the movement have to agree. Parsed from the one-a-second line: the
+# world direction the stick produced, and the direction he actually moved. A control
+# that runs a man opposite to the stick reads as a mirrored dot product, so the check
+# is that at least half the samples with a pushed stick moved the way it pointed.
+AGREE=$(grep 'MIXAMO_ANIM side=home' logcat.txt 2>/dev/null | awk '
+  { mv=""; dl="";
+    for (i=1;i<=NF;i++) { if ($i ~ /^move=/) mv=substr($i,6); if ($i ~ /^delta=/) dl=substr($i,7) }
+    if (mv=="" || dl=="") next;
+    split(mv,a,","); split(dl,b,",");
+    m=sqrt(a[1]*a[1]+a[2]*a[2]); d=sqrt(b[1]*b[1]+b[2]*b[2]);
+    if (m<0.3 || d<0.05) next;
+    dot=(a[1]*b[1]+a[2]*b[2])/(m*d);
+    n++; if (dot>0.3) ok++ }
+  END { print (n>0) ? ok" "n : "0 0" }')
+echo "MOVE_AGREE $AGREE"
+check "$(printf '%s' "$AGREE" | awk '{split($0,p," "); print (p[1]>0 && p[1]>=p[2]*0.5)?1:0}')" "the man moved the way the stick pointed (MOVE_AGREE=$AGREE)"
 for SIDE in home away; do
   BONES=$(grep "MIXAMO_ANIM side=$SIDE" logcat.txt 2>/dev/null | grep -o 'bone=[-0-9.,]*' | sort -u | wc -l | tr -d ' ')
   check "$([ "${BONES:-0}" -ge 3 ] && echo 1 || echo 0)" "the $SIDE side's pose moved (${SIDE}_BONE_POSES=$BONES)"

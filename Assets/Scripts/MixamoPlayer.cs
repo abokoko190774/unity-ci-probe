@@ -80,6 +80,8 @@ public class MixamoPlayer : MonoBehaviour
     // not is a clip with no motion; a bone that moves is a body that moves, whatever
     // the numbers say. This is the fact the player actually reported.
     Transform probeBone;
+    GameObject modelRoot;
+    Vector3 lastProbePos;
     Renderer[] renderers;
 
     public void Init(PlayerController controller, bool away, bool face, int roster)
@@ -101,6 +103,7 @@ public class MixamoPlayer : MonoBehaviour
         if (remy == null) return;
         GameObject model = Instantiate(remy, transform);
         model.name = "Model";
+        modelRoot = model;
         model.transform.localRotation = Quaternion.Euler(0f, faceRight ? 90f : -90f, 0f);
         // Scale varies a little per man so two bodies do not read as one clone army,
         // and every one of them is exactly HumanHeight tall so the collider matches.
@@ -338,6 +341,22 @@ public class MixamoPlayer : MonoBehaviour
         // the graph is being fed. If t never moves the graph is not advancing; if t
         // moves and the pose does not, the clip is static; if spd is zero, nothing is
         // ever asking for a locomotion clip.
+        // The body turns to face the way he is actually going. This yaw used to be set
+        // once at spawn and never touched again, so every man on both sides faced the
+        // same fixed way however he ran: the reported "all the players move in one
+        // direction". A body that faces one way while its position goes another cannot
+        // read as running, whatever the run cycle is doing.
+        if (modelRoot != null && pc != null)
+        {
+            Vector3 face = pc.FacingDir();
+            face.y = 0f;
+            if (face.sqrMagnitude > 0.01f)
+            {
+                float yaw = Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg;
+                modelRoot.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            }
+        }
+
         animLog -= dt;
         // Both sides, one man each. Everything looked at so far was the controlled
         // player, and the CPU bodies looked just as frozen, but nobody had proved it:
@@ -358,7 +377,21 @@ public class MixamoPlayer : MonoBehaviour
                       " playing=" + graph.IsPlaying() +
                       " animOn=" + (anim != null && anim.enabled) +
                       " avatar=" + (anim != null && anim.avatar != null) +
-                      " pos=" + transform.position.x.ToString("F2") + "," + transform.position.z.ToString("F2"));
+                      " pos=" + transform.position.x.ToString("F2") + "," + transform.position.z.ToString("F2") +
+                      // The control question, on the same line: what the stick says, where
+                      // the camera points, the world direction that becomes, where he
+                      // actually went in the last second, and which way his body faces.
+                      // If the stick and the delta disagree, or the body and the delta
+                      // disagree, the animation is the symptom and this is the disease.
+                      " stick=" + Controls.Joy.x.ToString("F2") + "," + Controls.Joy.y.ToString("F2") +
+                      " camyaw=" + (GameBootstrap.I != null && GameBootstrap.I.cam != null
+                                    ? GameBootstrap.I.cam.transform.eulerAngles.y.ToString("F0") : "0") +
+                      " move=" + PlayerController.JoyWorld().x.ToString("F2") + "," +
+                                 PlayerController.JoyWorld().z.ToString("F2") +
+                      " delta=" + (transform.position.x - lastProbePos.x).ToString("F2") + "," +
+                                  (transform.position.z - lastProbePos.z).ToString("F2") +
+                      " face=" + (pc != null ? pc.FacingDir().x.ToString("F2") + "," + pc.FacingDir().z.ToString("F2") : "none"));
+            lastProbePos = transform.position;
         }
     }
 
