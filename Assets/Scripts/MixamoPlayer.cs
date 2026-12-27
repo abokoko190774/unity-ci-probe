@@ -383,6 +383,15 @@ public class MixamoPlayer : MonoBehaviour
                       // actually went in the last second, and which way his body faces.
                       // If the stick and the delta disagree, or the body and the delta
                       // disagree, the animation is the symptom and this is the disease.
+                      // Degrees, not vectors: a body running backwards is a 180 that
+                      // is obvious in degrees and invisible in a sign you have to read
+                      // twice. All three angles are measured at the same instant as the
+                      // delta they are compared with.
+                      " faceDeg=" + (modelRoot != null ? modelRoot.transform.eulerAngles.y.ToString("F0") : "-1") +
+                      " velDeg=" + (pc != null && pc.VelocityDir().sqrMagnitude > 0.01f
+                                    ? (Mathf.Atan2(pc.VelocityDir().x, pc.VelocityDir().z) * Mathf.Rad2Deg).ToString("F0") : "-999") +
+                      " dltDeg=" + (new Vector3(transform.position.x - lastProbePos.x, 0f, transform.position.z - lastProbePos.z).sqrMagnitude > 0.01f
+                                    ? (Mathf.Atan2(transform.position.x - lastProbePos.x, transform.position.z - lastProbePos.z) * Mathf.Rad2Deg).ToString("F0") : "-999") +
                       " stick=" + Controls.Joy.x.ToString("F2") + "," + Controls.Joy.y.ToString("F2") +
                       " camyaw=" + (GameBootstrap.I != null && GameBootstrap.I.cam != null
                                     ? GameBootstrap.I.cam.transform.eulerAngles.y.ToString("F0") : "0") +

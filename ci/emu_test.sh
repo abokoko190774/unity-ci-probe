@@ -283,17 +283,30 @@ for DIR in up down left right; do
   adb shell input swipe "$J_X" "$J_Y" "$X2" "$Y2" 2200 &
   SWPID=$!
   sleep 1.4
-  DOT=$(cat "$LCF" | grep 'MIXAMO_ANIM side=home' | tail -1 | awk '
-    { mv=""; dl="";
-      for (i=1;i<=NF;i++) { if ($i ~ /^move=/) mv=substr($i,6); if ($i ~ /^delta=/) dl=substr($i,7) }
-      if (mv=="" || dl=="") { print "none"; next }
+  # Three numbers, all measured at the same instant: the dot product of the direction
+  # the stick produced and the direction he actually travelled, the body's facing in
+  # degrees, and the travel direction in degrees. A body running backwards is a 180 in
+  # the last two, which is a number rather than a sign to be read twice.
+  SAMPLE=$(cat "$LCF" | grep 'MIXAMO_ANIM side=home' | tail -1 | awk '
+    { mv=""; dl=""; fd=""; dd="";
+      for (i=1;i<=NF;i++) {
+        if ($i ~ /^move=/) mv=substr($i,6);
+        if ($i ~ /^delta=/) dl=substr($i,7);
+        if ($i ~ /^faceDeg=/) fd=substr($i,9);
+        if ($i ~ /^dltDeg=/) dd=substr($i,8) }
+      if (mv=="" || dl=="") { print "none -1 -1"; next }
       split(mv,a,","); split(dl,b,",");
       m=sqrt(a[1]*a[1]+a[2]*a[2]); d=sqrt(b[1]*b[1]+b[2]*b[2]);
-      if (m<0.3 || d<0.02) { print "short"; next }
-      printf "%.2f", (a[1]*b[1]+a[2]*b[2])/(m*d) }')
+      if (m<0.3 || d<0.02) { print "short " fd " " dd; next }
+      dot=(a[1]*b[1]+a[2]*b[2])/(m*d);
+      if (fd=="" || fd+0 <= -900 || dd+0 <= -900) { printf "%.2f -1 -1\n", dot; next }
+      diff=fd-dd; while (diff>180) diff-=360; while (diff<-180) diff+=360; if (diff<0) diff=-diff;
+      printf "%.2f %.0f %.0f %.0f\n", dot, fd, dd, diff }')
+  DOT=$(printf '%s' "$SAMPLE" | awk '{print $1}')
+  FACE_DIFF=$(printf '%s' "$SAMPLE" | awk '{print ($4=="")?-1:$4}')
   wait $SWPID 2>/dev/null || true
   sleep 0.4
-  echo "STICK_TEST dir=$DIR dot=$DOT"
+  echo "STICK_TEST dir=$DIR dot=$DOT faceDiff=$FACE_DIFF sample=$SAMPLE"
 done
 wait $SRPID 2>/dev/null || true
 adb pull /sdcard/turn.mp4 frames/turn.mp4 >/dev/null 2>&1
@@ -816,6 +829,12 @@ check "$(printf '%s' "$AGREE" | awk '{split($0,p," "); print (p[1]>0 && p[1]>=p[
 STICK_PASS=$(grep -o 'STICK_TEST dir=[a-z]* dot=[-0-9.]*' "$RUNLOG" 2>/dev/null | awk -F= '{ if ($3+0 >= 0.5) n++ } END { print n+0 }')
 echo "STICK_SWEEP $STICK_PASS of 4"
 check "$([ "${STICK_PASS:-0}" -ge 3 ] && echo 1 || echo 0)" "the stick moved the man the way it pointed in the four direction sweep ($STICK_PASS of 4)"
+# And the body faces the way it travels. Compared in degrees at the same instant, with
+# the wrap handled, because the one case that disagreed in the first sweep was a body
+# reported at +x while travelling -x, and that has to be either fixed or explained.
+FACE_PASS=$(grep -o 'STICK_TEST dir=[a-z]* dot=[-0-9.]* faceDiff=[-0-9]*' "$RUNLOG" 2>/dev/null | awk -F'faceDiff=' '{ if ($2+0 >= 0 && $2+0 <= 60) n++ } END { print n+0 }')
+echo "FACE_SWEEP $FACE_PASS of 4"
+check "$([ "${FACE_PASS:-0}" -ge 3 ] && echo 1 || echo 0)" "the body faced the way it travelled in the four direction sweep ($FACE_PASS of 4)"
 for SIDE in home away; do
   BONES=$(grep "MIXAMO_ANIM side=$SIDE" logcat.txt 2>/dev/null | grep -o 'bone=[-0-9.,]*' | sort -u | wc -l | tr -d ' ')
   check "$([ "${BONES:-0}" -ge 3 ] && echo 1 || echo 0)" "the $SIDE side's pose moved (${SIDE}_BONE_POSES=$BONES)"

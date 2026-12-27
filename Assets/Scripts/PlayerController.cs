@@ -113,6 +113,17 @@ public class PlayerController : MonoBehaviour
         return ai ? new Vector3(-1f, 0f, 0f) : new Vector3(1f, 0f, 0f);
     }
 
+    // The instantaneous direction of travel, or zero when he is not moving. Kept
+    // separate from FacingDir() so a log can compare the body's angle, the velocity's
+    // angle and the average movement over the sample without any of them standing in
+    // for another.
+    public Vector3 VelocityDir()
+    {
+        Vector3 v = rb != null ? Rb.GetVelocity(rb) : Vector3.zero;
+        v.y = 0f;
+        return v.sqrMagnitude > 0.04f ? v.normalized : Vector3.zero;
+    }
+
     public float PlanarSpeed()
     {
         if (rb == null) return 0f;
