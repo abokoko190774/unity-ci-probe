@@ -361,11 +361,13 @@ public class GameBootstrap : MonoBehaviour
 
         shadowMat = NewMat(Hex("#080813"), 0.0f);
         wallMat = NewMat(Hex("#1d1b28"), 0.35f);
-        // Two floor tones, both warm and both dark, and both glossy: the streaks
-        // the lights draw across a floor at 0.3-0.4 smoothness are most of what
-        // makes a still frame look lit rather than filled in.
-        courtMat = NewMat(floorBase, 0.34f);
-        courtMat2 = NewMat(floorStripe, 0.38f);
+        // Two floor tones, both dark. The gloss is low: at 0.34 smoothness a dark
+        // floor at this grazing angle catches the key across its whole width and the
+        // navy comes back a milky slate, which is what the 4:20pm frame showed. A
+        // little sheen still draws the light streaks, and the specular highlight is
+        // now a highlight instead of a wash over the entire pitch.
+        courtMat = NewMat(floorBase, 0.10f);
+        courtMat2 = NewMat(floorStripe, 0.12f);
         fenceMat = NewMat(Hex("#1d1b28"), 0.55f);
         fenceTopMat = NewMat(Hex("#c97c3d"), 0.60f);
         baseMat = NewMat(Hex("#080813"), 0.10f);

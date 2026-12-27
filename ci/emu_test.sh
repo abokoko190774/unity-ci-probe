@@ -675,6 +675,11 @@ echo "=== CHECKS ==="
 FAILS=0
 check() { if [ "$1" = "1" ]; then echo "PASS $2"; else echo "FAIL $2"; FAILS=$((FAILS + 1)); fi; }
 has() { grep -q "$1" "$RUNLOG" && echo 1 || echo 0; }
+# Lines the game writes go to logcat.txt. A check that greps the run log for a
+# line the game never writes to it fails for the wrong reason: that is what the
+# three model checks did on the 4:32pm run, with every one of those lines sitting
+# in logcat.txt at the time.
+haslog() { grep -q "$1" logcat.txt 2>/dev/null && echo 1 || echo 0; }
 hasnt() { grep -q "$1" "$RUNLOG" && echo 0 || echo 1; }
 
 check "$(has 'BOOTED after\|BOOTED_ON_RETRY')" "the game booted"
@@ -717,9 +722,17 @@ check "$(has 'CORNER_TEST_RESULT')" "the corner test reported"
 # The sock toggle and the SHADOW_ON marker belonged to the primitive body, which the
 # Mixamo character replaced. A check that tests a feature nobody ships is a check that
 # fails for the wrong reason, so it now tests the thing that is actually on the pitch.
-check "$(has 'MIXAMO_ASSETS remy=True')" "the real player model loaded"
-check "$(has 'MIXAMO_MATS submeshes=')" "the kit materials were built against the model's parts"
-check "$(has 'CONTACT_SHADOW built=True')" "every player has a contact shadow"
+check "$(haslog 'MIXAMO_ASSETS remy=True')" "the real player model loaded"
+check "$(haslog 'MIXAMO_ASSETS clipsFound=12 slotsFilled=6')" "all six animation clips were filled"
+# Seven parts, not one: Remy is seven separate meshes and colouring only the first
+# is what left every man one colour. Counted by distinct part name so a run where
+# the model came back as a single mesh cannot pass this.
+PARTS=$(grep -o 'MIXAMO_MATS part=[A-Za-z]*' logcat.txt 2>/dev/null | sed 's/.*part=//' | sort -u | wc -l | tr -d ' ')
+check "$([ "${PARTS:-0}" -ge 7 ] && echo 1 || echo 0)" "the kit was built against the model's seven parts (PARTS=$PARTS)"
+check "$(haslog 'MIXAMO_MATS part=Tops submeshes=1 0:shirt')" "the shirt took the kit colour"
+check "$(haslog 'MIXAMO_MATS part=Bottoms submeshes=1 0:shorts')" "the shorts took the kit colour"
+check "$(haslog 'CONTACT_SHADOW built=True')" "every player has a contact shadow"
+check "$(grep -q 'NullReferenceException' logcat.txt && echo 0 || echo 1)" "the run raised no NullReferenceException"
 check "$(has 'SFX_MUSIC on=True')" "the menu music started"
 check "$(has 'SFX_MUSIC on=False')" "the music stopped for the match"
 check "$(has 'crowd=True')" "the crowd bed was running during play"
