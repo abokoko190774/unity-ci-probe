@@ -281,9 +281,14 @@ for DIR in up down left right; do
   # line. A single line taken near the start of a push carries the previous second's
   # travel with the new direction, which reads as a mirrored control when nothing is
   # mirrored: up came back -0.32 while every move= on those lines was correct.
+  # The window is keyed to THIS push: everything logged after the push started and
+  # nothing before it. A shared tail-N window let two different pushes read the same
+  # lines, which is why left and right came back byte for byte identical, and a row
+  # that repeats another row is a measurement fault, not a result.
+  N0=$(grep -c 'MIXAMO_ANIM side=home' "$LCF" 2>/dev/null || echo 0)
   adb shell input swipe "$J_X" "$J_Y" "$X2" "$Y2" 2600
   sleep 0.3
-  SAMPLE=$(cat "$LCF" | grep 'MIXAMO_ANIM side=home' | tail -10 | awk '
+  SAMPLE=$(tail -n +$((N0 + 1)) "$LCF" | grep 'MIXAMO_ANIM side=home' | awk '
     { mv=""; ps=""; st=""; fd="";
       for (i=1;i<=NF;i++) {
         if ($i ~ /^move=/) mv=substr($i,6);
@@ -837,6 +842,12 @@ check "$(printf '%s' "$AGREE" | awk '{split($0,p," "); print (p[1]>0 && p[1]>=p[
 # Three of four is allowed only because a man can be tackled mid-sweep; two is not.
 STICK_PASS=$(grep -o 'STICK_TEST dir=[a-z]* dot=[-0-9.]*' "$RUNLOG" 2>/dev/null | awk -F= '{ if ($3+0 >= 0.5) n++ } END { print n+0 }')
 echo "STICK_SWEEP $STICK_PASS of 4"
+# Two pushes cannot produce the same row. If they do, the sampler read the same lines
+# twice and every number in those rows is meaningless, so the run fails on that alone
+# rather than waiting for a person to notice two matching lines.
+DUP_ROWS=$(grep -o 'STICK_TEST .*' "$RUNLOG" 2>/dev/null | sed 's/^STICK_TEST //' | sort | uniq -d | wc -l | tr -d ' ')
+echo "STICK_ROWS_DISTINCT $([ "${DUP_ROWS:-0}" -eq 0 ] && echo yes || echo no) duplicates=$DUP_ROWS"
+check "$([ "${DUP_ROWS:-0}" -eq 0 ] && echo 1 || echo 0)" "every push produced its own sample ($DUP_ROWS repeated rows)"
 check "$([ "${STICK_PASS:-0}" -ge 3 ] && echo 1 || echo 0)" "the stick moved the man the way it pointed in the four direction sweep ($STICK_PASS of 4)"
 # And the body faces the way it travels. Compared in degrees at the same instant, with
 # the wrap handled, because the one case that disagreed in the first sweep was a body
