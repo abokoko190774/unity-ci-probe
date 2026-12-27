@@ -714,9 +714,12 @@ check "$(has 'FOCUS_OK\|FOCUS_REGAINED')" "the game had focus when it was photog
 check "$(hasnt 'FOCUS_UNRECOVERED')" "focus was never lost for good"
 check "$(has 'rested=[1-9]')" "the net held the ball at least once (rested=N)"
 check "$(has 'CORNER_TEST_RESULT')" "the corner test reported"
-check "$(has 'SOCKS_ON_SHOWN')" "the sock toggle built and showed the socks"
-check "$(hasnt 'SOCKS_TOGGLE_FAILED')" "the sock toggle did not fail"
-check "$(has 'SHADOW_ON')" "the contact shadow was built"
+# The sock toggle and the SHADOW_ON marker belonged to the primitive body, which the
+# Mixamo character replaced. A check that tests a feature nobody ships is a check that
+# fails for the wrong reason, so it now tests the thing that is actually on the pitch.
+check "$(has 'MIXAMO_ASSETS remy=True')" "the real player model loaded"
+check "$(has 'MIXAMO_MATS submeshes=')" "the kit materials were built against the model's parts"
+check "$(has 'CONTACT_SHADOW built=True')" "every player has a contact shadow"
 check "$(has 'SFX_MUSIC on=True')" "the menu music started"
 check "$(has 'SFX_MUSIC on=False')" "the music stopped for the match"
 check "$(has 'crowd=True')" "the crowd bed was running during play"

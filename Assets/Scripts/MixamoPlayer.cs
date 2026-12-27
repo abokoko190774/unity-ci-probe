@@ -34,18 +34,32 @@ public class MixamoPlayer : MonoBehaviour
         remy = Resources.Load<GameObject>("characters/Remy_Mesh");
         AnimationClip[] all = Resources.LoadAll<AnimationClip>("anims");
         clips = new AnimationClip[6];
-        for (int i = 0; i < all.Length; i++)
+        // Unity names a clip after the animation inside the FBX, not after the file,
+        // so a name filter on "remy" matched nothing and every slot stayed empty.
+        // Two passes: Remy's clips first, then anything else that fits the slot, so a
+        // rename cannot empty the rig again.
+        for (int pass = 0; pass < 2; pass++)
         {
-            string n = all[i].name.ToLower();
-            if (!n.Contains("remy")) continue;   // Remy drives the rig; BigVegas shares it
-            int slot = -1;
-            if (n.Contains("idle")) slot = 0;
-            else if (n.Contains("jog")) slot = 1;
-            else if (n.Contains("sprint")) slot = 2;
-            else if (n.Contains("kick")) slot = 3;
-            else if (n.Contains("jump")) slot = 4;
-            else if (n.Contains("victory")) slot = 5;
-            if (slot >= 0 && clips[slot] == null) clips[slot] = all[i];
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] == null) continue;
+                string n = all[i].name.ToLower();
+                bool remy = n.Contains("remy");
+                if (pass == 0 && !remy) continue;
+                if (pass == 1 && remy) continue;
+                int slot = -1;
+                if (n.Contains("idle")) slot = 0;
+                else if (n.Contains("jog")) slot = 1;
+                else if (n.Contains("sprint")) slot = 2;
+                else if (n.Contains("kick")) slot = 3;
+                else if (n.Contains("jump")) slot = 4;
+                else if (n.Contains("victory")) slot = 5;
+                if (slot >= 0 && clips[slot] == null)
+                {
+                    clips[slot] = all[i];
+                    Debug.Log("MIXAMO_CLIP slot=" + slot + " name=" + all[i].name);
+                }
+            }
         }
         int have = 0;
         for (int i = 0; i < clips.Length; i++) if (clips[i] != null) have++;
@@ -140,6 +154,7 @@ public class MixamoPlayer : MonoBehaviour
         Collider c = q.GetComponent<Collider>();
         if (c != null) Destroy(c);
         q.name = "ContactShadow";
+        Debug.Log("CONTACT_SHADOW built=True who=" + gameObject.name);
         q.transform.SetParent(transform, false);
         q.transform.localPosition = new Vector3(0f, -GameBootstrap.HumanHeight * 0.47f, 0f);
         q.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
@@ -182,14 +197,17 @@ public class MixamoPlayer : MonoBehaviour
         if (mesh == null) { Debug.Log("MIXAMO_NO_MESH"); return; }
         int n = mesh.subMeshCount;
         Material[] mats = new Material[n];
+        Material[] imported = skin.sharedMaterials;
         string map = "";
         for (int i = 0; i < n; i++)
         {
             int tris = -1;
             try { tris = mesh.GetSubMesh(i).indexCount / 3; }
             catch { tris = -1; }
+            string slot = (imported != null && i < imported.Length && imported[i] != null)
+                ? imported[i].name.ToLower() : "";
             string role;
-            Color c = RoleColour(tris, out role);
+            Color c = RoleColour(slot, tris, out role);
             // Standard, not a rim shader. A fresnel edge on a twenty pixel player
             // reads as a neon halo, which is the cheap look, and it costs a pass on
             // fourteen of them. The edge that separates a dark shirt from a dark floor
@@ -201,7 +219,7 @@ public class MixamoPlayer : MonoBehaviour
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", role == "boots" ? 0.55f : 0.12f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
             mats[i] = m;
-            map += " " + i + ":" + role + "(" + tris + ")";
+            map += " " + i + ":" + role + "[" + slot + "]" + tris;
         }
         skin.sharedMaterials = mats;
         Debug.Log("MIXAMO_MATS submeshes=" + n + map);
@@ -209,17 +227,24 @@ public class MixamoPlayer : MonoBehaviour
 
     // Every part is identified by its triangle count, which is the only stable name a
     // material-less import leaves. The numbers are from the archive's own README.
-    Color RoleColour(int tris, out string role)
+    // The imported material's own name is the reliable label: Topmat is the shirt,
+    // Bottommat the shorts, Bodymat the skin, Shoesmat the boots. The triangle counts
+    // from the archive's README are the fallback if a name ever comes through empty.
+    Color RoleColour(string slot, int tris, out string role)
     {
-        Color accent = Roster.AccentFor(rosterIndex);
+        if (slot.Contains("top")) { role = "shirt"; return Roster.Shirt(rosterIndex, isAway); }
+        if (slot.Contains("bottom")) { role = "shorts"; return Roster.Shorts(rosterIndex, isAway); }
+        if (slot.Contains("body")) { role = "body"; return Hex("#d9a882"); }
+        if (slot.Contains("shoe") || slot.Contains("boot")) { role = "boots"; return Hex("#14100e"); }
+        if (slot.Contains("hair")) { role = "hair"; return Hex("#1b1410"); }
+        if (slot.Contains("lash") || slot.Contains("eye")) { role = "face"; return Hex("#120e0c"); }
+
         if (tris == TrisBody) { role = "body"; return Hex("#d9a882"); }
         if (tris == TrisShirt) { role = "shirt"; return Roster.Shirt(rosterIndex, isAway); }
         if (tris == TrisShorts) { role = "shorts"; return Roster.Shorts(rosterIndex, isAway); }
         if (tris == TrisBoots) { role = "boots"; return Hex("#14100e"); }
         if (tris == TrisHair) { role = "hair"; return Hex("#1b1410"); }
         if (tris == TrisEyes || tris == TrisLashes) { role = "face"; return Hex("#120e0c"); }
-        // Unknown part: treat it as kit so a wrong guess still looks like a footballer
-        // rather than a bare body.
         role = "other";
         return Color.Lerp(kit, Color.black, 0.15f);
     }

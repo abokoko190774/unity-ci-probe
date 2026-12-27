@@ -48,14 +48,12 @@ public class Env : MonoBehaviour
         // The pitch is a designed turf texture, not a tinted photograph: the
         // court is eight 3 m panels, so one tile across each panel makes 1.5 m
         // mowing stripes that line up from panel to panel.
-        if (pitch != null)
-        {
-            pitch.filterMode = FilterMode.Trilinear;
-            Apply(g.courtMat, pitch, new Vector2(1f, 6f));
-            Apply(g.courtMat2, pitch, new Vector2(1f, 6f));
-            g.courtMat.color = Color.white;
-            g.courtMat2.color = new Color(0.90f, 0.90f, 0.90f);
-        }
+        // The palette owns the floor. The turf photograph was setting both court
+        // materials to near-white and multiplying its own warm grey over them, which
+        // erased the navy the whole colour language is built on: the frames came back
+        // with a pale mauve pitch and a pale minimap. The floor is now the two palette
+        // tones and the stripe geometry, with no photograph on top of it.
+        Debug.Log("ENV_FLOOR texture=skipped colours=palette pitchLoaded=" + (pitch != null));
         if (netTex != null)
         {
             netTex.filterMode = FilterMode.Trilinear;
@@ -69,13 +67,6 @@ public class Env : MonoBehaviour
             // Outside the cage only. The court itself is turf above; if the turf
             // failed to load this keeps the pitch from reading as a flat colour.
             Apply(g.baseMat, asphalt, new Vector2(6f, 6f));
-            if (pitch == null)
-            {
-                Apply(g.courtMat, asphalt, new Vector2(4f, 3f));
-                Apply(g.courtMat2, asphalt, new Vector2(4f, 3f));
-                g.courtMat.color = new Color(0.86f, 0.89f, 0.95f);
-                g.courtMat2.color = new Color(0.92f, 0.95f, 1f);
-            }
         }
         if (concrete != null)
         {

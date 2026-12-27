@@ -19,7 +19,12 @@ public class MixamoImport : AssetPostprocessor
 
         // No materials, no textures. The kit colour comes from materials built at
         // runtime against the submesh list, not from the texture maps.
-        mi.materialImportMode = ModelImporterMaterialImportMode.None;
+        // Materials by description, not ImportStandard: the description carries the
+        // slot names (Topmat, Bottommat, Bodymat, Shoesmat) which is how the kit is
+        // recoloured, and it does not drag the embedded PNG maps in with it. With no
+        // materials at all Unity collapsed Remy's seven parts into one submesh and the
+        // whole man got one colour.
+        mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
 
         mi.animationType = ModelImporterAnimationType.Human;
         mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
