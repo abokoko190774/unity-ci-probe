@@ -1,3 +1,5 @@
+using UnityEngine;
+
 // The six players. Provisional: the names are a straw man main is putting in
 // front of the owner, so every one of them is a string here and nothing else -
 // changing a name must never mean touching a scene, a model or a layout.
