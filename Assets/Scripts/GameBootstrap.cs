@@ -896,6 +896,20 @@ public class GameBootstrap : MonoBehaviour
         // which is the dead look. Sky above in dark blue, a very dark brown ground
         // below for the bounce off the pitch, and a neutral band between them: the
         // unlit side now has shape without a second light.
+        // A third light, cool, from behind the players relative to the camera, casting
+        // nothing. The key lights the front; the failure is the back of a dark shirt
+        // merging into a dark floor, so the edge has to be drawn on the unlit side by a
+        // light from the opposite direction. Cool and not warm, or it just adds to the
+        // key and the silhouettes stay where they were. It is aimed slightly off axis so
+        // it reads as a floodlight in the stand rather than a perfect halo.
+        GameObject rim = new GameObject("Rim Light");
+        Light r = rim.AddComponent<Light>();
+        r.type = LightType.Directional;
+        r.intensity = 0.42f;
+        r.color = Hex("#8fc0ff");
+        r.shadows = LightShadows.None;
+        rim.transform.rotation = Quaternion.Euler(22f, 12f, 0f);
+
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
         RenderSettings.ambientSkyColor = Hex("#101d3a");
         RenderSettings.ambientEquatorColor = Hex("#161422");
@@ -905,6 +919,10 @@ public class GameBootstrap : MonoBehaviour
         RenderSettings.fogColor = Hex("#0a1020");
         RenderSettings.fogStartDistance = 20f;
         RenderSettings.fogEndDistance = 62f;
+        Debug.Log("RIM light=" + ColorUtility.ToHtmlStringRGB(r.color) +
+                  " intensity=" + r.intensity.ToString("F2") +
+                  " shadows=" + (r.shadows != LightShadows.None) +
+                  " dir=" + r.transform.forward.ToString("F2"));
         Debug.Log("FLOOR variant=" + (brownFloor ? "brown" : "navy") +
                   " base=" + ColorUtility.ToHtmlStringRGB(courtMat.color) +
                   " stripe=" + ColorUtility.ToHtmlStringRGB(courtMat2.color) +
