@@ -1,0 +1,241 @@
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+// The player character: a Mixamo model on a Unity Humanoid rig, animated by real
+// clips through a Playable graph.
+//
+// Materials are built here, not imported: the FBX comes in with no materials and no
+// textures, and each submesh is identified by its triangle count against the numbers
+// in the archive's README. That is why the kit can be recoloured per player without
+// a texture map, and why the import carries no images at all.
+public class MixamoPlayer : MonoBehaviour
+{
+    // Remy's parts, from README_meshes.txt: 7 parts, 6 materials, 24,323 triangles.
+    const int TrisBody = 9220;
+    const int TrisShirt = 3081;
+    const int TrisShorts = 3208;
+    const int TrisBoots = 4592;
+    const int TrisHair = 3111;
+    const int TrisEyes = 1040;
+    const int TrisLashes = 71;
+
+    static bool tried;
+    static bool ready;
+    static GameObject remy;
+    static AnimationClip[] clips;   // idle, jog, sprint, kick, jump, victory
+
+    public static bool Available { get { return EnsureAssets(); } }
+
+    static bool EnsureAssets()
+    {
+        if (tried) return ready;
+        tried = true;
+        remy = Resources.Load<GameObject>("characters/Remy_Mesh");
+        AnimationClip[] all = Resources.LoadAll<AnimationClip>("anims");
+        clips = new AnimationClip[6];
+        for (int i = 0; i < all.Length; i++)
+        {
+            string n = all[i].name.ToLower();
+            if (!n.Contains("remy")) continue;   // Remy drives the rig; BigVegas shares it
+            int slot = -1;
+            if (n.Contains("idle")) slot = 0;
+            else if (n.Contains("jog")) slot = 1;
+            else if (n.Contains("sprint")) slot = 2;
+            else if (n.Contains("kick")) slot = 3;
+            else if (n.Contains("jump")) slot = 4;
+            else if (n.Contains("victory")) slot = 5;
+            if (slot >= 0 && clips[slot] == null) clips[slot] = all[i];
+        }
+        int have = 0;
+        for (int i = 0; i < clips.Length; i++) if (clips[i] != null) have++;
+        ready = remy != null;
+        Debug.Log("MIXAMO_ASSETS remy=" + (remy != null) + " clipsFound=" + all.Length +
+                  " slotsFilled=" + have +
+                  " idle=" + (clips[0] != null) + " jog=" + (clips[1] != null) +
+                  " sprint=" + (clips[2] != null) + " kick=" + (clips[3] != null) +
+                  " jump=" + (clips[4] != null) + " victory=" + (clips[5] != null));
+        return ready;
+    }
+
+    PlayerController pc;
+    Color kit;
+    bool faceRight;
+    int rosterIndex;
+    Animator anim;
+    PlayableGraph graph;
+    AnimationMixerPlayable mixer;
+    AnimationClipPlayable[] plays;
+    float[] weight;
+    int action = -1;
+    float actionUntil;
+    Renderer[] renderers;
+
+    public void Init(PlayerController controller, Color kitColour, bool face, int roster)
+    {
+        pc = controller;
+        kit = kitColour;
+        faceRight = face;
+        rosterIndex = roster;
+        Roster.Entry who = Roster.For(roster);
+        Debug.Log("ROSTER idx=" + roster + " name=" + (roster < 0 ? "الجون" : (who != null ? who.Name : "")) +
+                  " archetype=" + (who != null ? who.Archetype : "") +
+                  " zone=" + (who != null ? who.Accent : "#ffffff"));
+        Load();
+    }
+
+    void Load()
+    {
+        if (remy == null) return;
+        GameObject model = Instantiate(remy, transform);
+        model.name = "Model";
+        model.transform.localRotation = Quaternion.Euler(0f, faceRight ? 90f : -90f, 0f);
+        // Scale varies a little per man so two bodies do not read as one clone army,
+        // and every one of them is exactly HumanHeight tall so the collider matches.
+        float vary = 0.94f + (Mathf.Abs(rosterIndex * 37 % 11) / 10f) * 0.10f;
+        renderers = model.GetComponentsInChildren<Renderer>();
+        if (renderers.Length == 0) { Debug.Log("MIXAMO_NO_RENDERER"); return; }
+
+        Bounds b = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+        float height = Mathf.Max(0.1f, b.size.y);
+        float scale = GameBootstrap.HumanHeight / height * vary;
+        model.transform.localScale = Vector3.one * scale;
+        float feetWorldY = transform.position.y + (b.min.y - transform.position.y) * scale;
+        model.transform.localPosition = new Vector3(0f, -feetWorldY, 0f);
+        Debug.Log("MODEL_FIT height=" + height.ToString("F2") + " scale=" + scale.ToString("F2") +
+                  " feet=" + feetWorldY.ToString("F2"));
+
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            renderers[i].receiveShadows = true;
+        }
+
+        SkinnedMeshRenderer skin = model.GetComponentInChildren<SkinnedMeshRenderer>();
+        if (skin != null) BuildMaterials(skin);
+
+        anim = model.GetComponent<Animator>();
+        if (anim == null) anim = model.AddComponent<Animator>();
+        anim.applyRootMotion = false;
+        anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        BuildGraph();
+    }
+
+    void BuildMaterials(SkinnedMeshRenderer skin)
+    {
+        Mesh mesh = skin.sharedMesh;
+        if (mesh == null) { Debug.Log("MIXAMO_NO_MESH"); return; }
+        int n = mesh.subMeshCount;
+        Material[] mats = new Material[n];
+        string map = "";
+        for (int i = 0; i < n; i++)
+        {
+            int tris = -1;
+            try { tris = mesh.GetSubMesh(i).indexCount / 3; }
+            catch { tris = -1; }
+            string role;
+            Color c = RoleColour(tris, out role);
+            Shader sh = Shader.Find("Standard");
+            Material m = new Material(sh);
+            m.color = c;
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", role == "boots" ? 0.55f : 0.12f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            mats[i] = m;
+            map += " " + i + ":" + role + "(" + tris + ")";
+        }
+        skin.sharedMaterials = mats;
+        Debug.Log("MIXAMO_MATS submeshes=" + n + map);
+    }
+
+    // Every part is identified by its triangle count, which is the only stable name a
+    // material-less import leaves. The numbers are from the archive's own README.
+    Color RoleColour(int tris, out string role)
+    {
+        Color accent = Roster.AccentFor(rosterIndex);
+        if (tris == TrisBody) { role = "body"; return Hex("#d9a882"); }
+        if (tris == TrisShirt) { role = "shirt"; return Color.Lerp(kit, accent, 0.18f); }
+        if (tris == TrisShorts) { role = "shorts"; return Color.Lerp(kit, Color.black, 0.45f); }
+        if (tris == TrisBoots) { role = "boots"; return Hex("#14100e"); }
+        if (tris == TrisHair) { role = "hair"; return Hex("#1b1410"); }
+        if (tris == TrisEyes || tris == TrisLashes) { role = "face"; return Hex("#120e0c"); }
+        // Unknown part: treat it as kit so a wrong guess still looks like a footballer
+        // rather than a bare body.
+        role = "other";
+        return Color.Lerp(kit, Color.black, 0.15f);
+    }
+
+    static Color Hex(string h)
+    {
+        Color c;
+        return ColorUtility.TryParseHtmlString(h, out c) ? c : Color.gray;
+    }
+
+    void BuildGraph()
+    {
+        if (anim == null) return;
+        graph = PlayableGraph.Create("mixamo");
+        graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+        AnimationPlayableOutput port = AnimationPlayableOutput.Create(graph, "anim", anim);
+        mixer = AnimationMixerPlayable.Create(graph, 6);
+        plays = new AnimationClipPlayable[6];
+        weight = new float[6];
+        AnimationClip empty = new AnimationClip();
+        for (int i = 0; i < 6; i++)
+        {
+            AnimationClip c = clips[i] != null ? clips[i] : empty;
+            plays[i] = AnimationClipPlayable.Create(graph, c);
+            graph.Connect(plays[i], 0, mixer, i);
+            mixer.SetInputWeight(i, 0f);
+        }
+        port.SetSourcePlayable(mixer);
+        if (plays[0].IsValid()) { mixer.SetInputWeight(0, 1f); weight[0] = 1f; }
+        graph.Play();
+        Debug.Log("MIXAMO_GRAPH playing=" + graph.IsPlaying() + " clips=" + graph.GetOutputCount());
+    }
+
+    void Update()
+    {
+        if (plays == null || !graph.IsValid()) return;
+        float dt = Time.deltaTime;
+        if (pc != null && pc.JustKicked && plays[3].IsValid())
+        {
+            pc.JustKicked = false;
+            action = 3;
+            actionUntil = Time.time + (float)clips[3].length * 0.85f;
+            plays[3].SetTime(0.0);
+        }
+        if (action >= 0 && Time.time > actionUntil) action = -1;
+
+        int want;
+        if (action >= 0)
+        {
+            want = action;
+        }
+        else
+        {
+            float speed = pc != null ? pc.PlanarSpeed() : 0f;
+            want = speed < 0.7f ? 0 : (speed < 5.4f ? 1 : 2);
+            if (plays[want] == null || !plays[want].IsValid()) want = 0;
+            // Play the locomotion clip at a rate that matches the ground he is
+            // covering, so the feet are not skating at one speed all match.
+            if (want > 0 && clips[want] != null && clips[want].length > 0.05f)
+            {
+                float nominal = want == 1 ? 4.6f : 7.2f;
+                plays[want].SetSpeed(Mathf.Clamp(speed / nominal, 0.65f, 1.5f));
+            }
+        }
+        for (int i = 0; i < 6; i++)
+        {
+            if (plays[i] == null || !plays[i].IsValid()) continue;
+            float target = i == want ? 1f : 0f;
+            weight[i] = Mathf.MoveTowards(weight[i], target, dt * (action >= 0 ? 10f : 6f));
+            mixer.SetInputWeight(i, weight[i]);
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (graph.IsValid()) graph.Destroy();
+    }
+}

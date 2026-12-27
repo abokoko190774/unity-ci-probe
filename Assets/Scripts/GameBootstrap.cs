@@ -788,8 +788,20 @@ public class GameBootstrap : MonoBehaviour
         PlayerController pc = root.AddComponent<PlayerController>();
         pc.RosterIndex = roster;
         pc.Init(this, rb, ai, slot);
-        PlayerVisual pv = root.AddComponent<PlayerVisual>();
-        pv.Init(pc, fallbackGroup, ai ? Hex("#1f5a8d") : Hex("#a03028"), !ai, roster);
+        if (MixamoPlayer.Available)
+        {
+            // A real player. The primitive body stays in the scene as a fallback that
+            // is simply never shown, so a missing or broken model degrades to the old
+            // look instead of to an invisible man.
+            fallbackGroup.SetActive(false);
+            MixamoPlayer mp = root.AddComponent<MixamoPlayer>();
+            mp.Init(pc, ai ? Hex("#1f5a8d") : Hex("#a03028"), !ai, roster);
+        }
+        else
+        {
+            PlayerVisual pv = root.AddComponent<PlayerVisual>();
+            pv.Init(pc, fallbackGroup, ai ? Hex("#1f5a8d") : Hex("#a03028"), !ai, roster);
+        }
 
         // The numbers as they actually resolve, not the multipliers: a line of
         // 1.15s proves nothing, a top speed of 6.90 against 5.40 is the claim.
