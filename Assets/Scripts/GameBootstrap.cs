@@ -313,8 +313,12 @@ public class GameBootstrap : MonoBehaviour
         // the two floors can be photographed from the same camera and compared
         // rather than argued about.
         bool brownFloor = IntentFlag("brownfloor");
-        Color floorBase = brownFloor ? Hex("#382525") : Hex("#141F27");
-        Color floorStripe = brownFloor ? Hex("#50433a") : Hex("#1A2833");
+        // The palette's #141F27 is the colour that should reach the eye, not the albedo:
+        // under a 1.35 key, a rim and the ambient gradient the lit surface came back a
+        // mid grey. The albedo is set well below the spec so the rendered floor lands
+        // near it, and the spec values are in the log next to what was used.
+        Color floorBase = brownFloor ? Hex("#382525") : Hex("#0B1219");
+        Color floorStripe = brownFloor ? Hex("#50433a") : Hex("#0F1822");
         grassMat = NewMat(floorStripe, 0.34f);
         lineMat = NewMat(brownFloor ? Hex("#fef8ba") : Hex("#E8E2D5"), 0.30f);
         // Kit white for the posts: bright enough to frame the goal, never #ffffff.
@@ -864,7 +868,7 @@ public class GameBootstrap : MonoBehaviour
         GameObject key = new GameObject("Key Light");
         Light k = key.AddComponent<Light>();
         k.type = LightType.Directional;
-        k.intensity = 1.55f;
+        k.intensity = 1.35f;
         k.color = Hex("#c97c3d");
         key.transform.rotation = Quaternion.Euler(38f, 145f, 0f);
         // The one light that casts. Soft, because the cage is floodlit rather than

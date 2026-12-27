@@ -33,34 +33,18 @@ public class MixamoPlayer : MonoBehaviour
         tried = true;
         remy = Resources.Load<GameObject>("characters/Remy_Mesh");
         AnimationClip[] all = Resources.LoadAll<AnimationClip>("anims");
-        clips = new AnimationClip[6];
-        // Unity names a clip after the animation inside the FBX, not after the file,
-        // so a name filter on "remy" matched nothing and every slot stayed empty.
-        // Two passes: Remy's clips first, then anything else that fits the slot, so a
-        // rename cannot empty the rig again.
-        for (int pass = 0; pass < 2; pass++)
+        // Loaded by path, not by name. Unity names a clip after the take inside the
+        // FBX and Mixamo names every take the same thing, so a filter on the clip name
+        // found nothing at all. The asset path is the file name, which is ours.
+        string[] files = { "anim_Remy_Idle", "anim_Remy_JogForward", "anim_Remy_Sprint",
+                           "anim_Remy_SoccerPenaltyKick", "anim_Remy_Jump", "anim_Remy_Victory" };
+        AnimationClip[] byPath = new AnimationClip[6];
+        for (int i = 0; i < files.Length; i++)
         {
-            for (int i = 0; i < all.Length; i++)
-            {
-                if (all[i] == null) continue;
-                string n = all[i].name.ToLower();
-                bool remy = n.Contains("remy");
-                if (pass == 0 && !remy) continue;
-                if (pass == 1 && remy) continue;
-                int slot = -1;
-                if (n.Contains("idle")) slot = 0;
-                else if (n.Contains("jog")) slot = 1;
-                else if (n.Contains("sprint")) slot = 2;
-                else if (n.Contains("kick")) slot = 3;
-                else if (n.Contains("jump")) slot = 4;
-                else if (n.Contains("victory")) slot = 5;
-                if (slot >= 0 && clips[slot] == null)
-                {
-                    clips[slot] = all[i];
-                    Debug.Log("MIXAMO_CLIP slot=" + slot + " name=" + all[i].name);
-                }
-            }
+            byPath[i] = Resources.Load<AnimationClip>("anims/" + files[i]);
+            if (byPath[i] != null) Debug.Log("MIXAMO_CLIP slot=" + i + " path=" + files[i] + " take=" + byPath[i].name);
         }
+        clips = byPath;
         int have = 0;
         for (int i = 0; i < clips.Length; i++) if (clips[i] != null) have++;
         ready = remy != null;
@@ -128,8 +112,13 @@ public class MixamoPlayer : MonoBehaviour
             renderers[i].receiveShadows = true;
         }
 
-        SkinnedMeshRenderer skin = model.GetComponentInChildren<SkinnedMeshRenderer>();
-        if (skin != null) BuildMaterials(skin);
+        // Remy is seven separate parts, not one skinned mesh: colouring only the first
+        // one left the other six on the imported material, which is why the whole man
+        // came out one colour.
+        SkinnedMeshRenderer[] skins = model.GetComponentsInChildren<SkinnedMeshRenderer>();
+        for (int i = 0; i < skins.Length; i++) BuildMaterials(skins[i]);
+        MeshRenderer[] meshes = model.GetComponentsInChildren<MeshRenderer>();
+        for (int i = 0; i < meshes.Length; i++) BuildMaterials(meshes[i]);
         BuildContactShadow();
 
         anim = model.GetComponent<Animator>();
@@ -193,11 +182,22 @@ public class MixamoPlayer : MonoBehaviour
 
     void BuildMaterials(SkinnedMeshRenderer skin)
     {
-        Mesh mesh = skin.sharedMesh;
+        if (skin == null) return;
+        BuildMaterials(skin.sharedMesh, skin);
+    }
+
+    void BuildMaterials(MeshRenderer mr)
+    {
+        if (mr == null) return;
+        BuildMaterials(mr.sharedMesh, mr);
+    }
+
+    void BuildMaterials(Mesh mesh, Renderer renderer)
+    {
         if (mesh == null) { Debug.Log("MIXAMO_NO_MESH"); return; }
         int n = mesh.subMeshCount;
         Material[] mats = new Material[n];
-        Material[] imported = skin.sharedMaterials;
+        Material[] imported = renderer.sharedMaterials;
         string map = "";
         for (int i = 0; i < n; i++)
         {
@@ -221,8 +221,8 @@ public class MixamoPlayer : MonoBehaviour
             mats[i] = m;
             map += " " + i + ":" + role + "[" + slot + "]" + tris;
         }
-        skin.sharedMaterials = mats;
-        Debug.Log("MIXAMO_MATS submeshes=" + n + map);
+        renderer.sharedMaterials = mats;
+        Debug.Log("MIXAMO_MATS part=" + renderer.gameObject.name + " submeshes=" + n + map);
     }
 
     // Every part is identified by its triangle count, which is the only stable name a
@@ -282,7 +282,7 @@ public class MixamoPlayer : MonoBehaviour
     {
         if (plays == null || !graph.IsValid()) return;
         float dt = Time.deltaTime;
-        if (pc != null && pc.JustKicked && plays[3].IsValid())
+        if (pc != null && pc.JustKicked && clips[3] != null && plays[3].IsValid())
         {
             pc.JustKicked = false;
             action = 3;
