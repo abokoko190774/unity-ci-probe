@@ -885,9 +885,12 @@ public class Hud : MonoBehaviour
         if (cam == null || g == null) return;
         labeled.Clear();
         List<Rect> taken = new List<Rect>();
+        // Your team only. Naming both sides put two of every name on the pitch
+        // and four plates across the middle of the frame, and the only thing
+        // saying which man was yours was the ring under his feet. The plate is
+        // the team marker now: if a man is named, he is yours.
         if (g.active != null) LabelPlayer(g.active, cam, w, h, taken, true);
         LabelTeam(g.home, cam, w, h, taken);
-        LabelTeam(g.away, cam, w, h, taken);
     }
 
     void LabelTeam(PlayerController[] team, Camera cam, float w, float h, List<Rect> taken)
@@ -920,24 +923,26 @@ public class Hud : MonoBehaviour
         float y = h - sp.y;
         if (x < -140f || x > w + 140f || y < -60f || y > h + 60f) return;
 
-        int size = Px(mine ? 24f : 20f, h);
-        float bw = Px(mine ? 168f : 132f, h);
-        float bh = Px(mine ? 62f : 38f, h);
+        // Small enough to sit on a player instead of over the play: the old
+        // plates were 168 by 62 pixels for a man forty pixels tall.
+        int size = Px(mine ? 18f : 14f, h);
+        float bw = Px(mine ? 104f : 62f, h);
+        float bh = Px(mine ? 40f : 22f, h);
         Rect box = new Rect(x - bw * 0.5f, y - bh * 0.5f, bw, bh);
         for (int i = 0; i < taken.Count; i++)
             if (taken[i].Overlaps(box)) return;
         taken.Add(box);
 
-        GUI.color = new Color(1f, 1f, 1f, mine ? 0.62f : 0.44f);
+        GUI.color = new Color(1f, 1f, 1f, mine ? 0.66f : 0.38f);
         Ui.Nine(Ui.PillDark, box, Ui.PillBorder, Ui.PillPad);
         GUI.color = Color.white;
 
         if (mine && !keeper)
         {
-            ArabicLine(new Rect(box.x, box.y + box.height * 0.05f, box.width, box.height * 0.56f),
+            ArabicLine(new Rect(box.x, box.y + box.height * 0.04f, box.width, box.height * 0.58f),
                        name, size, Ui.Gold, TextAnchor.MiddleCenter, true);
-            ArabicLine(new Rect(box.x, box.y + box.height * 0.58f, box.width, box.height * 0.38f),
-                       who.Archetype, Px(15f, h), Ui.GoldDim(0.66f), TextAnchor.MiddleCenter, false);
+            ArabicLine(new Rect(box.x, box.y + box.height * 0.60f, box.width, box.height * 0.36f),
+                       who.Archetype, Px(11f, h), Ui.GoldDim(0.66f), TextAnchor.MiddleCenter, false);
         }
         else
         {

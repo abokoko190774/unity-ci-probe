@@ -589,6 +589,19 @@ public class GameBootstrap : MonoBehaviour
         bc.size = new Vector3(spanX, GoalHeight, GoalHalfWidth * 2f);
         GoalTrigger gt = trig.AddComponent<GoalTrigger>();
         gt.scorerIsPlayer = sign > 0f;
+
+        // The netting only, by name: posts, crossbar, stays and the back bars
+        // stay in view so the goal still reads as a goal from behind.
+        Renderer[] all = root.GetComponentsInChildren<Renderer>(true);
+        int slot = sign > 0f ? 1 : 0;
+        int count = 0;
+        for (int i = 0; i < all.Length; i++)
+            if (all[i] != null && all[i].gameObject.name.StartsWith("Net")) count++;
+        Renderer[] nets = new Renderer[count];
+        int at = 0;
+        for (int i = 0; i < all.Length; i++)
+            if (all[i] != null && all[i].gameObject.name.StartsWith("Net")) nets[at++] = all[i];
+        goalNets[slot] = nets;
     }
 
     GameObject NetRoot(Transform parent, string name, Vector3 center, Vector3 colliderSize)
@@ -856,6 +869,10 @@ public class GameBootstrap : MonoBehaviour
     // followed the ball. Rotating the lens rather than the world gets the picture
     // he asked for without touching the goal sign, the lanes, the shootout or the
     // corner and wedge harness, all of which read the world's axes.
+    // The netting of each goal, so it can be taken out of the sightline when the
+    // camera is behind that goal. Colliders are untouched.
+    Renderer[][] goalNets = new Renderer[2][];
+
     static readonly Vector3 CameraPos = new Vector3(-30f, 12.5f, 0f);
     const float CameraBack = 14f;    // how far behind the ball the lens sits
     const float CameraLift = 6f;     // how far it slides across the pitch
@@ -926,6 +943,23 @@ public class GameBootstrap : MonoBehaviour
         // Look past the ball rather than at it, so the man and the goal he is
         // attacking both sit in frame instead of the ball riding the bottom edge.
         cam.transform.LookAt(new Vector3(camX + CameraBack + 5f, 0.8f, camZ * 0.9f));
+        SetGoalNets(camX);
+    }
+
+    // When the play is down at your own end the camera sits behind your goal, and
+    // seen from behind the back net is a black box across the bottom of the screen
+    // covering the six metres in front of the goal, which is where the ball is. The
+    // netting goes out of the sightline; the frame of the goal stays.
+    public void SetGoalNets(float camX)
+    {
+        for (int g = 0; g < 2; g++)
+        {
+            if (goalNets[g] == null) continue;
+            float lineX = g == 0 ? -GoalLineX : GoalLineX;
+            bool behind = g == 0 ? camX < lineX : camX > lineX;
+            for (int i = 0; i < goalNets[g].Length; i++)
+                if (goalNets[g][i] != null) goalNets[g][i].enabled = !behind;
+        }
     }
 
 

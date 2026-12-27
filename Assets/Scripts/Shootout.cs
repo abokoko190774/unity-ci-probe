@@ -222,6 +222,9 @@ public class Shootout : MonoBehaviour
         restTimer = 0f;
         flightElapsed = 0f;
 
+        // The play may have left your own net out of the sightline; the shootout
+        // looks straight at a goal, so both nets go back on.
+        GameBootstrap.I.SetGoalNets(0f);
         FrameCamera(sign);
 
         if (playerTurn)
