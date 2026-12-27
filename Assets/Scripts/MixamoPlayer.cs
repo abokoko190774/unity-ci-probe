@@ -189,7 +189,8 @@ public class MixamoPlayer : MonoBehaviour
     void BuildMaterials(MeshRenderer mr)
     {
         if (mr == null) return;
-        BuildMaterials(mr.sharedMesh, mr);
+        MeshFilter mf = mr.GetComponent<MeshFilter>();
+        BuildMaterials(mf != null ? mf.sharedMesh : null, mr);
     }
 
     void BuildMaterials(Mesh mesh, Renderer renderer)
