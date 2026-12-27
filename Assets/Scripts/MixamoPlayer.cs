@@ -216,7 +216,7 @@ public class MixamoPlayer : MonoBehaviour
         {
             float speed = pc != null ? pc.PlanarSpeed() : 0f;
             want = speed < 0.7f ? 0 : (speed < 5.4f ? 1 : 2);
-            if (plays[want] == null || !plays[want].IsValid()) want = 0;
+            if (!plays[want].IsValid()) want = 0;
             // Play the locomotion clip at a rate that matches the ground he is
             // covering, so the feet are not skating at one speed all match.
             if (want > 0 && clips[want] != null && clips[want].length > 0.05f)
@@ -227,7 +227,7 @@ public class MixamoPlayer : MonoBehaviour
         }
         for (int i = 0; i < 6; i++)
         {
-            if (plays[i] == null || !plays[i].IsValid()) continue;
+            if (!plays[i].IsValid()) continue;
             float target = i == want ? 1f : 0f;
             weight[i] = Mathf.MoveTowards(weight[i], target, dt * (action >= 0 ? 10f : 6f));
             mixer.SetInputWeight(i, weight[i]);
