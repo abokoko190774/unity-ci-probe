@@ -276,36 +276,34 @@ for DIR in up down left right; do
     left)  X2=$((J_X - JR)); Y2=$J_Y ;;
     right) X2=$((J_X + JR)); Y2=$J_Y ;;
   esac
-  # Sampled DURING the hold, not after it. The first version read the log a second
-  # after the swipe finished, by which time the man was released and his delta was
-  # momentum and a tackle rather than the direction he had been sent: down and left
-  # came back "short" on a run where the log itself showed a clean 1.00 for down.
-  adb shell input swipe "$J_X" "$J_Y" "$X2" "$Y2" 2200 &
-  SWPID=$!
-  sleep 1.4
-  # Three numbers, all measured at the same instant: the dot product of the direction
-  # the stick produced and the direction he actually travelled, the body's facing in
-  # degrees, and the travel direction in degrees. A body running backwards is a 180 in
-  # the last two, which is a number rather than a sign to be read twice.
-  SAMPLE=$(cat "$LCF" | grep 'MIXAMO_ANIM side=home' | tail -1 | awk '
+  # The gesture runs in the foreground: backgrounding it with & made all four pushes
+  # land on nothing at all, which the log showed as delta zero and a body still at its
+  # spawn yaw. After the push, the sample is the busiest of the last six one-a-second
+  # lines, i.e. the second in which he was actually travelling, rather than whichever
+  # line happened to be last.
+  adb shell input swipe "$J_X" "$J_Y" "$X2" "$Y2" 1800
+  sleep 0.5
+  SAMPLE=$(cat "$LCF" | grep 'MIXAMO_ANIM side=home' | tail -6 | awk '
     { mv=""; dl=""; fd=""; dd="";
       for (i=1;i<=NF;i++) {
         if ($i ~ /^move=/) mv=substr($i,6);
         if ($i ~ /^delta=/) dl=substr($i,7);
         if ($i ~ /^faceDeg=/) fd=substr($i,9);
         if ($i ~ /^dltDeg=/) dd=substr($i,8) }
-      if (mv=="" || dl=="") { print "none -1 -1"; next }
+      if (mv=="" || dl=="") next;
       split(mv,a,","); split(dl,b,",");
       m=sqrt(a[1]*a[1]+a[2]*a[2]); d=sqrt(b[1]*b[1]+b[2]*b[2]);
-      if (m<0.3 || d<0.02) { print "short " fd " " dd; next }
-      dot=(a[1]*b[1]+a[2]*b[2])/(m*d);
-      if (fd=="" || fd+0 <= -900 || dd+0 <= -900) { printf "%.2f -1 -1\n", dot; next }
-      diff=fd-dd; while (diff>180) diff-=360; while (diff<-180) diff+=360; if (diff<0) diff=-diff;
-      printf "%.2f %.0f %.0f %.0f\n", dot, fd, dd, diff }')
+      if (m < 0.05) next;
+      if (d>best) { best=d; bm=m; ba1=a[1]; ba2=a[2]; bb1=b[1]; bb2=b[2]; bfd=fd; bdd=dd } }
+    END {
+      if (best < 0.05) { print "nomove -1 -1 -1"; exit }
+      dot=(ba1*bb1+ba2*bb2)/(bm*best);
+      if (bfd+0 <= -900 || bdd+0 <= -900) { printf "%.2f -1 -1 -1\n", dot; exit }
+      diff=bfd-bdd; while (diff>180) diff-=360; while (diff<-180) diff+=360; if (diff<0) diff=-diff;
+      printf "%.2f %.0f %.0f %.0f\n", dot, bfd, bdd, diff }')
   DOT=$(printf '%s' "$SAMPLE" | awk '{print $1}')
   FACE_DIFF=$(printf '%s' "$SAMPLE" | awk '{print ($4=="")?-1:$4}')
-  wait $SWPID 2>/dev/null || true
-  sleep 0.4
+  sleep 0.3
   echo "STICK_TEST dir=$DIR dot=$DOT faceDiff=$FACE_DIFF sample=$SAMPLE"
 done
 wait $SRPID 2>/dev/null || true
