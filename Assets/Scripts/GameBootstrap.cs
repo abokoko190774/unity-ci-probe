@@ -1871,7 +1871,12 @@ public class GameBootstrap : MonoBehaviour
     // qualifies, and the pass follows the line to him. This one asks who is in
     // front in the direction the player is pushing, and falls back to the old rule
     // only when the player is not pushing at all.
-    public PlayerController NearestTeammateToward(PlayerController from, bool isAi, Vector3 want)
+    // origin is where the pass will be struck from - the ball, not the man. The
+    // cone has to be measured from the ball or the alignment it promises is not the
+    // alignment the pass delivers: a player standing 1.6 m off the ball can pick a
+    // mate that is 0.35 to the man and 0.17 to the ball, which is exactly the
+    // sideways pass he complained about.
+    public PlayerController NearestTeammateToward(PlayerController from, bool isAi, Vector3 want, Vector3 origin)
     {
         PlayerController[] team = isAi ? away : home;
         float goalSign = isAi ? -1f : 1f;
@@ -1882,7 +1887,7 @@ public class GameBootstrap : MonoBehaviour
         {
             PlayerController p = team[i];
             if (p == null || p == from) continue;
-            Vector3 to = p.transform.position - from.transform.position;
+            Vector3 to = p.transform.position - origin;
             to.y = 0f;
             float dist = to.magnitude;
             if (dist < 1.2f || dist > 16f) continue;

@@ -325,7 +325,7 @@ public class PlayerController : MonoBehaviour
             want = FacingDir();
         }
 
-        PlayerController mate = game.NearestTeammateToward(this, ai, want);
+        PlayerController mate = game.NearestTeammateToward(this, ai, want, bp);
         Vector3 dir;
         if (mate != null)
         {

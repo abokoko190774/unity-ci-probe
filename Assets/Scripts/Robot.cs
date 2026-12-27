@@ -76,6 +76,11 @@ public class Robot : MonoBehaviour
 
     // ---------- driving ----------
 
+    // Every other time he reaches the ball he plays it instead of shooting, with
+    // the stick pointed at the goal he attacks. Without that the player's pass is
+    // never exercised, and a pass claim that the test never drives is not a claim.
+    bool passNext;
+
     void Drive()
     {
         if (!g.started || g.paused || g.phase != "play") { Controls.Joy = Vector2.zero; return; }
@@ -104,7 +109,18 @@ public class Robot : MonoBehaviour
         if (gap < 1.55f && behind && shootCooldown <= 0f)
         {
             shootCooldown = 0.9f;
-            Controls.ShootQueued = true;
+            passNext = !passNext;
+            if (passNext)
+            {
+                // Stick pointed straight at the goal: whatever the pass does, it
+                // has to agree with that direction.
+                Controls.Joy = new Vector2(1f, 0f);
+                Controls.PassQueued = true;
+            }
+            else
+            {
+                Controls.ShootQueued = true;
+            }
         }
         else if (gap > 3.5f && skillCooldown <= 0f && Random.value < 0.02f)
         {
