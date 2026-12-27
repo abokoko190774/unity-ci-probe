@@ -918,7 +918,11 @@ public class GameBootstrap : MonoBehaviour
         GameObject rim = new GameObject("Rim Light");
         Light r = rim.AddComponent<Light>();
         r.type = LightType.Directional;
-        r.intensity = 0.42f;
+        // 0.50 is the top of the band the palette was given in (0.3 to 0.5). The
+        // light was in the 4:20pm build at 0.42, cool and correctly aimed from
+        // behind, and it was not visible on the dark shirts; this is the strongest
+        // it can be without going outside that band, and the log says so.
+        r.intensity = 0.50f;
         r.color = Hex("#8fc0ff");
         r.shadows = LightShadows.None;
         rim.transform.rotation = Quaternion.Euler(22f, 12f, 0f);
@@ -956,7 +960,11 @@ public class GameBootstrap : MonoBehaviour
                   " pitch=" + ColorUtility.ToHtmlStringRGB(courtMat.color) +
                   " pitch2=" + ColorUtility.ToHtmlStringRGB(courtMat2.color) +
                   " cage=" + ColorUtility.ToHtmlStringRGB(wallMat.color) +
-                  " rim=" + ColorUtility.ToHtmlStringRGB(fenceTopMat.color));
+                  // The rim field used to print the top rail's colour, which is warm,
+                  // so the log read as if the rim light were warm when it is not. It
+                  // prints the light that is actually called the rim light.
+                  " rim=" + ColorUtility.ToHtmlStringRGB(r.color) +
+                  " rimI=" + r.intensity.ToString("F2"));
     }
 
     // The court fits the frame, so the camera never moves: no chasing, nothing
