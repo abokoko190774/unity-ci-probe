@@ -307,8 +307,16 @@ public class GameBootstrap : MonoBehaviour
         // brightest. That inversion is the whole difference: the reference frame
         // keeps 86% of its pixels below L 0.25 and the players are two to four
         // times brighter than the wall behind them, so the eye goes to the men.
-        grassMat = NewMat(Hex("#50433a"), 0.34f);
-        lineMat = NewMat(Hex("#fef8ba"), 0.30f);
+        // The floor is slate navy, not brown. On a brown striped pitch the warm team
+        // disappeared into the stripes while the cool team read fine, which is one
+        // whole team lost in the picture. The brown is kept behind an intent flag so
+        // the two floors can be photographed from the same camera and compared
+        // rather than argued about.
+        bool brownFloor = IntentFlag("brownfloor");
+        Color floorBase = brownFloor ? Hex("#382525") : Hex("#141F27");
+        Color floorStripe = brownFloor ? Hex("#50433a") : Hex("#1A2833");
+        grassMat = NewMat(floorStripe, 0.34f);
+        lineMat = NewMat(brownFloor ? Hex("#fef8ba") : Hex("#E8E2D5"), 0.30f);
         // Kit white for the posts: bright enough to frame the goal, never #ffffff.
         postMat = NewMat(Hex("#c9bdcc"), 0.45f);
         ballMat = NewMat(Hex("#fef8ba"), 0.30f);
@@ -352,8 +360,8 @@ public class GameBootstrap : MonoBehaviour
         // Two floor tones, both warm and both dark, and both glossy: the streaks
         // the lights draw across a floor at 0.3-0.4 smoothness are most of what
         // makes a still frame look lit rather than filled in.
-        courtMat = NewMat(Hex("#382525"), 0.34f);
-        courtMat2 = NewMat(Hex("#50433a"), 0.38f);
+        courtMat = NewMat(floorBase, 0.34f);
+        courtMat2 = NewMat(floorStripe, 0.38f);
         fenceMat = NewMat(Hex("#1d1b28"), 0.55f);
         fenceTopMat = NewMat(Hex("#c97c3d"), 0.60f);
         baseMat = NewMat(Hex("#080813"), 0.10f);
@@ -795,7 +803,7 @@ public class GameBootstrap : MonoBehaviour
             // look instead of to an invisible man.
             fallbackGroup.SetActive(false);
             MixamoPlayer mp = root.AddComponent<MixamoPlayer>();
-            mp.Init(pc, ai ? Hex("#1f5a8d") : Hex("#a03028"), !ai, roster);
+            mp.Init(pc, ai, !ai, roster);
         }
         else
         {
@@ -897,6 +905,10 @@ public class GameBootstrap : MonoBehaviour
         RenderSettings.fogColor = Hex("#0a1020");
         RenderSettings.fogStartDistance = 20f;
         RenderSettings.fogEndDistance = 62f;
+        Debug.Log("FLOOR variant=" + (brownFloor ? "brown" : "navy") +
+                  " base=" + ColorUtility.ToHtmlStringRGB(courtMat.color) +
+                  " stripe=" + ColorUtility.ToHtmlStringRGB(courtMat2.color) +
+                  " lines=" + ColorUtility.ToHtmlStringRGB(lineMat.color));
         Debug.Log("SHADOW key=soft strength=" + k.shadowStrength.ToString("F2") +
                   " bias=" + k.shadowBias.ToString("F2") +
                   " normalBias=" + k.shadowNormalBias.ToString("F2") +

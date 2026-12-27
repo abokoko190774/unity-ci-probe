@@ -60,6 +60,7 @@ public class MixamoPlayer : MonoBehaviour
 
     PlayerController pc;
     Color kit;
+    bool isAway;
     bool faceRight;
     int rosterIndex;
     Animator anim;
@@ -71,10 +72,11 @@ public class MixamoPlayer : MonoBehaviour
     float actionUntil;
     Renderer[] renderers;
 
-    public void Init(PlayerController controller, Color kitColour, bool face, int roster)
+    public void Init(PlayerController controller, bool away, bool face, int roster)
     {
         pc = controller;
-        kit = kitColour;
+        isAway = away;
+        kit = away ? new Color(0.18f, 0.54f, 0.76f) : new Color(0.88f, 0.29f, 0.18f);
         faceRight = face;
         rosterIndex = roster;
         Roster.Entry who = Roster.For(roster);
@@ -206,8 +208,8 @@ public class MixamoPlayer : MonoBehaviour
     {
         Color accent = Roster.AccentFor(rosterIndex);
         if (tris == TrisBody) { role = "body"; return Hex("#d9a882"); }
-        if (tris == TrisShirt) { role = "shirt"; return Color.Lerp(kit, accent, 0.18f); }
-        if (tris == TrisShorts) { role = "shorts"; return Color.Lerp(kit, Color.black, 0.45f); }
+        if (tris == TrisShirt) { role = "shirt"; return Roster.Shirt(rosterIndex, isAway); }
+        if (tris == TrisShorts) { role = "shorts"; return Roster.Shorts(rosterIndex, isAway); }
         if (tris == TrisBoots) { role = "boots"; return Hex("#14100e"); }
         if (tris == TrisHair) { role = "hair"; return Hex("#1b1410"); }
         if (tris == TrisEyes || tris == TrisLashes) { role = "face"; return Hex("#120e0c"); }

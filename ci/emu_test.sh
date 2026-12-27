@@ -653,6 +653,24 @@ echo "PLAYER_GOAL=$PLAYER_GOAL"
 # RESUME_FAILED all in the log.
 # Let tee flush what the script has already printed before reading it back.
 sleep 2
+echo "== brown floor comparison"
+# The floor is the most visible change in the picture and it was not his idea, so it
+# is shown rather than argued: the same kickoff, the same camera, once with the navy
+# floor and once with the brown one it replaced. Everything else is identical, which
+# is the only thing that makes the pair worth looking at.
+adb shell am force-stop "$PKG" || true
+sleep 2
+adb shell am start -n "$ACT" --ez brownfloor true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+for i in $(seq 1 60); do cat "$LCF" | grep -q "DIAG t=" && break; sleep 1; done
+ensure_focus brown_floor
+tap $((SW / 2)) $((SH / 2))
+sleep 1
+tap $((SW / 2)) $MODE_Y
+sleep 2
+adb exec-out screencap -p > frames/01_kickoff_brown.png
+cat "$LCF" | grep "FLOOR variant=" | tail -1
+adb shell am force-stop "$PKG" || true
+
 echo "=== CHECKS ==="
 FAILS=0
 check() { if [ "$1" = "1" ]; then echo "PASS $2"; else echo "FAIL $2"; FAILS=$((FAILS + 1)); fi; }

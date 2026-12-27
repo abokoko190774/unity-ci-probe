@@ -18,6 +18,30 @@
 // nicknames and invented faces only.
 public static class Roster
 {
+    // The approved kit, shirt and shorts per man. Warm against cool: his side is the
+    // warm set, the CPU the cool one, and the shorts carry the value so the two sides
+    // separate at twenty pixels even when the hues start to crowd.
+    static readonly string[] HomeShirts = { "#E14A2E", "#B84A28", "#FFDD66", "#8F2A2E", "#FF6A2A", "#5E1220" };
+    static readonly string[] HomeShorts = { "#1A1A1A", "#EDE6D6", "#1A1A1A", "#EDE6D6", "#1A1A1A", "#F2EBDD" };
+    static readonly string[] AwayShirts = { "#2E8AC2", "#2E6EA8", "#7FDCD2", "#2A5A7E", "#4FB8D1", "#1A2E4A" };
+    static readonly string[] AwayShorts = { "#1A1A1A", "#EDE6D6", "#1A1A1A", "#EDE6D6", "#1A1A1A", "#F2EBDD" };
+
+    public static Color Shirt(int index, bool away)
+    {
+        string[] set = away ? AwayShirts : HomeShirts;
+        if (index < 0 || index >= set.Length) return away ? new Color(0.18f, 0.33f, 0.55f) : new Color(0.63f, 0.19f, 0.16f);
+        Color c;
+        return ColorUtility.TryParseHtmlString(set[index], out c) ? c : Color.gray;
+    }
+
+    public static Color Shorts(int index, bool away)
+    {
+        string[] set = away ? AwayShorts : HomeShorts;
+        if (index < 0 || index >= set.Length) return new Color(0.1f, 0.1f, 0.1f);
+        Color c;
+        return ColorUtility.TryParseHtmlString(set[index], out c) ? c : Color.black;
+    }
+
     public class Entry
     {
         public readonly string Name;      // what is over his head
