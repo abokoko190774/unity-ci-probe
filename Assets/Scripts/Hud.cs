@@ -733,16 +733,17 @@ public class Hud : MonoBehaviour
         Fill(new Rect(box.x, box.y + box.height - th, box.width, th), line);
         Fill(new Rect(box.x, box.y, th, box.height), line);
         Fill(new Rect(box.x + box.width - th, box.y, th, box.height), line);
-        Fill(new Rect(box.x + box.width * 0.5f - th * 0.5f, box.y, th, box.height), new Color(1f, 1f, 1f, 0.14f));
+        Fill(new Rect(box.x, box.y + box.height * 0.5f - th * 0.5f, box.width, th), new Color(1f, 1f, 1f, 0.14f));
 
-        // The goals, at their real share of the pitch: the mouth is two goal
-        // widths of the full pitch width, the depth one goal depth of the length.
-        float gd = box.width * (GameBootstrap.GoalDepth / (GameBootstrap.FieldHalfLength * 2f));
-        float gh = box.height * (GameBootstrap.GoalHalfWidth * 2f / (GameBootstrap.FieldHalfWidth * 2f));
-        float gy = box.y + (box.height - gh) * 0.5f;
+        // The map turned with the camera: the pitch runs up the screen now, so
+        // the goals are at the top and the bottom and the halfway line is across.
+        // A map of the old orientation would be a map of a different match.
+        float gd = box.height * (GameBootstrap.GoalDepth / (GameBootstrap.FieldHalfLength * 2f));
+        float gh = box.width * (GameBootstrap.GoalHalfWidth * 2f / (GameBootstrap.FieldHalfWidth * 2f));
+        float gx = box.x + (box.width - gh) * 0.5f;
         Color goalLine = new Color(0.92f, 0.94f, 0.96f, 0.75f);
-        GoalBox(new Rect(box.x, gy, gd, gh), goalLine, th);
-        GoalBox(new Rect(box.x + box.width - gd, gy, gd, gh), goalLine, th);
+        GoalBox(new Rect(gx, box.y, gh, gd), goalLine, th);
+        GoalBox(new Rect(gx, box.y + box.height - gd, gh, gd), goalLine, th);
 
         float dot = card.height * 0.075f;
         for (int t = 0; t < 2; t++)
@@ -766,7 +767,7 @@ public class Hud : MonoBehaviour
         }
 
         Tracked(new Rect(card.x + 2f, card.y + card.height + H(6f, h), card.width * 2.4f, H(22f, h)),
-                "CAGE 3V3  \u00b7  STREET", Px(15f, h), new Color(0.59f, 0.64f, 0.71f, 0.95f), Px(1.4f, h),
+                "CAGE 7V7  \u00b7  STREET", Px(15f, h), new Color(0.59f, 0.64f, 0.71f, 0.95f), Px(1.4f, h),
                 TextAnchor.MiddleLeft, false);
     }
 
@@ -779,11 +780,13 @@ public class Hud : MonoBehaviour
         Fill(new Rect(r.x + r.width - th, r.y, th, r.height), c);
     }
 
+    // x runs up the screen: your own goal at the bottom, the one you attack at the
+    // top, which is how the camera now looks at it.
     static Vector2 MapPoint(Vector3 world, Rect box)
     {
         float u = Mathf.InverseLerp(-GameBootstrap.FieldHalfLength, GameBootstrap.FieldHalfLength, world.x);
         float v = Mathf.InverseLerp(-GameBootstrap.FieldHalfWidth, GameBootstrap.FieldHalfWidth, world.z);
-        return new Vector2(box.x + box.width * u, box.y + box.height * (1f - v));
+        return new Vector2(box.x + box.width * v, box.y + box.height * (1f - u));
     }
 
     // One line of plain advice that changes with the situation, instead of a
@@ -912,8 +915,10 @@ public class Hud : MonoBehaviour
 
     void LabelPlayer(PlayerController p, Camera cam, float w, float h, List<Rect> taken, bool mine)
     {
+        bool keeper = p.RosterIndex < 0;
         Roster.Entry who = Roster.For(p.RosterIndex);
-        if (who == null) return;
+        if (who == null && !keeper) return;
+        string name = keeper ? "الجون" : who.Name;
         if (!labeled.Contains(p)) labeled.Add(p);
         Vector3 head = p.transform.position + new Vector3(0f, GameBootstrap.HumanHeight * 0.98f, 0f);
         Vector3 sp = cam.WorldToScreenPoint(head);
@@ -934,16 +939,16 @@ public class Hud : MonoBehaviour
         Ui.Nine(Ui.PillDark, box, Ui.PillBorder, Ui.PillPad);
         GUI.color = Color.white;
 
-        if (mine)
+        if (mine && !keeper)
         {
             ArabicLine(new Rect(box.x, box.y + box.height * 0.05f, box.width, box.height * 0.56f),
-                       who.Name, size, Ui.Gold, TextAnchor.MiddleCenter, true);
+                       name, size, Ui.Gold, TextAnchor.MiddleCenter, true);
             ArabicLine(new Rect(box.x, box.y + box.height * 0.58f, box.width, box.height * 0.38f),
                        who.Archetype, Px(15f, h), Ui.GoldDim(0.66f), TextAnchor.MiddleCenter, false);
         }
         else
         {
-            ArabicLine(new Rect(box.x, box.y, box.width, box.height), who.Name, size,
+            ArabicLine(new Rect(box.x, box.y, box.width, box.height), name, size,
                        Ui.GoldDim(0.88f), TextAnchor.MiddleCenter, true);
         }
     }
@@ -956,7 +961,7 @@ public class Hud : MonoBehaviour
                              Mathf.Min(w * 0.68f, h * 1.24f), h * 0.76f);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Shadow(new Rect(0f, h * 0.155f, w, h * 0.20f), "CAGE 3V3", Px(100f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
+        Shadow(new Rect(0f, h * 0.155f, w, h * 0.20f), "CAGE 7V7", Px(100f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
         Tracked(new Rect(0f, h * 0.345f, w, h * 0.06f), "STREET FOOTBALL IN A CAGE", Px(24f, h),
                 new Color(0.78f, 0.84f, 0.93f), Px(3.2f, h), TextAnchor.MiddleCenter, false);
 

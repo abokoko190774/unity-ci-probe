@@ -197,15 +197,19 @@ public class Shootout : MonoBehaviour
 
         // Everyone stands clear of the box, then the keeper and the taker take
         // their places. Four men watching from the sides is what a shootout
-        // looks like; a 3v3 shape would be a lie about the mode.
-        for (int i = 0; i < 3; i++)
+        // looks like; the match shape would be a lie about the mode.
+        // Six watchers a side now, so they are stacked in two rows rather than
+        // one long line that would run off the pitch.
+        for (int i = 0; i < GameBootstrap.KeeperSlot; i++)
         {
-            Place(g.home[i].transform, -3.5f + i * 1.3f, -7.2f);
-            Place(g.away[i].transform, 3.5f - i * 1.3f, 7.2f);
+            Place(g.home[i].transform, -3.5f + (i % 3) * 1.3f, -7.2f - (i / 3) * 1.4f);
+            Place(g.away[i].transform, 3.5f - (i % 3) * 1.3f, 7.2f + (i / 3) * 1.4f);
         }
 
-        keeper = playerTurn ? g.away[0].transform : g.home[0].transform;
-        shooter = playerTurn ? g.home[1].transform : g.away[1].transform;
+        // The keeper is the keeper slot, and the taker is the man the human
+        // controls - slot 0 is an outfielder now, it used to be the keeper.
+        keeper = playerTurn ? g.away[GameBootstrap.KeeperSlot].transform : g.home[GameBootstrap.KeeperSlot].transform;
+        shooter = playerTurn ? g.home[0].transform : g.away[0].transform;
         keeperBody = keeper.GetComponent<Rigidbody>();
         Place(keeper, sign * KeeperX, 0f);
         Place(shooter, spot - sign * ShooterGap, -3.2f);

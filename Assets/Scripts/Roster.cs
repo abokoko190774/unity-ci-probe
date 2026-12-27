@@ -74,18 +74,21 @@ public static class Roster
 
     public static int Count { get { return All.Length; } }
 
-    // Home takes the first three, away the last three, so all six names are on
-    // the pitch at once and no player is a duplicate of another.
+    // Both sides field the same six. 7v7 needs twelve outfielders and we have six
+    // names, so mirroring is the only version where nobody is anonymous - and it
+    // makes the two teams equal in total strength by construction rather than by
+    // tuning. Each name appears once in each kit; the kit says whose he is.
+    // The keeper has no roster entry at all: he is a role, not one of the six.
     public static int IndexFor(bool ai, int slot)
     {
-        int i = (ai ? 3 : 0) + slot;
-        return i % All.Length;
+        if (slot < 0 || slot >= All.Length) return -1;
+        return slot;
     }
 
     public static Entry For(int index)
     {
-        if (All.Length == 0) return Default;
-        return All[((index % All.Length) + All.Length) % All.Length];
+        if (index < 0 || All.Length == 0) return Default;
+        return All[index % All.Length];
     }
 
     // The accent as it goes on the model, which is not the raw portrait colour:

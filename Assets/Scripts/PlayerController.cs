@@ -2,8 +2,8 @@ using UnityEngine;
 
 public class PlayerController : MonoBehaviour
 {
-    public const float Speed = 6.0f;
-    public const float AiSpeed = 4.2f;
+    public const float Speed = 6.6f;
+    public const float AiSpeed = 4.8f;
     // The tournament climbs a round at a time; this is the only thing that
     // climbs. One means a quick match, exactly as before.
     public static float Pace = 1f;
@@ -103,7 +103,7 @@ public class PlayerController : MonoBehaviour
         return Physics.Raycast(transform.position + Vector3.down * 0.60f, Vector3.down, 0.45f);
     }
 
-    // The court is a real 3v3 shape: every player owns a lane across the width,
+    // The court is a real 7v7 shape: every player owns a lane across the width,
     // and whoever is closest to the ball leaves his lane to go and meet it.
     float LaneTargetZ(bool chasing)
     {
@@ -158,7 +158,7 @@ public class PlayerController : MonoBehaviour
                 float dz = tz - transform.position.z;
                 if (Mathf.Abs(dz) > 0.12f) vz = Mathf.Sign(dz) * AiPace;
                 float ballGap = GameBootstrap.Flat(game.ball.position - transform.position);
-                // The CPU hesitates before shooting, so a 3v3 cage stays winnable,
+                // The CPU hesitates before shooting, so a cage match stays winnable,
                 // and looks for a pass when a team mate is better placed.
                 if (ballGap < KickReach && kickCooldown <= 0f)
                 {
@@ -270,6 +270,27 @@ public class PlayerController : MonoBehaviour
         if (wantJump && Grounded() && v.y < 0.5f) v.y = JumpSpeed;
         Rb.SetVelocity(rb, v);
 
+        // A keeper who only stands there is a cone. If the ball reaches him he
+        // clears it upfield, away from his own goal, rather than watching it roll
+        // past. This is the only thing a keeper does in open play besides hold his
+        // line, and it is what makes having one worth the slot.
+        if (GameBootstrap.IsKeeperSlot(slot) && game.phase == "play" && kickCooldown <= 0f)
+        {
+            float keeperGap = GameBootstrap.Flat(game.ball.position - transform.position);
+            if (keeperGap < 2.0f)
+            {
+                float clearSign = ai ? -1f : 1f;
+                Vector3 clear = new Vector3(clearSign * 11f, 2.0f, Random.Range(-3.5f, 3.5f));
+                game.ball.AddForce(clear, ForceMode.Impulse);
+                game.lastTouchPlayer = !ai;
+                JustKicked = true;
+                kickCooldown = 0.8f;
+                if (Sfx.I != null) Sfx.I.Kick(6f);
+                Debug.Log("KEEPER_CLEAR by=" + (ai ? "opponent" : "player") +
+                          " ballPos=" + GameBootstrap.Fmt(game.ball.position));
+            }
+        }
+
         if (wantPass) TryPass();
         if (wantKick) TryKick();
     }
@@ -289,10 +310,33 @@ public class PlayerController : MonoBehaviour
         if (Mathf.Abs(bp.y - me.y) > 1.3f) return;
 
         float goalSign = ai ? -1f : 1f;
-        PlayerController mate = game.NearestTeammateAhead(this, ai);
-        Vector3 target = mate != null ? mate.transform.position : bp + new Vector3(goalSign * 4.5f, 0f, 0f);
-        Vector3 dir = target - bp;
-        dir.y = 0f;
+
+        // Where he is pushing. The pass used to ignore this completely, so a
+        // player running at the goal could play the ball square across the pitch
+        // because that is where the nominally-ahead team mate happened to be.
+        Vector3 want = Vector3.zero;
+        if (!ai)
+        {
+            Vector2 joy = Controls.Joy;
+            if (joy.sqrMagnitude > 0.09f) want = new Vector3(joy.x, 0f, joy.y).normalized;
+        }
+        else
+        {
+            want = FacingDir();
+        }
+
+        PlayerController mate = game.NearestTeammateToward(this, ai, want);
+        Vector3 dir;
+        if (mate != null)
+        {
+            Vector3 to = mate.transform.position - bp;
+            to.y = 0f;
+            dir = to.sqrMagnitude > 0.01f ? to.normalized : want;
+        }
+        else
+        {
+            dir = want.sqrMagnitude > 0.01f ? want : new Vector3(goalSign, 0f, 0f);
+        }
         if (dir.sqrMagnitude < 0.01f) dir = new Vector3(goalSign, 0f, 0f);
         dir.Normalize();
 
@@ -303,8 +347,14 @@ public class PlayerController : MonoBehaviour
         passCooldown = ai ? 1.4f : 0.45f;
         kickCooldown = ai ? 1.4f : 0.45f;
         if (Sfx.I != null) Sfx.I.Kick(4.8f);
+        // align is the number that proves it: the cosine between where the pass
+        // went and where the player was pushing. Negative is a pass played behind
+        // him, which is the thing he complained about.
+        float align = want.sqrMagnitude > 0.01f ? Vector3.Dot(dir, want) : 1f;
         Debug.Log("PASS by=" + (ai ? "opponent" : "player") + " to=" + (mate != null ? ("slot" + mate.Slot) : "space") +
-                  " ballPos=" + GameBootstrap.Fmt(bp) + " dir=" + GameBootstrap.Fmt(dir));
+                  " ballPos=" + GameBootstrap.Fmt(bp) + " dir=" + GameBootstrap.Fmt(dir) +
+                  " want=" + GameBootstrap.Fmt(want) + " align=" + align.ToString("F2") +
+                  (align < 0f ? " BACKPASS" : ""));
     }
 
     void TryKick()

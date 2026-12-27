@@ -10,9 +10,9 @@ public class GameBootstrap : MonoBehaviour
 
     public const float HumanHeight = 1.8f;
     public const float BallRadius = 0.21f;
-    public const float FieldHalfLength = 12f;
-    public const float FieldHalfWidth = 9f;
-    public const float GoalLineX = 12f;
+    public const float FieldHalfLength = 20f;
+    public const float FieldHalfWidth = 14f;
+    public const float GoalLineX = 20f;
     // A real goal: 7.32 m between the posts, 2.44 m under the crossbar, the way
     // the comment at the top of this file always claimed. It was built at half
     // that, so a 1.8 m keeper stood 0.6 m taller than the goal he was keeping -
@@ -25,8 +25,8 @@ public class GameBootstrap : MonoBehaviour
     public Rigidbody ball;
     public Camera cam;
     Transform ballShadow;
-    public PlayerController[] home = new PlayerController[3];
-    public PlayerController[] away = new PlayerController[3];
+    public PlayerController[] home = new PlayerController[TeamSize];
+    public PlayerController[] away = new PlayerController[TeamSize];
     public PlayerController active;
 
     public Shootout shootout;
@@ -98,13 +98,24 @@ public class GameBootstrap : MonoBehaviour
     Vector3 cornerPoint;
     PlayerController cornerA, cornerB;
 
-    static readonly float[] KickoffHome = { -2.5f, -5.0f, -8.0f };
-    static readonly float[] KickoffAway = { 2.5f, 5.0f, 8.0f };
-    static readonly float[] HomeSlot = { -1.2f, -3.5f, -6.0f };
-    static readonly float[] AwaySlot = { 1.2f, 3.5f, 6.0f };
-    // Lanes across the width: a real 3v3 shape instead of one line down the middle.
-    static readonly float[] HomeLane = { 0f, -3.6f, 3.6f };
-    static readonly float[] AwayLane = { 0f, 3.6f, -3.6f };
+    // 7v7: six outfield and a keeper. The keeper is the last slot, not the first,
+    // because slot 0 is the man the human controls and the keeper is never him.
+    public const int TeamSize = 7;
+    public const int KeeperSlot = 6;
+
+    // Kickoff positions, x first: one man on the ball, a bank of four behind him
+    // and a last man, with the keeper on his line. The pitch is 40 m long now, so
+    // the banks sit at -6 and -12 rather than on the halfway line. The keeper used
+    // to be placed at 21.5 on a 20 m half, which stood him behind his own goal.
+    static readonly float[] KickoffHome = { -6f, -12f, -12f, -16f, -16f, -19f, -18.6f };
+    static readonly float[] KickoffAway = { 6f, 12f, 12f, 16f, 16f, 19f, 18.6f };
+    // How far ahead of the ball each outfield slot likes to sit when it is not
+    // chasing. The keeper's entry is unused: he holds his line.
+    static readonly float[] HomeSlot = { 0f, -3.5f, -3.5f, -7f, -7f, -9f, 0f };
+    static readonly float[] AwaySlot = { 0f, 3.5f, 3.5f, 7f, 7f, 9f, 0f };
+    // Lanes across the width: six outfield lanes spread over 28 m.
+    static readonly float[] HomeLane = { 0f, -5.2f, 5.2f, -9.6f, 9.6f, -2.6f, 0f };
+    static readonly float[] AwayLane = { 0f, 5.2f, -5.2f, 9.6f, -9.6f, 2.6f, 0f };
 
     void Awake()
     {
@@ -161,7 +172,14 @@ public class GameBootstrap : MonoBehaviour
             StartCoroutine(BeginRobot(r, noPinchFix));
         }
 
-        Debug.Log("GAME_BOOT football-trial-3v3 device=" + SystemInfo.deviceModel +
+        // The shape of the match, in the log, so the claims about it are checkable
+        // from logcat instead of from a screenshot nobody can measure.
+        Debug.Log("PITCH halfLength=" + FieldHalfLength + " halfWidth=" + FieldHalfWidth +
+                  " goalLineX=" + GoalLineX + " goalHalfWidth=" + GoalHalfWidth +
+                  " teamSize=" + TeamSize + " keeperSlot=" + KeeperSlot +
+                  " camera=" + CameraPos.x + "," + CameraPos.y + "," + CameraPos.z);
+
+        Debug.Log("GAME_BOOT football-trial-7v7 device=" + SystemInfo.deviceModel +
                   " screen=" + Screen.width + "x" + Screen.height + " gfx=" + SystemInfo.graphicsDeviceType);
     }
 
@@ -441,8 +459,13 @@ public class GameBootstrap : MonoBehaviour
         float segCenter = GoalHalfWidth + seg * 0.5f;
         AddFence("WallEastA", new Vector3(GoalLineX + 0.12f, 0f, segCenter), seg, false, WallHeight);
         AddFence("WallEastB", new Vector3(GoalLineX + 0.12f, 0f, -segCenter), seg, false, WallHeight);
-        AddFence("WallWestA", new Vector3(-GoalLineX - 0.12f, 0f, segCenter), seg, false, WallHeight);
-        AddFence("WallWestB", new Vector3(-GoalLineX - 0.12f, 0f, -segCenter), seg, false, WallHeight);
+        // The camera sits behind your own goal now, so this end gets the same
+        // treatment as the near touchline: a low board, with the collider still
+        // running to the roof. At full height the fence stood between the lens and
+        // the pitch and hid the last three metres of it - the goal mouth and the
+        // keeper - exactly when the play was down there.
+        AddFence("WallWestA", new Vector3(-GoalLineX - 0.12f, 0f, segCenter), seg, false, 1.25f);
+        AddFence("WallWestB", new Vector3(-GoalLineX - 0.12f, 0f, -segCenter), seg, false, 1.25f);
 
         // Roof collider: a lofted ball cannot leave the cage either.
         GameObject roof = new GameObject("CageRoof");
@@ -645,7 +668,10 @@ public class GameBootstrap : MonoBehaviour
         // Less air drag, more spin drag: a struck ball keeps its pace through the
         // air and then loses it on the turf as the roll dies, rather than either
         // gliding forever or stopping the moment it is touched.
-        Rb.SetDamping(rb, 0.22f, 0.60f);
+        // The pitch is 40 m now, so the ball keeps going a little longer: the same
+        // roll that reached the halfway line on 24 m dies inside your own half on
+        // this one, and a pass that never arrives reads as broken rather than slow.
+        Rb.SetDamping(rb, 0.18f, 0.42f);
         GameObject shadow = Prim(PrimitiveType.Cylinder, "BallShadow", new Vector3(0f, 0.015f, 0f),
             new Vector3(BallRadius * 2.6f, 0.004f, BallRadius * 2.6f), Quaternion.identity, shadowMat, false);
         ballShadow = shadow.transform;
@@ -679,7 +705,7 @@ public class GameBootstrap : MonoBehaviour
 
     void BuildPlayers()
     {
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < TeamSize; i++)
         {
             home[i] = CreatePlayer("Home" + i, homeMat, new Vector3(KickoffHome[i], 0f, HomeLane[i]), false, i);
             away[i] = CreatePlayer("Away" + i, awayMat, new Vector3(KickoffAway[i], 0f, AwayLane[i]), true, i);
@@ -742,9 +768,10 @@ public class GameBootstrap : MonoBehaviour
         // The numbers as they actually resolve, not the multipliers: a line of
         // 1.15s proves nothing, a top speed of 6.90 against 5.40 is the claim.
         Roster.Entry st = Roster.For(roster);
+        string who = roster < 0 ? "الجون" : st.Name;
         float baseSpeed = ai ? PlayerController.AiSpeed : PlayerController.Speed;
         float baseShot = ai ? 4.2f : 6.2f;
-        Debug.Log("STATS idx=" + roster + " name=" + st.Name + " side=" + (ai ? "away" : "home") +
+        Debug.Log("STATS idx=" + roster + " name=" + who + " side=" + (ai ? "away" : "home") +
                   " top=" + (baseSpeed * st.Speed).ToString("F2") +
                   " accel=" + (21f * st.Accel).ToString("F2") +
                   " shot=" + (baseShot * st.Shot).ToString("F2") +
@@ -765,7 +792,7 @@ public class GameBootstrap : MonoBehaviour
             go.tag = "MainCamera";
             cam = go.AddComponent<Camera>();
         }
-        cam.fieldOfView = 50f;
+        cam.fieldOfView = 62f;
         cam.nearClipPlane = 0.3f;
         cam.farClipPlane = 120f;
         cam.clearFlags = CameraClearFlags.SolidColor;
@@ -822,9 +849,17 @@ public class GameBootstrap : MonoBehaviour
     // left no room to see the play: a camera that sits on top of the pitch makes
     // everything in it look wrong. From here the whole cage is in frame at rest
     // and the lens follows the ball, so the picture changes as the play does.
-    static readonly Vector3 CameraPos = new Vector3(0f, 8.8f, -14.2f);
-    const float CameraPan = 6.0f;
-    const float CameraLift = 2.0f;
+    // The lens sits behind your own goal and looks up the pitch, so the way you
+    // attack is away from the camera. It used to sit at z = -14.2 looking across
+    // the width, which put both goals at the edges of the screen: you attacked
+    // sideways and the goal you were attacking left the frame whenever the camera
+    // followed the ball. Rotating the lens rather than the world gets the picture
+    // he asked for without touching the goal sign, the lanes, the shootout or the
+    // corner and wedge harness, all of which read the world's axes.
+    static readonly Vector3 CameraPos = new Vector3(-30f, 12.5f, 0f);
+    const float CameraBack = 14f;    // how far behind the ball the lens sits
+    const float CameraLift = 6f;     // how far it slides across the pitch
+    const float CameraHeight = 12.5f;
     float camX;
     float camZ;
 
@@ -870,23 +905,27 @@ public class GameBootstrap : MonoBehaviour
         // Follow the ball, damped, and never far enough to lose either goal: at
         // rest both are in frame, which is what tells him which way he is facing
         // on the first look.
-        float wantX = 0f;
+        float wantX = CameraPos.x;
         float wantZ = 0f;
         if (ball != null)
         {
-            wantX = Mathf.Clamp(ball.position.x * 0.70f, -CameraPan, CameraPan);
-            wantZ = Mathf.Clamp(ball.position.z * 0.35f, -CameraLift, CameraLift);
+            // Stay behind the ball, and never further back than the home goal line
+            // by more than the run-off behind it.
+            wantX = Mathf.Clamp(ball.position.x - CameraBack, -(FieldHalfLength + 12f), FieldHalfLength - 8f);
+            wantZ = Mathf.Clamp(ball.position.z * 0.45f, -CameraLift, CameraLift);
         }
-        camX = Mathf.Lerp(camX, wantX, Mathf.Clamp01(dt * 2.5f));
-        camZ = Mathf.Lerp(camZ, wantZ, Mathf.Clamp01(dt * 2.5f));
-        Vector3 p = CameraPos + new Vector3(camX, 0f, camZ);
+        camX = Mathf.Lerp(camX, wantX, Mathf.Clamp01(dt * 2.2f));
+        camZ = Mathf.Lerp(camZ, wantZ, Mathf.Clamp01(dt * 2.2f));
+        Vector3 p = new Vector3(camX, CameraHeight, camZ);
         if (shake > 0f)
         {
             shake = Mathf.Max(0f, shake - dt * 0.9f);
             p += new Vector3(Random.Range(-shake, shake), Random.Range(-shake, shake) * 0.6f, 0f);
         }
         cam.transform.position = p;
-        cam.transform.LookAt(new Vector3(camX, 0.7f, camZ * 0.5f));
+        // Look past the ball rather than at it, so the man and the goal he is
+        // attacking both sit in frame instead of the ball riding the bottom edge.
+        cam.transform.LookAt(new Vector3(camX + CameraBack + 5f, 0.8f, camZ * 0.9f));
     }
 
 
@@ -1463,7 +1502,7 @@ public class GameBootstrap : MonoBehaviour
     {
         mode = modeName;
         // The shootout is its own rule set with its own camera, so it takes the
-        // match over instead of starting one: no clock, no kickoff, no 3v3.
+        // match over instead of starting one: no clock, no kickoff, no match.
         if (modeName == "shootout")
         {
             started = true;
@@ -1705,7 +1744,7 @@ public class GameBootstrap : MonoBehaviour
     public float AwaySlotZ(int slot) { return AwayLane[slot]; }
 
     // Slot 0 of each team is the keeper: he holds his line in the goal mouth.
-    public static bool IsKeeperSlot(int slot) { return slot == 0; }
+    public static bool IsKeeperSlot(int slot) { return slot == KeeperSlot; }
 
     public float KeeperX(bool isAi) { return (isAi ? 1f : -1f) * (GoalLineX - 1.3f); }
 
@@ -1722,7 +1761,7 @@ public class GameBootstrap : MonoBehaviour
         if (keeperTimer <= 0f)
         {
             keeperTimer = 0.45f;
-            keeperTargetZ = Mathf.Clamp(ball.position.z, -0.3f, 0.3f);
+            keeperTargetZ = Mathf.Clamp(ball.position.z, -GoalHalfWidth + 0.6f, GoalHalfWidth - 0.6f);
         }
     }
 
@@ -1732,9 +1771,9 @@ public class GameBootstrap : MonoBehaviour
         PlayerController[] team = isAi ? away : home;
         PlayerController best = null;
         float bestDist = float.MaxValue;
-        for (int i = 1; i < team.Length; i++)
+        for (int i = 0; i < team.Length; i++)
         {
-            if (team[i] == null) continue;
+            if (team[i] == null || IsKeeperSlot(i)) continue;
             float d = Flat(team[i].transform.position - ball.position);
             if (d < bestDist) { bestDist = d; best = team[i]; }
         }
@@ -1749,7 +1788,7 @@ public class GameBootstrap : MonoBehaviour
         float bestDist = float.MaxValue;
         for (int i = 0; i < team.Length; i++)
         {
-            if (team[i] == null) continue;
+            if (team[i] == null || IsKeeperSlot(i)) continue;
             float d = Flat(team[i].transform.position - ball.position);
             if (d < bestDist) { bestDist = d; best = team[i]; }
         }
@@ -1757,6 +1796,36 @@ public class GameBootstrap : MonoBehaviour
     }
 
     // The team mate furthest up the pitch from the man with the ball, for a pass.
+    // The receiver a pass is actually aiming at, given the way the passer is
+    // pushing. NearestTeammateAhead only asks who is furthest up the pitch, which
+    // is how a ball ends up going sideways: a man 1.5 m ahead and 12 m to the side
+    // qualifies, and the pass follows the line to him. This one asks who is in
+    // front in the direction the player is pushing, and falls back to the old rule
+    // only when the player is not pushing at all.
+    public PlayerController NearestTeammateToward(PlayerController from, bool isAi, Vector3 want)
+    {
+        PlayerController[] team = isAi ? away : home;
+        float goalSign = isAi ? -1f : 1f;
+        if (want.sqrMagnitude < 0.01f) want = new Vector3(goalSign, 0f, 0f);
+        PlayerController best = null;
+        float bestScore = float.MinValue;
+        for (int i = 0; i < team.Length; i++)
+        {
+            PlayerController p = team[i];
+            if (p == null || p == from) continue;
+            Vector3 to = p.transform.position - from.transform.position;
+            to.y = 0f;
+            float dist = to.magnitude;
+            if (dist < 1.2f || dist > 16f) continue;
+            float align = Vector3.Dot(to / dist, want);
+            // Behind him relative to the push: not a pass, that is a give-away.
+            if (align < 0.35f) continue;
+            float score = align * 2f - dist * 0.12f;
+            if (score > bestScore) { bestScore = score; best = p; }
+        }
+        return best;
+    }
+
     public PlayerController NearestTeammateAhead(PlayerController from, bool isAi)
     {
         PlayerController[] team = isAi ? away : home;
