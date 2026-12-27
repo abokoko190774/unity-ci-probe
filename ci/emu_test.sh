@@ -276,31 +276,35 @@ for DIR in up down left right; do
     left)  X2=$((J_X - JR)); Y2=$J_Y ;;
     right) X2=$((J_X + JR)); Y2=$J_Y ;;
   esac
-  # The gesture runs in the foreground: backgrounding it with & made all four pushes
-  # land on nothing at all, which the log showed as delta zero and a body still at its
-  # spawn yaw. After the push, the sample is the busiest of the last six one-a-second
-  # lines, i.e. the second in which he was actually travelling, rather than whichever
-  # line happened to be last.
-  adb shell input swipe "$J_X" "$J_Y" "$X2" "$Y2" 1800
-  sleep 0.5
-  SAMPLE=$(cat "$LCF" | grep 'MIXAMO_ANIM side=home' | tail -6 | awk '
-    { mv=""; dl=""; fd=""; dd="";
+  # The gesture runs in the foreground, and the measurement is the DISPLACEMENT across
+  # the seconds the stick was actually pushed, not the one-second delta of a single
+  # line. A single line taken near the start of a push carries the previous second's
+  # travel with the new direction, which reads as a mirrored control when nothing is
+  # mirrored: up came back -0.32 while every move= on those lines was correct.
+  adb shell input swipe "$J_X" "$J_Y" "$X2" "$Y2" 2600
+  sleep 0.3
+  SAMPLE=$(cat "$LCF" | grep 'MIXAMO_ANIM side=home' | tail -10 | awk '
+    { mv=""; ps=""; st=""; fd="";
       for (i=1;i<=NF;i++) {
         if ($i ~ /^move=/) mv=substr($i,6);
-        if ($i ~ /^delta=/) dl=substr($i,7);
-        if ($i ~ /^faceDeg=/) fd=substr($i,9);
-        if ($i ~ /^dltDeg=/) dd=substr($i,8) }
-      if (mv=="" || dl=="") next;
-      split(mv,a,","); split(dl,b,",");
-      m=sqrt(a[1]*a[1]+a[2]*a[2]); d=sqrt(b[1]*b[1]+b[2]*b[2]);
-      if (m < 0.05) next;
-      if (d>best) { best=d; bm=m; ba1=a[1]; ba2=a[2]; bb1=b[1]; bb2=b[2]; bfd=fd; bdd=dd } }
+        if ($i ~ /^pos=/) ps=substr($i,5);
+        if ($i ~ /^stick=/) st=substr($i,7);
+        if ($i ~ /^faceDeg=/) fd=substr($i,9) }
+      if (mv=="" || ps=="" || st=="") next;
+      split(st,s,",");
+      if (sqrt(s[1]*s[1]+s[2]*s[2]) < 0.3) next;
+      split(mv,m2,","); split(ps,p2,",");
+      if (n==0) { x0=p2[1]; z0=p2[2] }
+      n++; x1=p2[1]; z1=p2[2]; mx=m2[1]; mz=m2[2]; bfd=fd }
     END {
-      if (best < 0.05) { print "nomove -1 -1 -1"; exit }
-      dot=(ba1*bb1+ba2*bb2)/(bm*best);
-      if (bfd+0 <= -900 || bdd+0 <= -900) { printf "%.2f -1 -1 -1\n", dot; exit }
-      diff=bfd-bdd; while (diff>180) diff-=360; while (diff<-180) diff+=360; if (diff<0) diff=-diff;
-      printf "%.2f %.0f %.0f %.0f\n", dot, bfd, bdd, diff }')
+      if (n < 2) { print "nomove -1 -1 -1"; exit }
+      dx=x1-x0; dz=z1-z0; d=sqrt(dx*dx+dz*dz);
+      if (d < 0.05) { print "nomove -1 -1 -1"; exit }
+      m=sqrt(mx*mx+mz*mz); if (m < 0.05) { print "nomove -1 -1 -1"; exit }
+      dot=(mx*dx+mz*dz)/(m*d);
+      dltDeg=atan2(dx,dz)*180/3.14159265;
+      diff=bfd-dltDeg; while (diff>180) diff-=360; while (diff<-180) diff+=360; if (diff<0) diff=-diff;
+      printf "%.2f %.0f %.0f %.0f\n", dot, bfd, dltDeg, diff }')
   DOT=$(printf '%s' "$SAMPLE" | awk '{print $1}')
   FACE_DIFF=$(printf '%s' "$SAMPLE" | awk '{print ($4=="")?-1:$4}')
   sleep 0.3
@@ -728,6 +732,13 @@ sleep 2
 adb exec-out screencap -p > frames/01_kickoff_brown.png
 cat "$LCF" | grep "FLOOR variant=" | tail -1
 adb shell am force-stop "$PKG" || true
+
+# The evidence beside the verdict, on every run including a green one. A green run
+# that cannot be audited is worth less than a red one that can: these are the raw
+# per-sample lines the checks above were computed from.
+echo "=== evidence"
+grep -E '^STICK_TEST|^STICK_SWEEP|^FACE_SWEEP|^MOVE_AGREE|^SCREENRECORD' "$RUNLOG" 2>/dev/null || true
+grep -E 'PITCH_RGB_MID|PLAYER_PX|COLORSPACE_ACTIVE|MIXAMO_GRAPH' logcat.txt 2>/dev/null | tail -6 || true
 
 echo "=== CHECKS ==="
 FAILS=0
