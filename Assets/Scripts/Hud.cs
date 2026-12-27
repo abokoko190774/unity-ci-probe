@@ -504,6 +504,25 @@ public class Hud : MonoBehaviour
     // language comes back on there.
     static string Word(string en)
     {
+        // The in-match vocabulary, in Arabic, at the one place every in-match label
+        // passes through. The menus stay Latin for now because their line heights
+        // were laid out for it; the match screen is what he reads under his thumbs.
+        switch (en)
+        {
+            case "YOU": return "أنت";
+            case "CPU": return "الخصم";
+            case "PASS": return "تمرير";
+            case "SHOOT": return "تسديد";
+            case "SKILL": return "مهارة";
+            case "PRESS": return "اضغط";
+            case "GOAL!": return "هدف";
+            case "PENALTIES": return "ركلات الترجيح";
+            case "SUDDEN DEATH": return "الموت المفاجئ";
+            case "SHOOT OR PASS": return "سدّد أو مرّر";
+            case "STEP BEHIND THE BALL": return "قف خلف الكرة";
+            case "CLOSE HIM DOWN": return "اضغط عليه";
+            case "GET TO THE BALL": return "اذهب إلى الكرة";
+        }
         // Arabic is off for this build. The pitch and the menus read correctly in
         // Arabic letter by letter, but the old screens were laid out for Latin
         // line heights, so the Arabic sits through the line above it. The approved
@@ -630,8 +649,12 @@ public class Hud : MonoBehaviour
             goalFlash += Time.unscaledDeltaTime * 6f;
             float s = Mathf.Min(1f, 0.6f + Mathf.Sin(goalFlash) * 0.06f);
             int size = Mathf.RoundToInt(Px(94f, h) * s);
-            Rect band = new Rect(0f, h * 0.26f, w, h * 0.22f);
-            Shadow(band, "GOAL!", size, new Color(1f, 0.88f, 0.22f), TextAnchor.MiddleCenter, true);
+            Rect band = new Rect(0f, h * 0.20f, w, h * 0.26f);
+            // A colour wash behind it so the whole screen changes for a moment, not
+            // just a word appearing on top of the play.
+            float wash = Mathf.Clamp01(1f - Mathf.Repeat(goalFlash * 0.35f, 1f));
+            Fill(new Rect(0f, 0f, w, h), new Color(1f, 0.84f, 0.25f, 0.10f + wash * 0.16f));
+            ArabicLine(band, Word("GOAL!"), size, new Color(1f, 0.90f, 0.26f), TextAnchor.MiddleCenter, true);
         }
         else if (g.phase == "fulltime")
         {
@@ -727,7 +750,10 @@ public class Hud : MonoBehaviour
         // A map, not a debug box: the pitch has to be visible under the dots or
         // they have nothing to sit on. Faint turf, a brighter touchline, the
         // halfway line, and the two goals drawn at the ends where they are.
-        Fill(new Rect(box.x, box.y, box.width, box.height), new Color(0.16f, 0.33f, 0.21f, 0.55f));
+        // The floor of the map is the floor of the pitch, not a green rectangle from
+        // some other game.
+        Color pitchFloor = g.courtMat != null ? g.courtMat.color : new Color(0.22f, 0.15f, 0.14f);
+        Fill(new Rect(box.x, box.y, box.width, box.height), new Color(pitchFloor.r, pitchFloor.g, pitchFloor.b, 0.85f));
         Color line = new Color(0.62f, 0.72f, 0.80f, 0.55f);
         float th = Mathf.Max(1.5f, box.height * 0.012f);
         Fill(new Rect(box.x, box.y, box.width, th), line);
@@ -771,7 +797,7 @@ public class Hud : MonoBehaviour
         }
 
         Tracked(new Rect(card.x + 2f, card.y + card.height + H(6f, h), card.width * 2.4f, H(22f, h)),
-                "CAGE 7V7  \u00b7  STREET", Px(15f, h), new Color(0.59f, 0.64f, 0.71f, 0.95f), Px(1.4f, h),
+                Word("CAGE 7V7") + "  \u00b7  " + Word("STREET"), Px(15f, h), new Color(0.59f, 0.64f, 0.71f, 0.95f), Px(1.4f, h),
                 TextAnchor.MiddleLeft, false);
     }
 
@@ -809,8 +835,8 @@ public class Hud : MonoBehaviour
             else hint = "GET TO THE BALL";
         }
         if (hint == null) return;
-        Tracked(new Rect(0f, h * 0.916f, w, h * 0.05f), hint, Px(15f, h),
-                new Color(0.85f, 0.89f, 0.95f, 0.80f), Px(2.6f, h), TextAnchor.MiddleCenter, false);
+        ArabicLine(new Rect(0f, h * 0.916f, w, h * 0.05f), Word(hint), Px(17f, h),
+                   new Color(0.85f, 0.89f, 0.95f, 0.80f), TextAnchor.MiddleCenter, true);
     }
 
     void DrawJoystick(float w, float h)
@@ -882,12 +908,13 @@ public class Hud : MonoBehaviour
     // is longer and comes back sooner than anyone else's. It used to be a generic
     // SKILL on every player's screen, which was honest when everyone dashed the
     // same and is not honest now.
+    // One word for the button. It used to carry the controlled man's own move name,
+    // which meant one button read الانطلاقة, then الخدعة, then SKILL depending on who
+    // had the ball: three registers on one control is not a name, it is noise. His
+    // move name belongs on his card, not on a button his thumb is on.
     string SkillLabel(GameBootstrap g)
     {
-        if (g == null || g.active == null) return "SKILL";
-        Roster.Entry who = Roster.For(g.active.RosterIndex);
-        if (who == null || string.IsNullOrEmpty(who.Move)) return "SKILL";
-        return who.Move;
+        return "SKILL";
     }
 
     void DrawPlayerNames(GameBootstrap g, float w, float h)
@@ -937,17 +964,18 @@ public class Hud : MonoBehaviour
         float y = h - sp.y;
         if (x < -140f || x > w + 140f || y < -60f || y > h + 60f) return;
 
-        // Sized to the man on screen rather than to a fixed number of pixels. At
-        // kickoff the camera is close, the men are big, and a fixed plate covered
-        // three of them; far away it shrank to nothing. The height also has to clear
-        // the dots above an Arabic letter, or ثعلب loses its three dots and reads as
-        // تعلب, which is how a correct name turned into a misspelling.
-        Vector3 feet = cam.WorldToScreenPoint(p.transform.position);
-        float tall = Mathf.Abs(sp.y - feet.y);
-        float bw = Mathf.Clamp(tall * (mine ? 1.35f : 1.15f), Px(40f, h), Px(mine ? 78f : 60f, h));
-        float bh = Mathf.Clamp(tall * 0.58f, Px(22f, h), Px(mine ? 32f : 26f, h));
-        int size = Mathf.RoundToInt(Mathf.Clamp(tall * 0.26f, Px(10f, h), Px(mine ? 15f : 13f, h)));
-        Rect box = new Rect(x - bw * 0.5f, y - bh * 0.5f, bw, bh);
+        // One line, one name, one fixed size. The plate used to scale with how close
+        // the camera was, so at kickoff it grew to more than twice a player's width
+        // and sat on the ball; and it carried a second line, the archetype, which is
+        // what read as the same word printed twice. Neither belongs over the play.
+        // The height still clears the dots above an Arabic letter, or ثعلب loses its
+        // three dots and reads as تعلب.
+        float bw = Px(mine ? 76f : 56f, h);
+        float bh = Px(mine ? 26f : 22f, h);
+        int size = Px(mine ? 15f : 13f, h);
+        // A fixed offset above the head, not centred on it: the name sits over the
+        // man, never across his chest or the ball.
+        Rect box = new Rect(x - bw * 0.5f, y - bh - Px(9f, h), bw, bh);
         // A plate that merely touches another is dropped too: two plates stacked
         // edge to edge read as one label drawn twice.
         Rect pad = new Rect(box.x - Px(4f, h), box.y - Px(3f, h), box.width + Px(8f, h), box.height + Px(6f, h));
@@ -959,18 +987,8 @@ public class Hud : MonoBehaviour
         Ui.Nine(Ui.PillDark, box, Ui.PillBorder, Ui.PillPad);
         GUI.color = Color.white;
 
-        if (mine && !keeper && box.height >= Px(30f, h))
-        {
-            ArabicLine(new Rect(box.x, box.y + box.height * 0.02f, box.width, box.height * 0.70f),
-                       name, size, Ui.Gold, TextAnchor.MiddleCenter, true);
-            ArabicLine(new Rect(box.x, box.y + box.height * 0.72f, box.width, box.height * 0.26f),
-                       who.Archetype, Px(9f, h), Ui.GoldDim(0.66f), TextAnchor.MiddleCenter, false);
-        }
-        else
-        {
-            ArabicLine(new Rect(box.x, box.y + box.height * 0.04f, box.width, box.height * 0.92f), name, size,
-                       Ui.GoldDim(0.88f), TextAnchor.MiddleCenter, true);
-        }
+        ArabicLine(new Rect(box.x, box.y + box.height * 0.04f, box.width, box.height * 0.92f), name, size,
+                   mine ? Ui.Gold : Ui.GoldDim(0.88f), TextAnchor.MiddleCenter, true);
     }
 
     void DrawStartScreen(GameBootstrap g, float w, float h)

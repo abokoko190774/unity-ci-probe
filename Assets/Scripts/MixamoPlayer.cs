@@ -114,12 +114,64 @@ public class MixamoPlayer : MonoBehaviour
 
         SkinnedMeshRenderer skin = model.GetComponentInChildren<SkinnedMeshRenderer>();
         if (skin != null) BuildMaterials(skin);
+        BuildContactShadow();
 
         anim = model.GetComponent<Animator>();
         if (anim == null) anim = model.AddComponent<Animator>();
         anim.applyRootMotion = false;
         anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         BuildGraph();
+    }
+
+    // A soft dark blob under the feet. The realtime shadow is configured, but a
+    // contact shadow is what pins a body to the ground at this camera distance, and
+    // a blob cannot be culled by a shadow distance or lost under the ambient floor.
+    void BuildContactShadow()
+    {
+        Shader sh = Shader.Find("Sprites/Default");
+        if (sh == null) sh = Shader.Find("Unlit/Transparent");
+        if (sh == null) return;
+        Material m = new Material(sh);
+        m.mainTexture = RadialTexture(64);
+        m.color = new Color(0f, 0f, 0f, 0.62f);
+        GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        Collider c = q.GetComponent<Collider>();
+        if (c != null) Destroy(c);
+        q.name = "ContactShadow";
+        q.transform.SetParent(transform, false);
+        q.transform.localPosition = new Vector3(0f, -GameBootstrap.HumanHeight * 0.47f, 0f);
+        q.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        q.transform.localScale = new Vector3(1.15f, 1.15f, 1f);
+        Renderer r = q.GetComponent<Renderer>();
+        if (r != null)
+        {
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+    }
+
+    static Texture2D RadialTexture(int size)
+    {
+        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        t.wrapMode = TextureWrapMode.Clamp;
+        Color[] px = new Color[size * size];
+        float half = size * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f - half) / half;
+                float dy = (y + 0.5f - half) / half;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.Clamp01(1f - d);
+                a = a * a;
+                px[y * size + x] = new Color(1f, 1f, 1f, a);
+            }
+        }
+        t.SetPixels(px);
+        t.Apply();
+        return t;
     }
 
     void BuildMaterials(SkinnedMeshRenderer skin)

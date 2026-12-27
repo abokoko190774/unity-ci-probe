@@ -1273,13 +1273,9 @@ public class GameBootstrap : MonoBehaviour
         ring.transform.localPosition = new Vector3(0f, 0.03f, 0f);
         markerRing = ring.transform;
 
-        markerChevronMat = new Material(sh);
-        markerChevronMat.mainTexture = ChevronTexture(64);
-        markerChevronMat.color = new Color(1f, 0.90f, 0.20f, 1f);
-        GameObject chev = Prim(PrimitiveType.Quad, "Chevron", Vector3.zero,
-            new Vector3(0.50f, 0.50f, 1f), Quaternion.identity, markerChevronMat, false);
-        chev.transform.SetParent(activeMarker.transform, false);
-        markerChevron = chev.transform;
+        // No chevron over his head. It floated at the height of the name plate and
+        // collided with it, and a marker that fights text is worse than no marker.
+        // The ring at his feet is the marker, and it cannot overlap anything.
 
         activeMarker.SetActive(false);
         Debug.Log("ACTIVE_MARKER_BUILT");
@@ -1346,12 +1342,6 @@ public class GameBootstrap : MonoBehaviour
             float pulse = 1f + Mathf.Sin(Time.time * 5f) * 0.05f;
             markerRing.localScale = new Vector3(1.55f * pulse, 1.55f * pulse, 1f);
             markerRing.localPosition = new Vector3(0f, 0.03f, 0f);
-        }
-        if (markerChevron != null && cam != null)
-        {
-            Vector3 head = new Vector3(p.x, p.y + 1.02f + Mathf.Sin(Time.time * 4f) * 0.03f, p.z);
-            markerChevron.position = head;
-            markerChevron.rotation = Quaternion.LookRotation(head - cam.transform.position, Vector3.up);
         }
     }
 
