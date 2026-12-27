@@ -276,8 +276,13 @@ for DIR in up down left right; do
     left)  X2=$((J_X - JR)); Y2=$J_Y ;;
     right) X2=$((J_X + JR)); Y2=$J_Y ;;
   esac
-  adb shell input swipe "$J_X" "$J_Y" "$X2" "$Y2" 1800
-  sleep 1
+  # Sampled DURING the hold, not after it. The first version read the log a second
+  # after the swipe finished, by which time the man was released and his delta was
+  # momentum and a tackle rather than the direction he had been sent: down and left
+  # came back "short" on a run where the log itself showed a clean 1.00 for down.
+  adb shell input swipe "$J_X" "$J_Y" "$X2" "$Y2" 2200 &
+  SWPID=$!
+  sleep 1.4
   DOT=$(cat "$LCF" | grep 'MIXAMO_ANIM side=home' | tail -1 | awk '
     { mv=""; dl="";
       for (i=1;i<=NF;i++) { if ($i ~ /^move=/) mv=substr($i,6); if ($i ~ /^delta=/) dl=substr($i,7) }
@@ -286,6 +291,8 @@ for DIR in up down left right; do
       m=sqrt(a[1]*a[1]+a[2]*a[2]); d=sqrt(b[1]*b[1]+b[2]*b[2]);
       if (m<0.3 || d<0.02) { print "short"; next }
       printf "%.2f", (a[1]*b[1]+a[2]*b[2])/(m*d) }')
+  wait $SWPID 2>/dev/null || true
+  sleep 0.4
   echo "STICK_TEST dir=$DIR dot=$DOT"
 done
 wait $SRPID 2>/dev/null || true
@@ -789,9 +796,13 @@ echo "ANIM_WEIGHTS $ANIM_W"
 # that runs a man opposite to the stick reads as a mirrored dot product, so the check
 # is that at least half the samples with a pushed stick moved the way it pointed.
 AGREE=$(grep 'MIXAMO_ANIM side=home' logcat.txt 2>/dev/null | awk '
-  { mv=""; dl="";
-    for (i=1;i<=NF;i++) { if ($i ~ /^move=/) mv=substr($i,6); if ($i ~ /^delta=/) dl=substr($i,7) }
-    if (mv=="" || dl=="") next;
+  { mv=""; dl=""; st="";
+    for (i=1;i<=NF;i++) { if ($i ~ /^move=/) mv=substr($i,6); if ($i ~ /^delta=/) dl=substr($i,7); if ($i ~ /^stick=/) st=substr($i,7) }
+    if (mv=="" || dl=="" || st=="") next;
+    # Only the seconds where somebody was actually pushing the stick. Counting the
+    # whole match counted the coasting, the lane drift and the tackles, and 38 percent
+    # was that rule being wrong rather than the control.
+    split(st,s,","); if (sqrt(s[1]*s[1]+s[2]*s[2]) < 0.3) next;
     split(mv,a,","); split(dl,b,",");
     m=sqrt(a[1]*a[1]+a[2]*a[2]); d=sqrt(b[1]*b[1]+b[2]*b[2]);
     if (m<0.3 || d<0.05) next;
