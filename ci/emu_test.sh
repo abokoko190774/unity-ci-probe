@@ -741,6 +741,13 @@ ANIM_DISTINCT=$(printf '%s\n' "$ANIM_T" | sort -u | wc -l | tr -d ' ')
 check "$([ "${ANIM_DISTINCT:-0}" -ge 3 ] && echo 1 || echo 0)" "the animation clock advanced (ANIM_DISTINCT_TIMES=$ANIM_DISTINCT)"
 ANIM_W=$(grep -o 'MIXAMO_ANIM .*' logcat.txt 2>/dev/null | grep -o 'w1=[0-9.]*' | sort -u | tail -1)
 echo "ANIM_WEIGHTS $ANIM_W"
+# And the pose itself, which is what the player actually saw: one bone on each side,
+# counted for distinct positions. A run cycle that advances its clock but never moves
+# a thigh is the fault, and this is the check that says so.
+for SIDE in home away; do
+  BONES=$(grep "MIXAMO_ANIM side=$SIDE" logcat.txt 2>/dev/null | grep -o 'bone=[-0-9.,]*' | sort -u | wc -l | tr -d ' ')
+  check "$([ "${BONES:-0}" -ge 3 ] && echo 1 || echo 0)" "the $SIDE side's pose moved (${SIDE}_BONE_POSES=$BONES)"
+done
 check "$(grep -q 'NullReferenceException' logcat.txt && echo 0 || echo 1)" "the run raised no NullReferenceException"
 check "$(has 'SFX_MUSIC on=True')" "the menu music started"
 check "$(has 'SFX_MUSIC on=False')" "the music stopped for the match"

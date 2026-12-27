@@ -76,6 +76,10 @@ public class MixamoPlayer : MonoBehaviour
     // glide across the pitch in one pose, which is a fault that still frames cannot
     // show and this line can.
     float animLog = 1.0f;
+    // One bone, watched directly. A playable time that advances while the pose does
+    // not is a clip with no motion; a bone that moves is a body that moves, whatever
+    // the numbers say. This is the fact the player actually reported.
+    Transform probeBone;
     Renderer[] renderers;
 
     public void Init(PlayerController controller, bool away, bool face, int roster)
@@ -134,6 +138,8 @@ public class MixamoPlayer : MonoBehaviour
         anim.applyRootMotion = false;
         anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         BuildGraph();
+        if (anim != null && anim.isHuman)
+            probeBone = anim.GetBoneTransform(HumanBodyBones.RightUpperLeg);
     }
 
     // A soft dark blob under the feet. The realtime shadow is configured, but a
@@ -333,10 +339,16 @@ public class MixamoPlayer : MonoBehaviour
         // moves and the pose does not, the clip is static; if spd is zero, nothing is
         // ever asking for a locomotion clip.
         animLog -= dt;
-        if (animLog <= 0f && rosterIndex == 0 && !isAway)
+        // Both sides, one man each. Everything looked at so far was the controlled
+        // player, and the CPU bodies looked just as frozen, but nobody had proved it:
+        // if he animates and they do not, the fault is not in the graph at all.
+        if (animLog <= 0f && rosterIndex == 0)
         {
             animLog = 1.0f;
-            Debug.Log("MIXAMO_ANIM who=" + (pc != null ? pc.gameObject.name : "none") +
+            Vector3 b = probeBone != null ? probeBone.localEulerAngles : Vector3.zero;
+            Debug.Log("MIXAMO_ANIM side=" + (isAway ? "away" : "home") +
+                      " who=" + (pc != null ? pc.gameObject.name : "none") +
+                      " bone=" + b.x.ToString("F0") + "," + b.y.ToString("F0") + "," + b.z.ToString("F0") +
                       " want=" + want +
                       " spd=" + (pc != null ? pc.PlanarSpeed().ToString("F2") : "norigidbody") +
                       " t=" + (plays[want].IsValid() ? plays[want].GetTime().ToString("F3") : "invalid") +
