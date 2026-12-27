@@ -257,6 +257,46 @@ cat "$LCF" | grep -q "MODE_START mode=quick" && echo "MODE_QUICK_ENTERED" || ech
 adb exec-out screencap -p > frames/01_kickoff.png
 cat "$LCF" | grep -E "UI_TEX|UI_FONT" || echo "NO_UI_ASSET_LOG"
 
+# The stick in four directions, one after another, each held long enough for the
+# one-a-second MIXAMO_ANIM line to land. The proof that the control is fixed is not
+# that the man moved, it is that he moved the way the stick pointed: each direction
+# prints the dot product of the world direction the stick produced and the direction
+# he actually travelled in the last second. A reversed axis reads as a negative dot,
+# so this is machine-checkable and does not need anyone's eye.
+echo "== screen record"
+adb shell screenrecord --time-limit 16 --bit-rate 3000000 /sdcard/turn.mp4 >/dev/null 2>&1 &
+SRPID=$!
+
+echo "== stick sweep"
+JR=$((SW * 54 / 1280))
+for DIR in up down left right; do
+  case $DIR in
+    up)    X2=$J_X; Y2=$((J_Y - JR)) ;;
+    down)  X2=$J_X; Y2=$((J_Y + JR)) ;;
+    left)  X2=$((J_X - JR)); Y2=$J_Y ;;
+    right) X2=$((J_X + JR)); Y2=$J_Y ;;
+  esac
+  adb shell input swipe "$J_X" "$J_Y" "$X2" "$Y2" 1800
+  sleep 1
+  DOT=$(cat "$LCF" | grep 'MIXAMO_ANIM side=home' | tail -1 | awk '
+    { mv=""; dl="";
+      for (i=1;i<=NF;i++) { if ($i ~ /^move=/) mv=substr($i,6); if ($i ~ /^delta=/) dl=substr($i,7) }
+      if (mv=="" || dl=="") { print "none"; next }
+      split(mv,a,","); split(dl,b,",");
+      m=sqrt(a[1]*a[1]+a[2]*a[2]); d=sqrt(b[1]*b[1]+b[2]*b[2]);
+      if (m<0.3 || d<0.02) { print "short"; next }
+      printf "%.2f", (a[1]*b[1]+a[2]*b[2])/(m*d) }')
+  echo "STICK_TEST dir=$DIR dot=$DOT"
+done
+wait $SRPID 2>/dev/null || true
+adb pull /sdcard/turn.mp4 frames/turn.mp4 >/dev/null 2>&1
+if [ -s frames/turn.mp4 ]; then
+  echo "SCREENRECORD bytes=$(stat -c %s frames/turn.mp4)"
+else
+  echo "SCREENRECORD_FAILED the emulator produced no file"
+fi
+adb shell rm -f /sdcard/turn.mp4 >/dev/null 2>&1 || true
+
 # Socks A/B from one build: the kit pass is judged from two frames taken a
 # second apart in the same camera, so the only thing that differs is the socks.
 # X is a debug toggle in PlayerVisual; the marker is the proof it ran, because
@@ -760,6 +800,11 @@ AGREE=$(grep 'MIXAMO_ANIM side=home' logcat.txt 2>/dev/null | awk '
   END { print (n>0) ? ok" "n : "0 0" }')
 echo "MOVE_AGREE $AGREE"
 check "$(printf '%s' "$AGREE" | awk '{split($0,p," "); print (p[1]>0 && p[1]>=p[2]*0.5)?1:0}')" "the man moved the way the stick pointed (MOVE_AGREE=$AGREE)"
+# Four directions, driven one after the other, each needing a dot product above 0.5.
+# Three of four is allowed only because a man can be tackled mid-sweep; two is not.
+STICK_PASS=$(grep -o 'STICK_TEST dir=[a-z]* dot=[-0-9.]*' "$RUNLOG" 2>/dev/null | awk -F= '{ if ($3+0 >= 0.5) n++ } END { print n+0 }')
+echo "STICK_SWEEP $STICK_PASS of 4"
+check "$([ "${STICK_PASS:-0}" -ge 3 ] && echo 1 || echo 0)" "the stick moved the man the way it pointed in the four direction sweep ($STICK_PASS of 4)"
 for SIDE in home away; do
   BONES=$(grep "MIXAMO_ANIM side=$SIDE" logcat.txt 2>/dev/null | grep -o 'bone=[-0-9.,]*' | sort -u | wc -l | tr -d ' ')
   check "$([ "${BONES:-0}" -ge 3 ] && echo 1 || echo 0)" "the $SIDE side's pose moved (${SIDE}_BONE_POSES=$BONES)"
