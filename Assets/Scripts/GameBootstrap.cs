@@ -450,22 +450,20 @@ public class GameBootstrap : MonoBehaviour
         float w = FieldHalfWidth;
         float l = FieldHalfLength;
 
-        AddFence("WallNorth", new Vector3(0f, 0f, w + 0.12f), l * 2f + 0.5f, true, WallHeight);
-        // The near wall is deliberately low so it does not hide the court from the
-        // camera; its collider still runs to the roof.
+        // Both touchlines are low boards and both goal ends are full height: the
+        // camera looks across the pitch from one side, so the near touchline is the
+        // only wall that could stand between the lens and the play, and the far one
+        // is the silhouette the picture is built around. Colliders run to the roof
+        // on all four either way, so the cage still holds the ball.
+        AddFence("WallNorth", new Vector3(0f, 0f, w + 0.12f), l * 2f + 0.5f, true, 1.25f);
         AddFence("WallSouth", new Vector3(0f, 0f, -w - 0.12f), l * 2f + 0.5f, true, 1.25f);
 
         float seg = w - GoalHalfWidth;
         float segCenter = GoalHalfWidth + seg * 0.5f;
         AddFence("WallEastA", new Vector3(GoalLineX + 0.12f, 0f, segCenter), seg, false, WallHeight);
         AddFence("WallEastB", new Vector3(GoalLineX + 0.12f, 0f, -segCenter), seg, false, WallHeight);
-        // The camera sits behind your own goal now, so this end gets the same
-        // treatment as the near touchline: a low board, with the collider still
-        // running to the roof. At full height the fence stood between the lens and
-        // the pitch and hid the last three metres of it - the goal mouth and the
-        // keeper - exactly when the play was down there.
-        AddFence("WallWestA", new Vector3(-GoalLineX - 0.12f, 0f, segCenter), seg, false, 1.25f);
-        AddFence("WallWestB", new Vector3(-GoalLineX - 0.12f, 0f, -segCenter), seg, false, 1.25f);
+        AddFence("WallWestA", new Vector3(-GoalLineX - 0.12f, 0f, segCenter), seg, false, WallHeight);
+        AddFence("WallWestB", new Vector3(-GoalLineX - 0.12f, 0f, -segCenter), seg, false, WallHeight);
 
         // Roof collider: a lofted ball cannot leave the cage either.
         GameObject roof = new GameObject("CageRoof");
@@ -589,19 +587,6 @@ public class GameBootstrap : MonoBehaviour
         bc.size = new Vector3(spanX, GoalHeight, GoalHalfWidth * 2f);
         GoalTrigger gt = trig.AddComponent<GoalTrigger>();
         gt.scorerIsPlayer = sign > 0f;
-
-        // The netting only, by name: posts, crossbar, stays and the back bars
-        // stay in view so the goal still reads as a goal from behind.
-        Renderer[] all = root.GetComponentsInChildren<Renderer>(true);
-        int slot = sign > 0f ? 1 : 0;
-        int count = 0;
-        for (int i = 0; i < all.Length; i++)
-            if (all[i] != null && all[i].gameObject.name.StartsWith("Net")) count++;
-        Renderer[] nets = new Renderer[count];
-        int at = 0;
-        for (int i = 0; i < all.Length; i++)
-            if (all[i] != null && all[i].gameObject.name.StartsWith("Net")) nets[at++] = all[i];
-        goalNets[slot] = nets;
     }
 
     GameObject NetRoot(Transform parent, string name, Vector3 center, Vector3 colliderSize)
@@ -805,13 +790,17 @@ public class GameBootstrap : MonoBehaviour
             go.tag = "MainCamera";
             cam = go.AddComponent<Camera>();
         }
-        cam.fieldOfView = 62f;
+        // A tighter lens than the behind-goal one: the whole cage still fits across
+        // the frame at this distance, and the players are bigger for it.
+        cam.fieldOfView = 52f;
         cam.nearClipPlane = 0.3f;
         cam.farClipPlane = 120f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = Hex("#0c1226");
         cam.transform.position = CameraPos;
-        cam.transform.LookAt(new Vector3(0f, 0.7f, 0f));
+        cam.transform.LookAt(new Vector3(0f, 0.7f, -1f));
+        camX = CameraPos.x;
+        camZ = CameraPos.z;
 
         // A warm key from the floodlights and a small cool fill behind, rather
         // than one cold blue light from everywhere: the old single light was the
@@ -862,21 +851,20 @@ public class GameBootstrap : MonoBehaviour
     // left no room to see the play: a camera that sits on top of the pitch makes
     // everything in it look wrong. From here the whole cage is in frame at rest
     // and the lens follows the ball, so the picture changes as the play does.
-    // The lens sits behind your own goal and looks up the pitch, so the way you
-    // attack is away from the camera. It used to sit at z = -14.2 looking across
-    // the width, which put both goals at the edges of the screen: you attacked
-    // sideways and the goal you were attacking left the frame whenever the camera
-    // followed the ball. Rotating the lens rather than the world gets the picture
-    // he asked for without touching the goal sign, the lanes, the shootout or the
-    // corner and wedge harness, all of which read the world's axes.
-    // The netting of each goal, so it can be taken out of the sightline when the
-    // camera is behind that goal. Colliders are untouched.
-    Renderer[][] goalNets = new Renderer[2][];
-
-    static readonly Vector3 CameraPos = new Vector3(-30f, 12.5f, 0f);
-    const float CameraBack = 14f;    // how far behind the ball the lens sits
-    const float CameraLift = 6f;     // how far it slides across the pitch
-    const float CameraHeight = 12.5f;
+    // Broadcast: the lens is on the side of the cage, high, looking across the
+    // pitch, and the long axis of the pitch runs left to right across the screen.
+    // The world was never rotated for the previous camera, only the lens, so the
+    // undo is the lens too: the goals stay at plus and minus twenty on x, the lanes
+    // stay where they are, and the shootout and the test harnesses keep reading the
+    // same axes they always did.
+    // It sits on the plus side of the width, which puts the goal he attacks on the
+    // right of the screen, the way a televised match reads. Moving the lens to the
+    // other touchline would put it on the left and change nothing else.
+    static readonly Vector3 CameraPos = new Vector3(0f, 16f, 22f);
+    const float CameraSide = 22f;      // out past the touchline, on the broadcast side
+    const float CameraTrack = 0.5f;    // how much of the ball's run the lens follows
+    const float CameraDrift = 6f;      // and how far it is allowed to travel doing it
+    const float CameraHeight = 16f;
     float camX;
     float camZ;
 
@@ -916,23 +904,20 @@ public class GameBootstrap : MonoBehaviour
             }
             return;
         }
-        // The slide, not a chase: it tracks the ball along the pitch and stops at
-        // the ends, so the goal being attacked is always on screen and the lens
-        // never looks past a wall.
-        // Follow the ball, damped, and never far enough to lose either goal: at
-        // rest both are in frame, which is what tells him which way he is facing
-        // on the first look.
+        // A broadcast pan, not a chase. The lens keeps its place on the touchline
+        // and slides along the pitch by half the ball's run, so the play travels
+        // across the screen instead of the camera running after it. It is clamped
+        // so it never swings past the goals: the whole cage stays readable, which is
+        // the point of the angle.
         float wantX = CameraPos.x;
-        float wantZ = 0f;
+        float lookX = 0f;
         if (ball != null)
         {
-            // Stay behind the ball, and never further back than the home goal line
-            // by more than the run-off behind it.
-            wantX = Mathf.Clamp(ball.position.x - CameraBack, -(FieldHalfLength + 12f), FieldHalfLength - 8f);
-            wantZ = Mathf.Clamp(ball.position.z * 0.45f, -CameraLift, CameraLift);
+            wantX = Mathf.Clamp(ball.position.x * CameraTrack, -CameraDrift, CameraDrift);
+            lookX = Mathf.Clamp(ball.position.x, -FieldHalfLength, FieldHalfLength);
         }
-        camX = Mathf.Lerp(camX, wantX, Mathf.Clamp01(dt * 2.2f));
-        camZ = Mathf.Lerp(camZ, wantZ, Mathf.Clamp01(dt * 2.2f));
+        camX = Mathf.Lerp(camX, wantX, Mathf.Clamp01(dt * 1.8f));
+        camZ = Mathf.Lerp(camZ, CameraSide, Mathf.Clamp01(dt * 2.2f));
         Vector3 p = new Vector3(camX, CameraHeight, camZ);
         if (shake > 0f)
         {
@@ -940,26 +925,9 @@ public class GameBootstrap : MonoBehaviour
             p += new Vector3(Random.Range(-shake, shake), Random.Range(-shake, shake) * 0.6f, 0f);
         }
         cam.transform.position = p;
-        // Look past the ball rather than at it, so the man and the goal he is
-        // attacking both sit in frame instead of the ball riding the bottom edge.
-        cam.transform.LookAt(new Vector3(camX + CameraBack + 5f, 0.8f, camZ * 0.9f));
-        SetGoalNets(camX);
-    }
-
-    // When the play is down at your own end the camera sits behind your goal, and
-    // seen from behind the back net is a black box across the bottom of the screen
-    // covering the six metres in front of the goal, which is where the ball is. The
-    // netting goes out of the sightline; the frame of the goal stays.
-    public void SetGoalNets(float camX)
-    {
-        for (int g = 0; g < 2; g++)
-        {
-            if (goalNets[g] == null) continue;
-            float lineX = g == 0 ? -GoalLineX : GoalLineX;
-            bool behind = g == 0 ? camX < lineX : camX > lineX;
-            for (int i = 0; i < goalNets[g].Length; i++)
-                if (goalNets[g][i] != null) goalNets[g][i].enabled = !behind;
-        }
+        // Aim between the ball and the middle of the pitch, so the far touchline and
+        // the goal he is attacking both stay in frame.
+        cam.transform.LookAt(new Vector3(lookX * 0.7f, 0.7f, -1f));
     }
 
 

@@ -326,6 +326,19 @@ echo "== goal watcher"
 WATCHER=$!
 GOALS_BEFORE=$(cat "$LCF" | grep -c "GOAL scorer=")
 
+echo "== broadcast frames"
+# A frame every three seconds through the match, each paired with the DIAG line
+# that was current when it was taken, so the frame at the highest and the lowest
+# tracking position and the frame with the ball at each end are found rather than
+# guessed at. The camera is a framing question, and a framing question is answered
+# by looking at the extremes.
+( for i in $(seq -w 1 20); do
+    adb exec-out screencap -p > "frames/bc_${i}.png" 2>/dev/null
+    cat "$LCF" | grep "DIAG t=" | tail -1 > "frames/bc_${i}.txt"
+    sleep 3
+  done ) &
+BCPID=$!
+
 echo "== play towards the ball and shoot"
 SCORED=0
 PLAYER_GOAL=0
@@ -387,6 +400,8 @@ if cat "$LCF" | grep -q "GOAL scorer=player"; then SCORED=1; fi
 GOALS_AFTER=$(cat "$LCF" | grep -c "GOAL scorer=")
 GOALS_IN_WINDOW=$((GOALS_AFTER - GOALS_BEFORE))
 kill $WATCHER 2>/dev/null || true
+kill $BCPID 2>/dev/null || true
+echo "BC_FRAMES=$(ls frames/bc_*.png 2>/dev/null | wc -l)"
 GOALWATCH=$(ls frames/04_goal_watch_*.png 2>/dev/null | wc -l)
 echo "GOAL_FRAMES=$GOALWATCH GOALS_IN_WINDOW=$GOALS_IN_WINDOW"
 

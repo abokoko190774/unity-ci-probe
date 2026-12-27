@@ -726,17 +726,17 @@ public class Hud : MonoBehaviour
         Fill(new Rect(box.x, box.y + box.height - th, box.width, th), line);
         Fill(new Rect(box.x, box.y, th, box.height), line);
         Fill(new Rect(box.x + box.width - th, box.y, th, box.height), line);
-        Fill(new Rect(box.x, box.y + box.height * 0.5f - th * 0.5f, box.width, th), new Color(1f, 1f, 1f, 0.14f));
+        Fill(new Rect(box.x + box.width * 0.5f - th * 0.5f, box.y, th, box.height), new Color(1f, 1f, 1f, 0.14f));
 
-        // The map turned with the camera: the pitch runs up the screen now, so
-        // the goals are at the top and the bottom and the halfway line is across.
-        // A map of the old orientation would be a map of a different match.
-        float gd = box.height * (GameBootstrap.GoalDepth / (GameBootstrap.FieldHalfLength * 2f));
-        float gh = box.width * (GameBootstrap.GoalHalfWidth * 2f / (GameBootstrap.FieldHalfWidth * 2f));
-        float gx = box.x + (box.width - gh) * 0.5f;
+        // The map matches the broadcast lens: the long axis runs across the screen,
+        // so the goals are left and right and the halfway line is upright. It is the
+        // same picture as the pitch, which is the only reason to draw a map.
+        float gd = box.width * (GameBootstrap.GoalDepth / (GameBootstrap.FieldHalfLength * 2f));
+        float gh = box.height * (GameBootstrap.GoalHalfWidth * 2f / (GameBootstrap.FieldHalfWidth * 2f));
+        float gy = box.y + (box.height - gh) * 0.5f;
         Color goalLine = new Color(0.92f, 0.94f, 0.96f, 0.75f);
-        GoalBox(new Rect(gx, box.y, gh, gd), goalLine, th);
-        GoalBox(new Rect(gx, box.y + box.height - gd, gh, gd), goalLine, th);
+        GoalBox(new Rect(box.x, gy, gd, gh), goalLine, th);
+        GoalBox(new Rect(box.x + box.width - gd, gy, gd, gh), goalLine, th);
 
         float dot = card.height * 0.075f;
         for (int t = 0; t < 2; t++)
@@ -773,13 +773,13 @@ public class Hud : MonoBehaviour
         Fill(new Rect(r.x + r.width - th, r.y, th, r.height), c);
     }
 
-    // x runs up the screen: your own goal at the bottom, the one you attack at the
-    // top, which is how the camera now looks at it.
+    // x runs across the screen from left to right, which is the way the broadcast
+    // lens sees the pitch; z runs up the screen.
     static Vector2 MapPoint(Vector3 world, Rect box)
     {
         float u = Mathf.InverseLerp(-GameBootstrap.FieldHalfLength, GameBootstrap.FieldHalfLength, world.x);
         float v = Mathf.InverseLerp(-GameBootstrap.FieldHalfWidth, GameBootstrap.FieldHalfWidth, world.z);
-        return new Vector2(box.x + box.width * v, box.y + box.height * (1f - u));
+        return new Vector2(box.x + box.width * u, box.y + box.height * (1f - v));
     }
 
     // One line of plain advice that changes with the situation, instead of a
