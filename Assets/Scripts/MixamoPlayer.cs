@@ -42,7 +42,10 @@ public class MixamoPlayer : MonoBehaviour
         for (int i = 0; i < files.Length; i++)
         {
             byPath[i] = Resources.Load<AnimationClip>("anims/" + files[i]);
-            if (byPath[i] != null) Debug.Log("MIXAMO_CLIP slot=" + i + " path=" + files[i] + " take=" + byPath[i].name);
+            if (byPath[i] != null) Debug.Log("MIXAMO_CLIP slot=" + i + " path=" + files[i] + " take=" + byPath[i].name +
+                " length=" + byPath[i].length.ToString("F3") +
+                " frames=" + Mathf.RoundToInt(byPath[i].length * byPath[i].frameRate) +
+                " legacy=" + byPath[i].legacy + " humanoid=" + byPath[i].isHumanMotion);
         }
         clips = byPath;
         int have = 0;
@@ -68,6 +71,11 @@ public class MixamoPlayer : MonoBehaviour
     float[] weight;
     int action = -1;
     float actionUntil;
+    // Once a second, for one man, everything needed to tell a frozen graph from a
+    // frozen clip from a speed that never arrives. A player reported that the men
+    // glide across the pitch in one pose, which is a fault that still frames cannot
+    // show and this line can.
+    float animLog = 1.0f;
     Renderer[] renderers;
 
     public void Init(PlayerController controller, bool away, bool face, int roster)
@@ -316,6 +324,29 @@ public class MixamoPlayer : MonoBehaviour
             float target = i == want ? 1f : 0f;
             weight[i] = Mathf.MoveTowards(weight[i], target, dt * (action >= 0 ? 10f : 6f));
             mixer.SetInputWeight(i, weight[i]);
+        }
+
+        // The diagnostic. One man, once a second: what clip he is on, what time that
+        // clip is at, how long it is, the three locomotion weights, whether the graph
+        // is playing, whether the animator is enabled and has an avatar, and the speed
+        // the graph is being fed. If t never moves the graph is not advancing; if t
+        // moves and the pose does not, the clip is static; if spd is zero, nothing is
+        // ever asking for a locomotion clip.
+        animLog -= dt;
+        if (animLog <= 0f && rosterIndex == 0 && !isAway)
+        {
+            animLog = 1.0f;
+            Debug.Log("MIXAMO_ANIM who=" + (pc != null ? pc.gameObject.name : "none") +
+                      " want=" + want +
+                      " spd=" + (pc != null ? pc.PlanarSpeed().ToString("F2") : "norigidbody") +
+                      " t=" + (plays[want].IsValid() ? plays[want].GetTime().ToString("F3") : "invalid") +
+                      " len=" + (clips[want] != null ? clips[want].length.ToString("F3") : "noclip") +
+                      " w0=" + weight[0].ToString("F2") + " w1=" + weight[1].ToString("F2") +
+                      " w2=" + weight[2].ToString("F2") +
+                      " playing=" + graph.IsPlaying() +
+                      " animOn=" + (anim != null && anim.enabled) +
+                      " avatar=" + (anim != null && anim.avatar != null) +
+                      " pos=" + transform.position.x.ToString("F2") + "," + transform.position.z.ToString("F2"));
         }
     }
 

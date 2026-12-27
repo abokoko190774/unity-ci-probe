@@ -318,8 +318,12 @@ public class GameBootstrap : MonoBehaviour
         // under a 1.35 key, a rim and the ambient gradient the lit surface came back a
         // mid grey. The albedo is set well below the spec so the rendered floor lands
         // near it, and the spec values are in the log next to what was used.
-        Color floorBase = brownFloor ? Hex("#382525") : Hex("#0B1219");
-        Color floorStripe = brownFloor ? Hex("#50433a") : Hex("#0F1822");
+        // Back to the palette, now that the colour space is Linear. The darker pair
+        // this replaces, #0B1219 and #0F1822, was a compensation for a Gamma project
+        // using a hex as the shading value instead of decoding it; under Linear those
+        // values would land far too dark and we would be chasing a fault we made.
+        Color floorBase = brownFloor ? Hex("#382525") : Hex("#141F27");
+        Color floorStripe = brownFloor ? Hex("#50433a") : Hex("#1A2833");
         grassMat = NewMat(floorStripe, 0.34f);
         lineMat = NewMat(brownFloor ? Hex("#fef8ba") : Hex("#E8E2D5"), 0.30f);
         // Kit white for the posts: bright enough to frame the goal, never #ffffff.
@@ -877,10 +881,10 @@ public class GameBootstrap : MonoBehaviour
         GameObject key = new GameObject("Key Light");
         Light k = key.AddComponent<Light>();
         k.type = LightType.Directional;
-        // Muse's rule, applied in order: the floor was measured first and came back
-        // 70,75,82 against a target of 20,31,39, which is above the 40,45,55 line that
-        // says drop the key. One parameter, one measurement, one change.
-        k.intensity = 1.10f;
+        // Back to 1.35. The drop to 1.10 was measured against a Gamma project and the
+        // floor tracked it one to one, which is how the colour space was found; with
+        // the space fixed the key goes back to the value the palette was judged at.
+        k.intensity = 1.35f;
         k.color = Hex("#c97c3d");
         key.transform.rotation = Quaternion.Euler(38f, 145f, 0f);
         // The one light that casts. Soft, because the cage is floodlit rather than
@@ -939,6 +943,7 @@ public class GameBootstrap : MonoBehaviour
         RenderSettings.fogColor = Hex("#0a1020");
         RenderSettings.fogStartDistance = 20f;
         RenderSettings.fogEndDistance = 62f;
+        Debug.Log("COLORSPACE_ACTIVE " + QualitySettings.activeColorSpace);
         Debug.Log("RIM light=" + ColorUtility.ToHtmlStringRGB(r.color) +
                   " intensity=" + r.intensity.ToString("F2") +
                   " shadows=" + (r.shadows != LightShadows.None) +
@@ -2197,6 +2202,28 @@ public class GameBootstrap : MonoBehaviour
         }
         Debug.Log("PITCH_RGB_MID=" + all + " target=20,31,39");
         Destroy(shot);
+
+        // How tall is a man on the screen, in pixels. A player reported that he has to
+        // concentrate to tell who has the ball, and a frozen pose on a thirty pixel man
+        // is nearly invisible, so the framing question is a number before it is an
+        // opinion. The camera is not changed: this only measures it. Head and feet are
+        // projected separately, so the number is the body and not the plate above it.
+        if (cam != null && home != null && home.Length > 0 && home[0] != null)
+        {
+            PlayerProbe("controlled", home[0].transform.position);
+            if (away != null && away.Length > 0 && away[away.Length - 1] != null)
+                PlayerProbe("far_cpu", away[away.Length - 1].transform.position);
+        }
+    }
+
+    void PlayerProbe(string who, Vector3 feet)
+    {
+        Vector3 head = feet + Vector3.up * HumanHeight;
+        Vector3 hs = cam.WorldToScreenPoint(head);
+        Vector3 fs = cam.WorldToScreenPoint(feet);
+        int px = Mathf.RoundToInt(Mathf.Abs(hs.y - fs.y));
+        Debug.Log("PLAYER_PX who=" + who + " px=" + px + " screen=" + Screen.width + "x" + Screen.height +
+                  " dist=" + Vector3.Distance(cam.transform.position, feet).ToString("F1"));
     }
 
     // The median of a block, not one pixel and not the mean: a player, a painted

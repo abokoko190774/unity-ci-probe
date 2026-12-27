@@ -92,12 +92,22 @@ public static class BuildScript
         // makes the editor compile thousands of variants and the build times out.
         EnsureAlwaysIncludedShaders(new[] { "Legacy Shaders/Diffuse", "Diffuse", "Sprites/Default" });
 
+        // Pinned, not inherited. There is no ProjectSettings.asset in this repository,
+        // so the colour space was whatever Unity chose when it opened a fresh clone and
+        // nobody had ever set it. In Gamma a hex is used directly as the shading value
+        // instead of being decoded, so a dark albedo renders about thirteen times
+        // brighter than authored: that is why the navy floor arrived as a slate grey,
+        // why the cream shorts went tan and why the cool shirts washed pale. Linear is
+        // the space every one of those hex values was written for.
+        PlayerSettings.colorSpace = ColorSpace.Linear;
+
         EditorUserBuildSettings.buildAppBundle = false;
         AssetDatabase.SaveAssets();
         Debug.Log("ARCH=" + PlayerSettings.Android.targetArchitectures +
                   " BACKEND=" + PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) +
                   " TARGET=" + EditorUserBuildSettings.activeBuildTarget +
-                  " ORIENT=" + PlayerSettings.defaultInterfaceOrientation);
+                  " ORIENT=" + PlayerSettings.defaultInterfaceOrientation +
+                  " COLORSPACE=" + PlayerSettings.colorSpace);
 
         Directory.CreateDirectory("build");
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions

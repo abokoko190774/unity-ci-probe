@@ -630,7 +630,7 @@ echo "== rotation state"
 adb shell dumpsys input | grep -i "SurfaceOrientation" | head -3 || true
 cp "$LCF" logcat.txt
 echo "== log evidence"
-grep -E "GAME_BOOT|SHOT|PASS|SKILL|TOUCH|GOAL|BALL_RESTED_IN_NET|DIAG_NET|SIGNING|PITCH_RGB" logcat.txt | tail -40 || true
+grep -E "GAME_BOOT|SHOT|PASS|SKILL|TOUCH|GOAL|BALL_RESTED_IN_NET|DIAG_NET|SIGNING|PITCH_RGB|PLAYER_PX|MIXAMO_ANIM" logcat.txt | tail -40 || true
 echo "== last diag"
 grep "DIAG t=" logcat.txt | tail -3 || true
 echo "== diag ball path"
@@ -732,6 +732,15 @@ check "$([ "${PARTS:-0}" -ge 7 ] && echo 1 || echo 0)" "the kit was built agains
 check "$(haslog 'MIXAMO_MATS part=Tops submeshes=1 0:shirt')" "the shirt took the kit colour"
 check "$(haslog 'MIXAMO_MATS part=Bottoms submeshes=1 0:shorts')" "the shorts took the kit colour"
 check "$(haslog 'CONTACT_SHADOW built=True')" "every player has a contact shadow"
+# The animation has to advance, not merely exist. A player reported the men gliding
+# in one pose: the graph was playing, the clips were loaded, and the time was not
+# moving. This reads the one-a-second line and asks whether the playable time
+# actually changes between two samples of the same clip.
+ANIM_T=$(grep -o 'MIXAMO_ANIM .*' logcat.txt 2>/dev/null | sed -n 's/.* t=\([-0-9.]*\).*/\1/p' | grep -E '^[0-9]' | head -40)
+ANIM_DISTINCT=$(printf '%s\n' "$ANIM_T" | sort -u | wc -l | tr -d ' ')
+check "$([ "${ANIM_DISTINCT:-0}" -ge 3 ] && echo 1 || echo 0)" "the animation clock advanced (ANIM_DISTINCT_TIMES=$ANIM_DISTINCT)"
+ANIM_W=$(grep -o 'MIXAMO_ANIM .*' logcat.txt 2>/dev/null | grep -o 'w1=[0-9.]*' | sort -u | tail -1)
+echo "ANIM_WEIGHTS $ANIM_W"
 check "$(grep -q 'NullReferenceException' logcat.txt && echo 0 || echo 1)" "the run raised no NullReferenceException"
 check "$(has 'SFX_MUSIC on=True')" "the menu music started"
 check "$(has 'SFX_MUSIC on=False')" "the music stopped for the match"
