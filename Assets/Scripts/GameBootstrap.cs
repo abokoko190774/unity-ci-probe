@@ -395,6 +395,8 @@ public class GameBootstrap : MonoBehaviour
     {
         GameObject ground = Prim(PrimitiveType.Cube, "Court", new Vector3(0f, -0.1f, 0f),
             new Vector3(FieldHalfLength * 2f, 0.2f, FieldHalfWidth * 2f), Quaternion.identity, courtMat, true);
+        Renderer groundR = ground.GetComponent<Renderer>();
+        if (groundR != null) groundR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         Collider groundCol = ground.GetComponent<Collider>();
         if (groundCol != null) groundCol.sharedMaterial = groundPhys;
 
@@ -445,10 +447,13 @@ public class GameBootstrap : MonoBehaviour
 
     // ---------- cage ----------
 
+    GameObject cageRoot;
+
     void BuildCage()
     {
         float w = FieldHalfWidth;
         float l = FieldHalfLength;
+        cageRoot = new GameObject("Cage");
 
         // Both touchlines are low boards and both goal ends are full height: the
         // camera looks across the pitch from one side, so the near touchline is the
@@ -471,6 +476,17 @@ public class GameBootstrap : MonoBehaviour
         BoxCollider rc = roof.AddComponent<BoxCollider>();
         rc.size = new Vector3(l * 2f + 0.4f, 0.2f, w * 2f + 0.4f);
         rc.sharedMaterial = wallPhys;
+
+        // One mesh for the whole cage. It is about a hundred and fifty posts, six
+        // base boards and eighteen rails, all sharing two materials, and on a phone
+        // that is a hundred and seventy draw calls for scenery that never moves.
+        // Static batching merges them per material and costs nothing at runtime.
+        Renderer[] cageRenderers = cageRoot.GetComponentsInChildren<Renderer>();
+        StaticBatchingUtility.Combine(cageRoot);
+        int batched = 0;
+        for (int i = 0; i < cageRenderers.Length; i++)
+            if (cageRenderers[i] != null && cageRenderers[i].isPartOfStaticBatch) batched++;
+        Debug.Log("CAGE_BATCH renderers=" + cageRenderers.Length + " batched=" + batched);
     }
 
     // A cage wall with visible mass: a solid board at the bottom, a steel frame
@@ -478,6 +494,7 @@ public class GameBootstrap : MonoBehaviour
     void AddFence(string name, Vector3 baseCenter, float length, bool alongX, float visibleHeight)
     {
         GameObject go = new GameObject(name);
+        go.transform.SetParent(cageRoot.transform, true);
         go.transform.position = new Vector3(baseCenter.x, WallHeight * 0.5f, baseCenter.z);
         BoxCollider bc = go.AddComponent<BoxCollider>();
         bc.size = alongX ? new Vector3(length, WallHeight, 0.22f) : new Vector3(0.22f, WallHeight, length);
@@ -511,7 +528,12 @@ public class GameBootstrap : MonoBehaviour
     {
         Vector3 size = alongX ? new Vector3(length, height, thick) : new Vector3(thick, height, length);
         Vector3 p = new Vector3(pos.x, y, pos.z);
-        Prim(PrimitiveType.Cube, name, p, size, Quaternion.identity, mat, false).transform.SetParent(parent, true);
+        GameObject panel = Prim(PrimitiveType.Cube, name, p, size, Quaternion.identity, mat, false);
+        // A hundred and fifty thin posts casting shadows is a picket fence of noise
+        // across the pitch and a lot of shadow-map work for scenery.
+        Renderer pr = panel.GetComponent<Renderer>();
+        if (pr != null) pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        panel.transform.SetParent(parent, true);
     }
 
     // ---------- goals ----------
@@ -622,6 +644,9 @@ public class GameBootstrap : MonoBehaviour
         quad.transform.SetParent(holder.transform, true);
         Renderer r = quad.GetComponent<Renderer>();
         if (r == null) return null;
+        // A cutout panel casts a solid rectangle, which reads as a black slab lying
+        // across the goal mouth.
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         Vector2 tiling;
         if (size.x <= size.y && size.x <= size.z) tiling = new Vector2(size.z, size.y);
         else if (size.z <= size.x && size.z <= size.y) tiling = new Vector2(size.x, size.y);
@@ -799,6 +824,10 @@ public class GameBootstrap : MonoBehaviour
         cam.backgroundColor = Hex("#0c1226");
         cam.transform.position = CameraPos;
         cam.transform.LookAt(new Vector3(0f, 0.7f, -1f));
+        // One post pass. The HUD is IMGUI, which draws after the cameras, so it is
+        // not in this frame: no bloom on the text and no vignette over the buttons,
+        // and no second overlay camera to keep in sync.
+        PostFx.Attach(cam);
         camX = CameraPos.x;
         camZ = CameraPos.z;
 
@@ -815,6 +844,22 @@ public class GameBootstrap : MonoBehaviour
         k.intensity = 1.55f;
         k.color = Hex("#c97c3d");
         key.transform.rotation = Quaternion.Euler(38f, 145f, 0f);
+        // The one light that casts. Soft, because the cage is floodlit rather than
+        // sunlit, and scoped: the fill casts nothing, the fence casts nothing, and
+        // the shadow distance stops well short of the backdrop.
+        k.shadows = LightShadows.Soft;
+        k.shadowStrength = 0.82f;
+        // Bias and normal bias tuned for this scale: the players are 1.8 m tall, the
+        // shadow map is 1024, and the pitch is 40 m across, so acne shows up as
+        // stripes on the floor before anything else gives it away.
+        k.shadowBias = 0.045f;
+        k.shadowNormalBias = 0.75f;
+        k.shadowNearPlane = 0.2f;
+        QualitySettings.shadows = ShadowQuality.All;
+        QualitySettings.shadowResolution = ShadowResolution.Medium;
+        QualitySettings.shadowDistance = 42f;
+        QualitySettings.shadowCascades = 2;
+        QualitySettings.shadowProjection = ShadowProjection.StableFit;
 
         GameObject fill = new GameObject("Fill Light");
         Light l = fill.AddComponent<Light>();
@@ -823,15 +868,32 @@ public class GameBootstrap : MonoBehaviour
         l.color = Hex("#1f5a8d");
         fill.transform.rotation = Quaternion.Euler(18f, -35f, 0f);
 
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = Hex("#0b0e1e");
+        // A gradient, not a colour. In a forward render with one warm key from one
+        // side, a flat dark ambient sends the unlit side of every player to black,
+        // which is the dead look. Sky above in dark blue, a very dark brown ground
+        // below for the bounce off the pitch, and a neutral band between them: the
+        // unlit side now has shape without a second light.
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = Hex("#101d3a");
+        RenderSettings.ambientEquatorColor = Hex("#161422");
+        RenderSettings.ambientGroundColor = Hex("#241a12");
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
         RenderSettings.fogColor = Hex("#0a1020");
         RenderSettings.fogStartDistance = 20f;
         RenderSettings.fogEndDistance = 62f;
+        Debug.Log("SHADOW key=soft strength=" + k.shadowStrength.ToString("F2") +
+                  " bias=" + k.shadowBias.ToString("F2") +
+                  " normalBias=" + k.shadowNormalBias.ToString("F2") +
+                  " map=" + QualitySettings.shadowResolution +
+                  " distance=" + QualitySettings.shadowDistance.ToString("F0") +
+                  " cascades=" + QualitySettings.shadowCascades +
+                  " fillCasts=" + (l.shadows != LightShadows.None));
+        Debug.Log("AMBIENT mode=trilight sky=" + ColorUtility.ToHtmlStringRGB(RenderSettings.ambientSkyColor) +
+                  " equator=" + ColorUtility.ToHtmlStringRGB(RenderSettings.ambientEquatorColor) +
+                  " ground=" + ColorUtility.ToHtmlStringRGB(RenderSettings.ambientGroundColor));
         Debug.Log("PALETTE key=" + ColorUtility.ToHtmlStringRGB(k.color) + " fill=" + ColorUtility.ToHtmlStringRGB(l.color) +
-                  " ambient=" + ColorUtility.ToHtmlStringRGB(RenderSettings.ambientLight) +
+                  " ambient=" + ColorUtility.ToHtmlStringRGB(RenderSettings.ambientSkyColor) +
                   " fog=" + ColorUtility.ToHtmlStringRGB(RenderSettings.fogColor) +
                   " pitch=" + ColorUtility.ToHtmlStringRGB(courtMat.color) +
                   " pitch2=" + ColorUtility.ToHtmlStringRGB(courtMat2.color) +
@@ -925,9 +987,13 @@ public class GameBootstrap : MonoBehaviour
             p += new Vector3(Random.Range(-shake, shake), Random.Range(-shake, shake) * 0.6f, 0f);
         }
         cam.transform.position = p;
-        // Aim between the ball and the middle of the pitch, so the far touchline and
-        // the goal he is attacking both stay in frame.
-        cam.transform.LookAt(new Vector3(lookX * 0.7f, 0.7f, -1f));
+        // Aim between the ball and the middle of the pitch, and five metres in front
+        // of the camera's own line rather than past the far touchline: the first
+        // build pointed the lens out over the far wall and the top third of the
+        // screen was empty sky, which on a phone is a third of the pitch not shown.
+        // Aiming here puts the near touchline just inside the bottom edge and the far
+        // one in the top fifth, so the 28 metres of width fill the frame.
+        cam.transform.LookAt(new Vector3(lookX * 0.7f, 0.7f, 5f));
     }
 
 
