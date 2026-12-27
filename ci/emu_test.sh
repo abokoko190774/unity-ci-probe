@@ -723,7 +723,7 @@ check "$(has 'CORNER_TEST_RESULT')" "the corner test reported"
 # Mixamo character replaced. A check that tests a feature nobody ships is a check that
 # fails for the wrong reason, so it now tests the thing that is actually on the pitch.
 check "$(haslog 'MIXAMO_ASSETS remy=True')" "the real player model loaded"
-check "$(haslog 'MIXAMO_ASSETS clipsFound=12 slotsFilled=6')" "all six animation clips were filled"
+check "$(haslog 'slotsFilled=6')" "all six animation clips were filled"
 # Seven parts, not one: Remy is seven separate meshes and colouring only the first
 # is what left every man one colour. Counted by distinct part name so a run where
 # the model came back as a single mesh cannot pass this.

@@ -877,7 +877,10 @@ public class GameBootstrap : MonoBehaviour
         GameObject key = new GameObject("Key Light");
         Light k = key.AddComponent<Light>();
         k.type = LightType.Directional;
-        k.intensity = 1.35f;
+        // Muse's rule, applied in order: the floor was measured first and came back
+        // 70,75,82 against a target of 20,31,39, which is above the 40,45,55 line that
+        // says drop the key. One parameter, one measurement, one change.
+        k.intensity = 1.10f;
         k.color = Hex("#c97c3d");
         key.transform.rotation = Quaternion.Euler(38f, 145f, 0f);
         // The one light that casts. Soft, because the cage is floodlit rather than
