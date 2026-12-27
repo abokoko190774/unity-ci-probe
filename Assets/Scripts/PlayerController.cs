@@ -58,6 +58,10 @@ public class PlayerController : MonoBehaviour
 
     public bool IsAi { get { return ai; } }
 
+    // The separation pass needs the body, and it must not reach inside the
+    // controller for it.
+    public Rigidbody Body { get { return rb; } }
+
     public int Slot { get { return slot; } }
     public int RosterIndex;
 

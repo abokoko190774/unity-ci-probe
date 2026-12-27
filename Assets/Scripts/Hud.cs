@@ -630,7 +630,7 @@ public class Hud : MonoBehaviour
             goalFlash += Time.unscaledDeltaTime * 6f;
             float s = Mathf.Min(1f, 0.6f + Mathf.Sin(goalFlash) * 0.06f);
             int size = Mathf.RoundToInt(Px(94f, h) * s);
-            Rect band = new Rect(0f, h * 0.34f, w, h * 0.22f);
+            Rect band = new Rect(0f, h * 0.26f, w, h * 0.22f);
             Shadow(band, "GOAL!", size, new Color(1f, 0.88f, 0.22f), TextAnchor.MiddleCenter, true);
         }
         else if (g.phase == "fulltime")
@@ -709,6 +709,14 @@ public class Hud : MonoBehaviour
 
     // A small top-down map of the cage: your men, theirs, and the ball. Reads at
     // a glance which way the play is going, which a score line cannot.
+    // The shirt colour, brightened enough to read as a dot on dark turf.
+    public static Color TeamColour(GameBootstrap g, bool away)
+    {
+        Material m = away ? g.awayMat : g.homeMat;
+        Color c = m != null ? m.color : (away ? new Color(0.12f, 0.35f, 0.55f) : new Color(0.63f, 0.19f, 0.16f));
+        return Color.Lerp(c, Color.white, 0.35f);
+    }
+
     void DrawMinimap(GameBootstrap g, float w, float h)
     {
         Rect card = MapCard(w, h);
@@ -746,7 +754,10 @@ public class Hud : MonoBehaviour
             {
                 if (side[i] == null) continue;
                 Vector2 m = MapPoint(side[i].transform.position, box);
-                GUI.color = t == 0 ? new Color(0.95f, 0.30f, 0.32f, 1f) : new Color(0.35f, 0.60f, 1f, 1f);
+                // The shirt colours themselves, not a second colour language. Two
+                // teams must not have one set of colours on the pitch and another on
+                // the map of the same pitch.
+                GUI.color = t == 0 ? Hud.TeamColour(g, false) : Hud.TeamColour(g, true);
                 Ui.Icon(Ui.Dot, m, dot);
                 GUI.color = Color.white;
             }
@@ -883,6 +894,9 @@ public class Hud : MonoBehaviour
     {
         Camera cam = Camera.main;
         if (cam == null || g == null) return;
+        // Nothing to label while the goal banner is up: the banner is the message,
+        // and a banner drawn through a plate was the ugliest thing in the frame.
+        if (g.phase == "goal") return;
         labeled.Clear();
         List<Rect> taken = new List<Rect>();
         // Your team only. Naming both sides put two of every name on the pitch
@@ -923,30 +937,38 @@ public class Hud : MonoBehaviour
         float y = h - sp.y;
         if (x < -140f || x > w + 140f || y < -60f || y > h + 60f) return;
 
-        // Small enough to sit on a player instead of over the play: the old
-        // plates were 168 by 62 pixels for a man forty pixels tall.
-        int size = Px(mine ? 18f : 14f, h);
-        float bw = Px(mine ? 104f : 62f, h);
-        float bh = Px(mine ? 40f : 22f, h);
+        // Sized to the man on screen rather than to a fixed number of pixels. At
+        // kickoff the camera is close, the men are big, and a fixed plate covered
+        // three of them; far away it shrank to nothing. The height also has to clear
+        // the dots above an Arabic letter, or ثعلب loses its three dots and reads as
+        // تعلب, which is how a correct name turned into a misspelling.
+        Vector3 feet = cam.WorldToScreenPoint(p.transform.position);
+        float tall = Mathf.Abs(sp.y - feet.y);
+        float bw = Mathf.Clamp(tall * (mine ? 1.35f : 1.15f), Px(40f, h), Px(mine ? 78f : 60f, h));
+        float bh = Mathf.Clamp(tall * 0.58f, Px(22f, h), Px(mine ? 32f : 26f, h));
+        int size = Mathf.RoundToInt(Mathf.Clamp(tall * 0.26f, Px(10f, h), Px(mine ? 15f : 13f, h)));
         Rect box = new Rect(x - bw * 0.5f, y - bh * 0.5f, bw, bh);
+        // A plate that merely touches another is dropped too: two plates stacked
+        // edge to edge read as one label drawn twice.
+        Rect pad = new Rect(box.x - Px(4f, h), box.y - Px(3f, h), box.width + Px(8f, h), box.height + Px(6f, h));
         for (int i = 0; i < taken.Count; i++)
-            if (taken[i].Overlaps(box)) return;
-        taken.Add(box);
+            if (taken[i].Overlaps(pad)) return;
+        taken.Add(pad);
 
         GUI.color = new Color(1f, 1f, 1f, mine ? 0.66f : 0.38f);
         Ui.Nine(Ui.PillDark, box, Ui.PillBorder, Ui.PillPad);
         GUI.color = Color.white;
 
-        if (mine && !keeper)
+        if (mine && !keeper && box.height >= Px(30f, h))
         {
-            ArabicLine(new Rect(box.x, box.y + box.height * 0.04f, box.width, box.height * 0.58f),
+            ArabicLine(new Rect(box.x, box.y + box.height * 0.02f, box.width, box.height * 0.70f),
                        name, size, Ui.Gold, TextAnchor.MiddleCenter, true);
-            ArabicLine(new Rect(box.x, box.y + box.height * 0.60f, box.width, box.height * 0.36f),
-                       who.Archetype, Px(11f, h), Ui.GoldDim(0.66f), TextAnchor.MiddleCenter, false);
+            ArabicLine(new Rect(box.x, box.y + box.height * 0.72f, box.width, box.height * 0.26f),
+                       who.Archetype, Px(9f, h), Ui.GoldDim(0.66f), TextAnchor.MiddleCenter, false);
         }
         else
         {
-            ArabicLine(new Rect(box.x, box.y, box.width, box.height), name, size,
+            ArabicLine(new Rect(box.x, box.y + box.height * 0.04f, box.width, box.height * 0.92f), name, size,
                        Ui.GoldDim(0.88f), TextAnchor.MiddleCenter, true);
         }
     }

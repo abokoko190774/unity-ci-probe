@@ -54,7 +54,10 @@ public class GameBootstrap : MonoBehaviour
     public string phase = "play";
     public float phaseTimer;
 
-    Material grassMat, lineMat, postMat, ballMat, netMat, homeMat, awayMat, skinMat, shadowMat;
+    Material grassMat, lineMat, postMat, ballMat, netMat, skinMat, shadowMat;
+    // Public so the HUD can draw the minimap in the shirt colours instead of
+    // inventing a second set of team colours on the same screen.
+    public Material homeMat, awayMat;
     public Material wallMat, courtMat, courtMat2, fenceMat, fenceTopMat, baseMat;
     PhysicsMaterial ballPhys, groundPhys, netPhys, wallPhys;
 
@@ -1021,6 +1024,43 @@ public class GameBootstrap : MonoBehaviour
         if (!started || paused) return;
         if (phase != "play") return;
         ResolveBallPinch(Time.fixedDeltaTime);
+        ResolvePlayerOverlap();
+    }
+
+    // Bodies converging end up inside each other, and four men sharing one spot is
+    // the cheapest-looking thing a football game can do. Every pair, both teams,
+    // keeper included, holds a minimum separation: each is moved half the overlap
+    // out of the other. It is a correction, not a force, so it cannot fight the
+    // controller for control of the man and it cannot build up energy.
+    void ResolvePlayerOverlap()
+    {
+        const float minSep = 0.92f;
+        const float maxPush = 0.09f;
+        for (int t = 0; t < 2; t++)
+        {
+            PlayerController[] first = t == 0 ? home : away;
+            for (int i = 0; i < first.Length; i++)
+            {
+                if (first[i] == null || first[i].Body == null) continue;
+                for (int u = t; u < 2; u++)
+                {
+                    PlayerController[] second = u == 0 ? home : away;
+                    int start = u == t ? i + 1 : 0;
+                    for (int j = start; j < second.Length; j++)
+                    {
+                        if (second[j] == null || second[j].Body == null) continue;
+                        Vector3 d = second[j].transform.position - first[i].transform.position;
+                        d.y = 0f;
+                        float dist = d.magnitude;
+                        if (dist > minSep) continue;
+                        if (dist < 0.02f) { d = Vector3.right * 0.02f; dist = 0.02f; }
+                        Vector3 push = d / dist * Mathf.Min((minSep - dist) * 0.5f, maxPush);
+                        first[i].Body.position -= push;
+                        second[j].Body.position += push;
+                    }
+                }
+            }
+        }
     }
 
     void ResolveBallPinch(float dt)
