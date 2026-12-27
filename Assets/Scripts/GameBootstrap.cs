@@ -972,12 +972,8 @@ public class GameBootstrap : MonoBehaviour
         // so it never swings past the goals: the whole cage stays readable, which is
         // the point of the angle.
         float wantX = CameraPos.x;
-        float lookX = 0f;
         if (ball != null)
-        {
             wantX = Mathf.Clamp(ball.position.x * CameraTrack, -CameraDrift, CameraDrift);
-            lookX = Mathf.Clamp(ball.position.x, -FieldHalfLength, FieldHalfLength);
-        }
         camX = Mathf.Lerp(camX, wantX, Mathf.Clamp01(dt * 1.8f));
         camZ = Mathf.Lerp(camZ, CameraSide, Mathf.Clamp01(dt * 2.2f));
         Vector3 p = new Vector3(camX, CameraHeight, camZ);
@@ -993,7 +989,12 @@ public class GameBootstrap : MonoBehaviour
         // screen was empty sky, which on a phone is a third of the pitch not shown.
         // Aiming here puts the near touchline just inside the bottom edge and the far
         // one in the top fifth, so the 28 metres of width fill the frame.
-        cam.transform.LookAt(new Vector3(lookX * 0.7f, 0.7f, 5f));
+        // Straight ahead of the lens, not at the ball. The lens pans by sliding, the
+        // way a camera on a rail does; aiming at a point that drifts sideways instead
+        // yaws the lens, and a yawed lens tilts the far touchline by five degrees,
+        // which reads as a crooked pitch. The ball moves in the frame; the pitch does
+        // not.
+        cam.transform.LookAt(new Vector3(camX, 0.7f, 5f));
     }
 
 
