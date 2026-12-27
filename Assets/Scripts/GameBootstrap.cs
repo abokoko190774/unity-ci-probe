@@ -923,7 +923,7 @@ public class GameBootstrap : MonoBehaviour
                   " intensity=" + r.intensity.ToString("F2") +
                   " shadows=" + (r.shadows != LightShadows.None) +
                   " dir=" + r.transform.forward.ToString("F2"));
-        Debug.Log("FLOOR variant=" + (brownFloor ? "brown" : "navy") +
+        Debug.Log("FLOOR variant=" + (IntentFlag("brownfloor") ? "brown" : "navy") +
                   " base=" + ColorUtility.ToHtmlStringRGB(courtMat.color) +
                   " stripe=" + ColorUtility.ToHtmlStringRGB(courtMat2.color) +
                   " lines=" + ColorUtility.ToHtmlStringRGB(lineMat.color));
