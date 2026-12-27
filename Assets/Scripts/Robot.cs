@@ -39,8 +39,11 @@ public class Robot : MonoBehaviour
         active = true;
         fixDisabled = disablePinchFix;
         g = GameBootstrap.I;
-        lastPos = new Vector3[6];
-        stillTime = new float[6];
+        // Two teams of TeamSize. This was six slots hardcoded for 3v3, so on the
+        // seven a side build the watchdog threw IndexOutOfRange every frame and
+        // the robot never drove a pass.
+        lastPos = new Vector3[GameBootstrap.TeamSize * 2];
+        stillTime = new float[GameBootstrap.TeamSize * 2];
         runTime = 0f;
         summaryTimer = 0f;
         Debug.Log("ROBOT_START pinchFix=" + (!disablePinchFix) + " limit=" + runLimit);
@@ -181,7 +184,7 @@ public class Robot : MonoBehaviour
             {
                 PlayerController p = team[i];
                 if (p == null) continue;
-                int idx = t * 3 + i;
+                int idx = t * GameBootstrap.TeamSize + i;
                 Vector3 pos = p.transform.position;
                 float moved = Vector3.Distance(pos, lastPos[idx]);
                 lastPos[idx] = pos;

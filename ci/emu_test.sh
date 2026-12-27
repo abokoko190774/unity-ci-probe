@@ -414,7 +414,13 @@ tap $((SW / 2)) $((SH / 2))
 sleep 1
 tap $((SW / 2)) $SO_Y
 sleep 2
+# The live log copy lags the app, sometimes by a couple of seconds and once by
+# minutes. Reading it once here failed a shootout that had already started and
+# was already in the file two seconds later, so wait for the marker instead of
+# taking one look at it.
+for i in $(seq 1 30); do cat "$LCF" | grep -q "MODE_START mode=shootout" && break; sleep 1; done
 cat "$LCF" | grep -q "MODE_START mode=shootout" && echo "SHOOTOUT_MODE_ENTERED" || echo "SHOOTOUT_MODE_NOT_ENTERED"
+for i in $(seq 1 30); do cat "$LCF" | grep -q "SHOOTOUT_START" && break; sleep 1; done
 cat "$LCF" | grep -q "SHOOTOUT_START" && echo "SHOOTOUT_STARTED" || echo "SHOOTOUT_DID_NOT_START"
 adb exec-out screencap -p > frames/20_shootout_aim.png
 

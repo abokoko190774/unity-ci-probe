@@ -768,7 +768,7 @@ public class GameBootstrap : MonoBehaviour
         // The numbers as they actually resolve, not the multipliers: a line of
         // 1.15s proves nothing, a top speed of 6.90 against 5.40 is the claim.
         Roster.Entry st = Roster.For(roster);
-        string who = roster < 0 ? "الجون" : st.Name;
+        string who = WhoName(roster);
         float baseSpeed = ai ? PlayerController.AiSpeed : PlayerController.Speed;
         float baseShot = ai ? 4.2f : 6.2f;
         Debug.Log("STATS idx=" + roster + " name=" + who + " side=" + (ai ? "away" : "home") +
@@ -1572,9 +1572,9 @@ public class GameBootstrap : MonoBehaviour
                 speedsTimer = 2f;
                 string line = "SPEEDS";
                 for (int i = 0; i < home.Length; i++)
-                    if (home[i] != null) line += " " + Roster.For(home[i].RosterIndex).Name + "=" + home[i].PlanarSpeed().ToString("F2");
+                    if (home[i] != null) line += " " + WhoName(home[i].RosterIndex) + "=" + home[i].PlanarSpeed().ToString("F2");
                 for (int i = 0; i < away.Length; i++)
-                    if (away[i] != null) line += " " + Roster.For(away[i].RosterIndex).Name + "=" + away[i].PlanarSpeed().ToString("F2");
+                    if (away[i] != null) line += " " + WhoName(away[i].RosterIndex) + "=" + away[i].PlanarSpeed().ToString("F2");
                 Debug.Log(line);
             }
         }
@@ -1948,16 +1948,28 @@ public class GameBootstrap : MonoBehaviour
         }
     }
 
+    // The keeper has no roster identity, so every line that names players names
+    // him by his role. The SPEEDS line used to print an empty name for him.
+    public static string WhoName(int roster)
+    {
+        return roster < 0 ? "الجون" : Roster.For(roster).Name;
+    }
+
     void Kickoff()
     {
         Rb.SetVelocity(ball, Vector3.zero);
         ball.angularVelocity = Vector3.zero;
         ball.position = new Vector3(0f, BallRadius + 0.35f, 0f);
         ball.rotation = Quaternion.identity;
-        for (int i = 0; i < 3; i++)
+        // Every slot, not the first three: on a seven a side kickoff the other
+        // four - the keeper included - were left standing wherever the last goal
+        // had put them.
+        for (int i = 0; i < TeamSize; i++)
         {
-            home[i].ResetTo(new Vector3(KickoffHome[i], home[i].transform.position.y, HomeLane[i]));
-            away[i].ResetTo(new Vector3(KickoffAway[i], away[i].transform.position.y, AwayLane[i]));
+            if (home[i] != null)
+                home[i].ResetTo(new Vector3(KickoffHome[i], home[i].transform.position.y, HomeLane[i]));
+            if (away[i] != null)
+                away[i].ResetTo(new Vector3(KickoffAway[i], away[i].transform.position.y, AwayLane[i]));
         }
         active = home[0];
         if (timeLeft <= 0f)

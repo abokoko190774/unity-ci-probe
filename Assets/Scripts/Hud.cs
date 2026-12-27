@@ -148,12 +148,6 @@ public class Hud : MonoBehaviour
         return new Rect(w * 0.5f - bw * 2.1f + i * (bw * 1.4f), h * 0.40f, bw, h * 0.09f);
     }
 
-    static Rect QualityRect(float w, float h)
-    {
-        float bw = Mathf.Min(w * 0.34f, h * 0.60f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * 0.55f, bw, h * 0.09f);
-    }
-
     static Rect HandedRect(float w, float h)
     {
         float bw = Mathf.Min(w * 0.34f, h * 0.60f);
@@ -204,7 +198,6 @@ public class Hud : MonoBehaviour
         // tournament resumes on the round it was on and the volume is already
         // what he set it to.
         Progress.Load();
-        ApplyQuality();
         Ui.Load(this);
     }
 
@@ -1297,10 +1290,10 @@ public class Hud : MonoBehaviour
             DrawMenuButton(MusicRect(i, w, h), Mathf.RoundToInt(v * 100f) + "%", on ? Ui.PillGold : Ui.PillDark, w, h);
         }
 
-        Tracked(new Rect(0f, h * 0.515f, w, h * 0.05f), "GRAPHICS", Px(18f, h), Ui.GoldDim(0.72f),
-                Px(2.2f, h), TextAnchor.MiddleCenter, true);
-        DrawMenuButton(QualityRect(w, h), Progress.Quality == 1 ? "HIGH" : "LOW",
-                       Progress.Quality == 1 ? Ui.PillGold : Ui.PillDark, w, h);
+        // No GRAPHICS row. It switched the global shadow quality, and no light in
+        // the scene casts a shadow, so it switched nothing: a control that does not
+        // keep its promise makes him doubt the ones that do. It comes back with the
+        // realtime shadow it is supposed to switch, in the lighting pass.
 
         DrawMenuButton(BackRect(w, h), "BACK", Ui.PillDark, w, h);
     }
@@ -1320,27 +1313,10 @@ public class Hud : MonoBehaviour
                 return;
             }
         }
-        if (QualityRect(w, h).Contains(pos))
-        {
-            Progress.SetQuality(Progress.Quality == 1 ? 0 : 1);
-            ApplyQuality();
-            Sfx.I.Click();
-            return;
-        }
         if (BackRect(w, h).Contains(pos))
         {
             screen = "start";
             Sfx.I.Click();
         }
-    }
-
-    // Graphics is a shadow setting he can see change on the frame he taps it:
-    // high keeps the soft shadows and the distance, low turns them off.
-    public static void ApplyQuality()
-    {
-        bool high = Progress.Quality == 1;
-        QualitySettings.shadows = high ? ShadowQuality.All : ShadowQuality.Disable;
-        QualitySettings.shadowDistance = high ? 40f : 20f;
-        Debug.Log("QUALITY high=" + high + " shadows=" + QualitySettings.shadows);
     }
 }
