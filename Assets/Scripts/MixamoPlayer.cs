@@ -176,6 +176,23 @@ public class MixamoPlayer : MonoBehaviour
         return t;
     }
 
+    static Shader kitShader;
+    static bool kitShaderTried;
+
+    static Shader KitShader()
+    {
+        if (!kitShaderTried)
+        {
+            kitShaderTried = true;
+            kitShader = Shader.Find("Areka/KitRim");
+            bool ok = kitShader != null && kitShader.isSupported;
+            Debug.Log("KIT_SHADER name=" + (kitShader != null ? kitShader.name : "null") +
+                      " supported=" + ok);
+            if (!ok) kitShader = Shader.Find("Standard");
+        }
+        return kitShader != null ? kitShader : Shader.Find("Standard");
+    }
+
     void BuildMaterials(SkinnedMeshRenderer skin)
     {
         Mesh mesh = skin.sharedMesh;
@@ -190,8 +207,15 @@ public class MixamoPlayer : MonoBehaviour
             catch { tris = -1; }
             string role;
             Color c = RoleColour(tris, out role);
-            Shader sh = Shader.Find("Standard");
+            // The rim shader if the platform took it, Standard if it did not: a kit is
+            // not worth a magenta player.
+            Shader sh = KitShader();
             Material m = new Material(sh);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", c);
+            if (m.HasProperty("_RimColor")) m.SetColor("_RimColor", new Color(1f, 0.95f, 0.84f, 1f));
+            if (m.HasProperty("_RimPower")) m.SetFloat("_RimPower", 2.6f);
+            if (m.HasProperty("_RimStrength")) m.SetFloat("_RimStrength", 0.38f);
+            if (m.HasProperty("_Smooth")) m.SetFloat("_Smooth", role == "boots" ? 0.5f : 0.14f);
             m.color = c;
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", role == "boots" ? 0.55f : 0.12f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
