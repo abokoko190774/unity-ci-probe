@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 // Builds the pitch, goals, ball and six players at runtime from primitives and
@@ -366,8 +367,14 @@ public class GameBootstrap : MonoBehaviour
         // navy comes back a milky slate, which is what the 4:20pm frame showed. A
         // little sheen still draws the light streaks, and the specular highlight is
         // now a highlight instead of a wash over the entire pitch.
-        courtMat = NewMat(floorBase, 0.10f);
-        courtMat2 = NewMat(floorStripe, 0.12f);
+        // Matte, both of them. At 0.34 the key caught the floor across its whole
+        // width and the navy arrived as a milky slate; at 0.10 the wide wash went
+        // but thin bright diagonal streaks were still drawn across the pitch, which
+        // read as scratches on a surface rather than as light on one. No specular at
+        // all: the floor is a dark painted surface and the light that shows on it is
+        // the light it actually receives.
+        courtMat = NewMat(floorBase, 0.0f);
+        courtMat2 = NewMat(floorStripe, 0.0f);
         fenceMat = NewMat(Hex("#1d1b28"), 0.55f);
         fenceTopMat = NewMat(Hex("#c97c3d"), 0.60f);
         baseMat = NewMat(Hex("#080813"), 0.10f);
@@ -1689,6 +1696,8 @@ public class GameBootstrap : MonoBehaviour
         phase = "play";
         Kickoff();
         Debug.Log("MATCH_START");
+        // The floor colour is judged by a number, not by an opinion about a frame.
+        StartCoroutine(PitchProbe());
     }
 
     public void SetPaused(bool value)
@@ -2147,6 +2156,53 @@ public class GameBootstrap : MonoBehaviour
     public static string Fmt(Vector3 v)
     {
         return "(" + v.x.ToString("F2") + "," + v.y.ToString("F2") + "," + v.z.ToString("F2") + ")";
+    }
+
+    // Three samples across the width of the rendered pitch, read off the finished
+    // frame, printed as RGB. The palette's floor is #141F27, which is 20,31,39, and
+    // a material colour is not the colour that reaches the eye: the key, the
+    // ambient gradient and the post pass all sit between them. This is the number
+    // that decides whether the floor is right, so the log carries it every match.
+    IEnumerator PitchProbe()
+    {
+        yield return new WaitForSeconds(2.5f);
+        yield return new WaitForEndOfFrame();
+        Texture2D shot = null;
+        try { shot = ScreenCapture.CaptureScreenshotAsTexture(); }
+        catch (System.Exception e) { Debug.Log("PITCH_RGB failed " + e.GetType().Name); }
+        if (shot == null) yield break;
+        float[] xs = { 0.16f, 0.50f, 0.84f };
+        string all = "";
+        for (int i = 0; i < xs.Length; i++)
+        {
+            int cx = Mathf.Clamp(Mathf.RoundToInt(shot.width * xs[i]), 0, shot.width - 1);
+            // A third of the way up the screen: floor, well below the far boards and
+            // well above the touch buttons.
+            int cy = Mathf.Clamp(Mathf.RoundToInt(shot.height * 0.34f), 0, shot.height - 1);
+            Color c = MedianColour(shot, cx, cy, 30);
+            int r = Mathf.RoundToInt(c.r * 255f), g = Mathf.RoundToInt(c.g * 255f), b = Mathf.RoundToInt(c.b * 255f);
+            Debug.Log("PITCH_RGB at=" + xs[i].ToString("F2") + " px=" + cx + "," + cy + " rgb=" + r + "," + g + "," + b);
+            if (i == 1) all = r + "," + g + "," + b;
+        }
+        Debug.Log("PITCH_RGB_MID=" + all + " target=20,31,39");
+        Destroy(shot);
+    }
+
+    // The median of a block, not one pixel and not the mean: a player, a painted
+    // line or a light streak in the block would drag a mean somewhere else, and a
+    // single pixel would be a coin toss.
+    static Color MedianColour(Texture2D tex, int cx, int cy, int half)
+    {
+        int x0 = Mathf.Clamp(cx - half, 0, tex.width - 1);
+        int y0 = Mathf.Clamp(cy - half, 0, tex.height - 1);
+        int w = Mathf.Min(half * 2, tex.width - x0);
+        int h = Mathf.Min(half * 2, tex.height - y0);
+        Color[] px = tex.GetPixels(x0, y0, w, h);
+        float[] rs = new float[px.Length], gs = new float[px.Length], bs = new float[px.Length];
+        for (int i = 0; i < px.Length; i++) { rs[i] = px[i].r; gs[i] = px[i].g; bs[i] = px[i].b; }
+        System.Array.Sort(rs); System.Array.Sort(gs); System.Array.Sort(bs);
+        int m = px.Length / 2;
+        return new Color(rs[m], gs[m], bs[m]);
     }
 
     void Diag(float dt)

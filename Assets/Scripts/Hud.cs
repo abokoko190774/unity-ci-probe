@@ -780,10 +780,16 @@ public class Hud : MonoBehaviour
             {
                 if (side[i] == null) continue;
                 Vector2 m = MapPoint(side[i].transform.position, box);
-                // The shirt colours themselves, not a second colour language. Two
-                // teams must not have one set of colours on the pitch and another on
-                // the map of the same pitch.
-                GUI.color = t == 0 ? Hud.TeamColour(g, false) : Hud.TeamColour(g, true);
+                // The shirt itself, per man: the exact hex from the kit table, not a
+                // team average lightened towards white. Lightening is what turned
+                // crimson into salmon and told him a different colour from the one
+                // on the pitch. A pale ring behind the dot keeps the darkest shirts
+                // (صخرة, صاروخ) visible on a navy map without changing their colour.
+                int idx = i < GameBootstrap.TeamSize - 1 ? i : -1;
+                Color shirt = Roster.Shirt(idx, t == 1);
+                GUI.color = new Color(0.88f, 0.90f, 0.93f, 0.55f);
+                Ui.Icon(Ui.Dot, m, dot * 1.45f);
+                GUI.color = new Color(shirt.r, shirt.g, shirt.b, 1f);
                 Ui.Icon(Ui.Dot, m, dot);
                 GUI.color = Color.white;
             }
@@ -797,7 +803,7 @@ public class Hud : MonoBehaviour
         }
 
         Tracked(new Rect(card.x + 2f, card.y + card.height + H(6f, h), card.width * 2.4f, H(22f, h)),
-                Word("CAGE 7V7") + "  \u00b7  " + Word("STREET"), Px(15f, h), new Color(0.59f, 0.64f, 0.71f, 0.95f), Px(1.4f, h),
+                Word("CAGE 7V7") + "  \u00b7  " + Word("NIGHT"), Px(15f, h), new Color(0.59f, 0.64f, 0.71f, 0.95f), Px(1.4f, h),
                 TextAnchor.MiddleLeft, false);
     }
 

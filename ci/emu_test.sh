@@ -630,7 +630,7 @@ echo "== rotation state"
 adb shell dumpsys input | grep -i "SurfaceOrientation" | head -3 || true
 cp "$LCF" logcat.txt
 echo "== log evidence"
-grep -E "GAME_BOOT|SHOT|PASS|SKILL|TOUCH|GOAL|BALL_RESTED_IN_NET|DIAG_NET|SIGNING" logcat.txt | tail -40 || true
+grep -E "GAME_BOOT|SHOT|PASS|SKILL|TOUCH|GOAL|BALL_RESTED_IN_NET|DIAG_NET|SIGNING|PITCH_RGB" logcat.txt | tail -40 || true
 echo "== last diag"
 grep "DIAG t=" logcat.txt | tail -3 || true
 echo "== diag ball path"
@@ -742,6 +742,15 @@ else
   echo "NOT APPLICABLE a goal was photographed: no goal in the watched window (GOALS_IN_WINDOW=0), so there was nothing to photograph"
 fi
 check "$(has 'vol=0.80')" "the volume reached the sources as a number"
+# The floor is a number now. The palette value is #141F27, which is 20,31,39, and
+# a material colour is not the colour that reaches the eye. Fifteen levels is the
+# tolerance: closer than that and nobody can tell, further and it is another colour.
+MID=$(grep -o 'PITCH_RGB_MID=[0-9]*,[0-9]*,[0-9]*' logcat.txt | tail -1 | sed 's/.*=//')
+MID_OK=0
+if [ -n "$MID" ]; then
+  MID_OK=$(printf '%s' "$MID" | awk -F, '{d=$1-20; if(d<0)d=-d; e=$2-31; if(e<0)e=-e; f=$3-39; if(f<0)f=-f; m=d; if(e>m)m=e; if(f>m)m=f; print (m<=15)?1:0}')
+fi
+check "$MID_OK" "the rendered pitch is the baked floor colour (PITCH_RGB_MID=${MID:-none} target=20,31,39)"
 check "$(has 'COLD_FRAME_S=[0-9]')" "the cold boot reached a drawn frame (COLD_FRAME_S)"
 COLD_OK=$(grep -oE 'COLD_FRAME_S=[0-9]+' "$RUNLOG" | tail -1 | cut -d= -f2)
 check "$(if [ -n "$COLD_OK" ] && [ "$COLD_OK" -le 20 ]; then echo 1; else echo 0; fi)" "the cold boot reached a frame in under 20s"
