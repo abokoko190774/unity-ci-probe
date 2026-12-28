@@ -178,43 +178,43 @@ public class Hud : MonoBehaviour
 
     static Stack TournStack(float w, float h) { return new Stack(MenuCardRect(w, h), 0.045f); }
 
-    static Rect TournHeadRect(float w, float h) { return TournStack(w, h).Take(0.115f, 0.018f); }
+    static Rect TournHeadRect(float w, float h) { return TournStack(w, h).Take(0.105f, 0.015f); }
 
     static Rect TournSubRect(float w, float h)
     {
-        Stack s = TournStack(w, h); s.Take(0.115f, 0.018f); return s.Take(0.038f, 0.038f);
+        Stack s = TournStack(w, h); s.Take(0.105f, 0.015f); return s.Take(0.036f, 0.030f);
     }
 
     static Rect TournRowRect(int i, float w, float h)
     {
         Stack s = TournStack(w, h);
-        s.Take(0.115f, 0.018f);
-        s.Take(0.038f, 0.038f);
-        for (int k = 0; k < i; k++) s.Take(0.076f, 0.013f);
-        return s.Take(0.076f, 0.013f);
+        s.Take(0.105f, 0.015f);
+        s.Take(0.036f, 0.030f);
+        for (int k = 0; k < i; k++) s.Take(0.070f, 0.011f);
+        return s.Take(0.070f, 0.011f);
     }
 
     static Rect TournNoteRect(int i, float w, float h)
     {
         Stack s = TournStack(w, h);
-        s.Take(0.115f, 0.018f);
-        s.Take(0.038f, 0.038f);
-        for (int k = 0; k < 4; k++) s.Take(0.076f, 0.013f);
-        s.Take(0.010f, 0.026f);
-        for (int k = 0; k < i; k++) s.Take(0.028f, 0.006f);
-        return s.Take(0.028f, 0.006f);
+        s.Take(0.105f, 0.015f);
+        s.Take(0.036f, 0.030f);
+        for (int k = 0; k < 4; k++) s.Take(0.070f, 0.011f);
+        s.Take(0.008f, 0.020f);
+        for (int k = 0; k < i; k++) s.Take(0.026f, 0.005f);
+        return s.Take(0.026f, 0.005f);
     }
 
     static Rect TournPlayRect(float w, float h)
     {
         Stack s = TournStack(w, h);
-        s.Take(0.115f, 0.018f);
-        s.Take(0.038f, 0.038f);
-        for (int k = 0; k < 4; k++) s.Take(0.076f, 0.013f);
-        s.Take(0.010f, 0.026f);
-        s.Take(0.028f, 0.006f);
-        s.Take(0.028f, 0.030f);
-        return s.Take(0.105f, 0f);
+        s.Take(0.105f, 0.015f);
+        s.Take(0.036f, 0.030f);
+        for (int k = 0; k < 4; k++) s.Take(0.070f, 0.011f);
+        s.Take(0.008f, 0.020f);
+        s.Take(0.026f, 0.005f);
+        s.Take(0.026f, 0.022f);
+        return s.Take(0.098f, 0.020f);
     }
 
     // The footer is anchored to the card's bottom edge rather than stacked under the
@@ -231,13 +231,16 @@ public class Hud : MonoBehaviour
 
     static Rect TournBestRect(float w, float h)
     {
-        Rect back = TournBackRect(w, h);
-        float card = MenuCardRect(w, h).height;
-        return new Rect(back.x, back.y - card * 0.042f, back.width, card * 0.030f);
+        Stack s = TournStack(w, h);
+        s.Take(0.105f, 0.015f);
+        s.Take(0.036f, 0.030f);
+        for (int k = 0; k < 4; k++) s.Take(0.070f, 0.011f);
+        s.Take(0.008f, 0.020f);
+        s.Take(0.026f, 0.005f);
+        s.Take(0.026f, 0.022f);
+        s.Take(0.098f, 0.020f);
+        return s.Take(0.028f, 0f);
     }
-
-    // ---- settings ----
-    static Stack SettingsStack(float w, float h) { return new Stack(MenuCardRect(w, h), 0.050f); }
 
     static Rect SettingsHeadingRect(float w, float h) { return SettingsStack(w, h).Take(0.110f, 0.050f); }
 
@@ -295,8 +298,6 @@ public class Hud : MonoBehaviour
         float bw = full.width * 0.56f;
         return new Rect(full.x + (full.width - bw) * 0.5f, full.y, bw, full.height);
     }
-
-    static Rect HandedRect(float w, float h) { return BackRect(w, h); }
 
     // ---- pause ----
     static Stack PauseStack(float w, float h) { return new Stack(MenuCardRect(w, h), 0.050f); }
@@ -356,6 +357,26 @@ public class Hud : MonoBehaviour
         return new Rect(full.x + (full.width - bw) * 0.5f, full.y, bw, full.height);
     }
 
+    static Rect ConfirmAskRect(float w, float h)
+    {
+        Rect card = MenuCardRect(w, h);
+        return new Rect(card.x + card.width * 0.08f, card.y + card.height * 0.30f,
+                        card.width * 0.84f, card.height * 0.110f);
+    }
+
+    static Rect ConfirmSubRect(float w, float h)
+    {
+        Rect ask = ConfirmAskRect(w, h);
+        return new Rect(ask.x, ask.yMax + ask.height * 0.10f, ask.width, ask.height * 0.50f);
+    }
+
+    static Rect ConfirmRowRect(float w, float h)
+    {
+        Rect card = MenuCardRect(w, h);
+        return new Rect(card.x + card.width * 0.08f, card.y + card.height * 0.52f,
+                        card.width * 0.84f, card.height * 0.115f);
+    }
+
     static Rect ConfirmYesRect(float w, float h)
     {
         Rect full = ConfirmRowRect(w, h);
@@ -370,52 +391,36 @@ public class Hud : MonoBehaviour
         return new Rect(full.x + full.width - bw, full.y, bw, full.height);
     }
 
-    static Rect ConfirmRowRect(float w, float h)
-    {
-        Stack s = PauseStack(w, h);
-        s.Take(0.100f, 0.030f); s.Take(0.004f, 0.040f); s.Take(0.080f, 0.045f);
-        s.Take(0.105f, 0.022f); s.Take(0.105f, 0.022f); s.Take(0.105f, 0.022f);
-        s.Take(0.090f, 0.040f);
-        return s.Take(0.105f, 0f);
-    }
-
-    static Rect ConfirmAskRect(float w, float h)
-    {
-        Stack s = PauseStack(w, h);
-        return s.Take(0.100f, 0.030f);
-    }
-
     // ---- result screen ----
     static Rect FullTimeCardRect(float w, float h)
     {
-        float cw = Mathf.Min(w * 0.62f, h * 1.05f);
-        float ch = Mathf.Min(h * 0.66f, cw * 1.05f);
+        float cw = Mathf.Min(w * 0.58f, h * 1.00f);
+        float ch = Mathf.Min(h * 0.60f, cw * 0.95f);
         return new Rect(w * 0.5f - cw * 0.5f, h * 0.5f - ch * 0.5f, cw, ch);
     }
 
     static Rect FullTimeTitleRect(float w, float h)
     {
-        return new Stack(FullTimeCardRect(w, h), 0.070f).Take(0.190f, 0.030f);
+        return new Stack(FullTimeCardRect(w, h), 0.075f).Take(0.200f, 0.030f);
     }
 
     static Rect FullTimeRowRect(float w, float h)
     {
-        Stack s = new Stack(FullTimeCardRect(w, h), 0.070f);
-        s.Take(0.190f, 0.030f);
-        return s.Take(0.220f, 0.045f);
+        Stack s = new Stack(FullTimeCardRect(w, h), 0.075f);
+        s.Take(0.200f, 0.030f);
+        return s.Take(0.230f, 0f);
     }
 
-    // The result screen's own button, not the pause menu's RESTART: the two screens have
-    // different amounts of content above them and sharing one rect put the pill a long
-    // way from the card's bottom edge with an empty band under it.
+    // Anchored to the card's bottom edge rather than stacked under the score: with the
+    // rows above it stacked, the leftover space has to land somewhere, and the first
+    // version of this screen left it as an empty band under the pill.
     static Rect PlayAgainRect(float w, float h)
     {
-        Stack s = new Stack(FullTimeCardRect(w, h), 0.070f);
-        s.Take(0.190f, 0.030f);
-        s.Take(0.220f, 0.045f);
-        Rect full = s.Take(0.130f, 0f);
-        float bw = Mathf.Min(full.width, full.height * 4.4f);
-        return new Rect(full.x + (full.width - bw) * 0.5f, full.y, bw, full.height);
+        Rect card = FullTimeCardRect(w, h);
+        float pad = card.height * 0.075f;
+        float hh = card.height * 0.135f;
+        float bw = Mathf.Min(card.width - pad * 2f, hh * 4.4f);
+        return new Rect(card.x + (card.width - bw) * 0.5f, card.yMax - pad - hh, bw, hh);
     }
 
     static Rect MapCard(float w, float h)
@@ -1432,7 +1437,7 @@ public class Hud : MonoBehaviour
             Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.88f));
             Rect ask = ConfirmAskRect(w, h);
             Shadow(ask, "ABANDON THE RUN?", Px(36f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
-            Tracked(new Rect(ask.x, ask.y + ask.height + card.height * 0.012f, ask.width, card.height * 0.055f),
+            Tracked(ConfirmSubRect(w, h),
                     "the tournament goes back to round one", Px(16f, h),
                     new Color(0.82f, 0.87f, 0.94f), Px(1.4f, h), TextAnchor.MiddleCenter, false);
             // No is under the thumb by default: a mis-tap must not wipe a run.
