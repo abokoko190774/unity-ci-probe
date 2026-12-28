@@ -1429,18 +1429,23 @@ public class GameBootstrap : MonoBehaviour
     {
         Hud hud = Object.FindFirstObjectByType<Hud>();
         if (hud != null) hud.enabled = false;
-        Renderer[] rs = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+        // By component, not by name: the men are skinned meshes under their own objects,
+        // so matching renderer names found none of them and the plate came back with
+        // every player still standing on the pitch.
         int hidden = 0;
-        for (int i = 0; i < rs.Length; i++)
+        MixamoPlayer[] men = Object.FindObjectsByType<MixamoPlayer>(FindObjectsSortMode.None);
+        for (int i = 0; i < men.Length; i++)
         {
-            string n = rs[i].gameObject.name;
-            if (n.StartsWith("Remy") || n.StartsWith("Player") || n.StartsWith("Keeper") || n.StartsWith("Marker"))
-            {
-                rs[i].enabled = false;
-                hidden++;
-            }
+            Renderer[] rs = men[i].GetComponentsInChildren<Renderer>(true);
+            for (int k = 0; k < rs.Length; k++) { rs[k].enabled = false; hidden++; }
         }
-        Debug.Log("MENU_PLATE hud=" + (hud != null) + " hidden=" + hidden);
+        PlayerController[] pcs = Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+        for (int i = 0; i < pcs.Length; i++)
+        {
+            Renderer[] rs = pcs[i].GetComponentsInChildren<Renderer>(true);
+            for (int k = 0; k < rs.Length; k++) { rs[k].enabled = false; hidden++; }
+        }
+        Debug.Log("MENU_PLATE hud=" + (hud != null) + " hidden=" + hidden + " men=" + men.Length + " pcs=" + pcs.Length);
     }
 
     static bool IntentFlag(string name)

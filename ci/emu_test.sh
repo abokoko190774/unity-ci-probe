@@ -223,6 +223,19 @@ echo "== joystick $J_X,$J_Y r=$JR shoot $SH_X,$SH_Y pass $PA_X,$PA_Y skill $SK_X
 
 tap() { adb shell input swipe "$1" "$2" "$1" "$2" 110; }
 
+# The live log is a stream that can lag the app by a second or two under load, and a
+# fixed sleep after a tap sometimes read the file before the game had written the line:
+# three menu checks failed that way on a build whose log had the line 2.7 seconds later.
+# Every check that waits for a line the game writes waits for the line, not for a clock.
+waitlog() {
+  local pat=$1 secs=${2:-12} i=0
+  while [ "$i" -lt "$secs" ]; do
+    grep -q "$pat" "$LCF" 2>/dev/null && return 0
+    sleep 1; i=$((i + 1))
+  done
+  return 1
+}
+
 # Menu controls are tapped at the centre of the rect the game logged, not at a
 # fraction of the screen remembered from an earlier build. The old fractions were
 # right for one layout: when the menu rows were restacked the run tapped empty card
@@ -261,14 +274,14 @@ cat "$LCF" | grep -q "PROGRESS_LOADED" && echo "PROGRESS_READ" || echo "PROGRESS
 tap_rect tournament
 sleep 1
 adb exec-out screencap -p > frames/00c_tournament.png
-cat "$LCF" | grep -q "TOURNAMENT_SCREEN" && echo "TOURNAMENT_SHOWN" || echo "TOURNAMENT_NOT_SHOWN"
+waitlog "TOURNAMENT_SCREEN" 10 && echo "TOURNAMENT_SHOWN" || echo "TOURNAMENT_NOT_SHOWN"
 tap_rect tback
 sleep 1
 adb exec-out screencap -p > frames/00d_modes_again.png
 tap_rect quick
 sleep 2
-cat "$LCF" | grep -q "MATCH_START" && echo "MATCH_STARTED_ON_TAP" || echo "MATCH_DID_NOT_START"
-cat "$LCF" | grep -q "MODE_START mode=quick" && echo "MODE_QUICK_ENTERED" || echo "MODE_NOT_ENTERED"
+waitlog "MATCH_START" 12 && echo "MATCH_STARTED_ON_TAP" || echo "MATCH_DID_NOT_START"
+waitlog "MODE_START mode=quick" 12 && echo "MODE_QUICK_ENTERED" || echo "MODE_NOT_ENTERED"
 adb exec-out screencap -p > frames/01_kickoff.png
 cat "$LCF" | grep -E "UI_TEX|UI_FONT" || echo "NO_UI_ASSET_LOG"
 
@@ -402,11 +415,11 @@ echo "== pause screen"
 tap "$P_X" "$P_Y"
 sleep 1
 adb exec-out screencap -p > frames/02b_pause.png
-cat "$LCF" | grep -q "MATCH_PAUSE paused=True" && echo "PAUSE_SHOWN" || echo "PAUSE_FAILED"
+waitlog "MATCH_PAUSE paused=True" 10 && echo "PAUSE_SHOWN" || echo "PAUSE_FAILED"
 cat "$LCF" | grep -o "PAUSE_MENU items=[a-z,]*" | tail -1
 tap_rect resume
 sleep 1
-cat "$LCF" | grep -q "MATCH_PAUSE paused=False" && echo "RESUMED" || echo "RESUME_FAILED"
+waitlog "MATCH_PAUSE paused=False" 10 && echo "RESUMED" || echo "RESUME_FAILED"
 
 echo "== skill button"
 tap "$SK_X" "$SK_Y"
@@ -551,7 +564,7 @@ sleep 2
 # was already in the file two seconds later, so wait for the marker instead of
 # taking one look at it.
 for i in $(seq 1 30); do cat "$LCF" | grep -q "MODE_START mode=shootout" && break; sleep 1; done
-cat "$LCF" | grep -q "MODE_START mode=shootout" && echo "SHOOTOUT_MODE_ENTERED" || echo "SHOOTOUT_MODE_NOT_ENTERED"
+waitlog "MODE_START mode=shootout" 12 && echo "SHOOTOUT_MODE_ENTERED" || echo "SHOOTOUT_MODE_NOT_ENTERED"
 for i in $(seq 1 30); do cat "$LCF" | grep -q "SHOOTOUT_START" && break; sleep 1; done
 cat "$LCF" | grep -q "SHOOTOUT_START" && echo "SHOOTOUT_STARTED" || echo "SHOOTOUT_DID_NOT_START"
 adb exec-out screencap -p > frames/20_shootout_aim.png

@@ -42,7 +42,9 @@ public class Env : MonoBehaviour
         // luminance carried onto the sampled warm ramp.
         yield return LoadOne("tex/pitch_warm.png", delegate (Texture2D t) { pitch = t; });
         yield return LoadOne("tex/net.png", delegate (Texture2D t) { netTex = t; });
-        yield return LoadOne("tex/ring.png", delegate (Texture2D t) { ringTex = t; });
+        // The ring needs its alpha: LoadOne decodes as RGB24, which threw the ring's
+        // transparent middle away and left a solid white square lying on the pitch.
+        yield return LoadOneAlpha("tex/ring.png", delegate (Texture2D t) { ringTex = t; });
         yield return LoadOne("tex/asphalt.jpg", delegate (Texture2D t) { asphalt = t; });
         yield return LoadOne("tex/concrete.jpg", delegate (Texture2D t) { concrete = t; });
 
@@ -86,6 +88,32 @@ public class Env : MonoBehaviour
         }
         Debug.Log("ENV_TEX pitch=" + (pitch != null) + " net=" + (netTex != null) +
                   " asphalt=" + (asphalt != null) + " concrete=" + (concrete != null));
+    }
+
+    IEnumerator LoadOneAlpha(string rel, System.Action<Texture2D> done)
+    {
+        using (UnityWebRequest req = UnityWebRequest.Get(Url(rel)))
+        {
+            yield return req.SendWebRequest();
+            if (req.result != UnityWebRequest.Result.Success)
+            {
+                Debug.Log("ENV_TEX_FAILED " + rel + " " + req.error);
+                yield break;
+            }
+            byte[] data = req.downloadHandler.data;
+            Texture2D t = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            if (!t.LoadImage(data))
+            {
+                Debug.Log("ENV_TEX_DECODE_FAILED " + rel);
+                yield break;
+            }
+            t.wrapMode = TextureWrapMode.Clamp;
+            t.filterMode = FilterMode.Trilinear;
+            t.anisoLevel = 4;
+            t.Apply(true);
+            Debug.Log("ENV_TEX_OK " + rel + " " + t.width + "x" + t.height + " bytes=" + data.Length);
+            if (done != null) done(t);
+        }
     }
 
     IEnumerator LoadOne(string rel, System.Action<Texture2D> done)
