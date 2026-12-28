@@ -806,7 +806,7 @@ adb shell am force-stop "$PKG" || true
 # is one line, so the answer is which object is putting them there. One build, four
 # shots, no guessing.
 echo "== centre line bisect"
-for H in LineHalf CourtPanel CentreRing Court; do
+for H in LineHalf CourtPanel CentreRing Court floor; do
   adb shell am force-stop "$PKG" || true
   sleep 2
   adb shell am start -n "$ACT" --es hide "$H" >/dev/null 2>&1 || true

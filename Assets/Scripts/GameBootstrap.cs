@@ -1470,7 +1470,15 @@ public class GameBootstrap : MonoBehaviour
         int n = 0;
         for (int i = 0; i < rs.Length; i++)
         {
-            if (rs[i].gameObject.name.StartsWith(prefix)) { rs[i].enabled = false; n++; }
+            string nm = rs[i].gameObject.name;
+            // "floor" is the last resort: every surface that could be drawing anything on
+            // the pitch goes, and the camera looks at whatever is left. If the strands
+            // survive that, they are not geometry at all and the answer is in the renderer.
+            bool hit = prefix == "floor"
+                ? (nm.StartsWith("Line") || nm.StartsWith("Court") || nm.StartsWith("CentreRing")
+                   || nm.StartsWith("GoalFloor"))
+                : nm.StartsWith(prefix);
+            if (hit) { rs[i].enabled = false; n++; }
         }
         Debug.Log("HIDE prefix=" + prefix + " hidden=" + n);
     }
