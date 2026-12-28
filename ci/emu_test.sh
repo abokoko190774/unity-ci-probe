@@ -268,6 +268,7 @@ adb shell screenrecord --time-limit 16 --bit-rate 3000000 /sdcard/turn.mp4 >/dev
 SRPID=$!
 
 echo "== stick sweep"
+: > frames/stick.txt
 JR=$((SW * 54 / 1280))
 for DIR in up down left right; do
   case $DIR in
@@ -281,13 +282,17 @@ for DIR in up down left right; do
   # line. A single line taken near the start of a push carries the previous second's
   # travel with the new direction, which reads as a mirrored control when nothing is
   # mirrored: up came back -0.32 while every move= on those lines was correct.
-  # The window is keyed to THIS push: everything logged after the push started and
-  # nothing before it. A shared tail-N window let two different pushes read the same
-  # lines, which is why left and right came back byte for byte identical, and a row
-  # that repeats another row is a measurement fault, not a result.
+  # The window is keyed to THIS push: the line count is taken before the gesture and
+  # only lines logged after it are read, so a push can never see the previous push's
+  # lines. Two different pushes came back byte for byte identical under a shared window.
+  #
+  # The displacement is measured from the first line of the window to the last, not
+  # between lines whose stick is already pushed: the floating joystick ramps from centre
+  # to full deflection over the swipe, so the stick only reads as pushed near the end and
+  # a filter on it threw away the start of the very movement being measured.
   N0=$(grep -c 'MIXAMO_ANIM side=home' "$LCF" 2>/dev/null || echo 0)
   adb shell input swipe "$J_X" "$J_Y" "$X2" "$Y2" 2600
-  sleep 0.3
+  sleep 0.8
   SAMPLE=$(tail -n +$((N0 + 1)) "$LCF" | grep 'MIXAMO_ANIM side=home' | awk '
     { mv=""; ps=""; st=""; fd="";
       for (i=1;i<=NF;i++) {
@@ -295,14 +300,15 @@ for DIR in up down left right; do
         if ($i ~ /^pos=/) ps=substr($i,5);
         if ($i ~ /^stick=/) st=substr($i,7);
         if ($i ~ /^faceDeg=/) fd=substr($i,9) }
-      if (mv=="" || ps=="" || st=="") next;
-      split(st,s,",");
-      if (sqrt(s[1]*s[1]+s[2]*s[2]) < 0.3) next;
-      split(mv,m2,","); split(ps,p2,",");
+      if (ps=="") next;
+      split(ps,p2,",");
       if (n==0) { x0=p2[1]; z0=p2[2] }
-      n++; x1=p2[1]; z1=p2[2]; mx=m2[1]; mz=m2[2]; bfd=fd }
+      n++; x1=p2[1]; z1=p2[2];
+      split(st,s,",");
+      sm=sqrt(s[1]*s[1]+s[2]*s[2]);
+      if (sm>bestStick && mv!="") { bestStick=sm; split(mv,m2,","); mx=m2[1]; mz=m2[2]; bfd=fd } }
     END {
-      if (n < 2) { print "nomove -1 -1 -1"; exit }
+      if (n < 2 || bestStick < 0.3) { print "nomove -1 -1 -1"; exit }
       dx=x1-x0; dz=z1-z0; d=sqrt(dx*dx+dz*dz);
       if (d < 0.05) { print "nomove -1 -1 -1"; exit }
       m=sqrt(mx*mx+mz*mz); if (m < 0.05) { print "nomove -1 -1 -1"; exit }
@@ -312,7 +318,8 @@ for DIR in up down left right; do
       printf "%.2f %.0f %.0f %.0f\n", dot, bfd, dltDeg, diff }')
   DOT=$(printf '%s' "$SAMPLE" | awk '{print $1}')
   FACE_DIFF=$(printf '%s' "$SAMPLE" | awk '{print ($4=="")?-1:$4}')
-  sleep 0.3
+  echo "dir=$DIR dot=$DOT faceDiff=$FACE_DIFF sample=$SAMPLE" >> frames/stick.txt
+  sleep 1.2
   echo "STICK_TEST dir=$DIR dot=$DOT faceDiff=$FACE_DIFF sample=$SAMPLE"
 done
 wait $SRPID 2>/dev/null || true
@@ -742,7 +749,8 @@ adb shell am force-stop "$PKG" || true
 # that cannot be audited is worth less than a red one that can: these are the raw
 # per-sample lines the checks above were computed from.
 echo "=== evidence"
-grep -E '^STICK_TEST|^STICK_SWEEP|^FACE_SWEEP|^MOVE_AGREE|^SCREENRECORD' "$RUNLOG" 2>/dev/null || true
+grep -E '^STICK_TEST|^STICK_SWEEP|^FACE_SWEEP|^MOVE_AGREE|^SCREENRECORD|^STICK_ROWS_DISTINCT' "$RUNLOG" 2>/dev/null || true
+cat frames/stick.txt 2>/dev/null || true
 grep -E 'PITCH_RGB_MID|PLAYER_PX|COLORSPACE_ACTIVE|MIXAMO_GRAPH' logcat.txt 2>/dev/null | tail -6 || true
 
 echo "=== CHECKS ==="
@@ -840,19 +848,19 @@ echo "MOVE_AGREE $AGREE"
 check "$(printf '%s' "$AGREE" | awk '{split($0,p," "); print (p[1]>0 && p[1]>=p[2]*0.5)?1:0}')" "the man moved the way the stick pointed (MOVE_AGREE=$AGREE)"
 # Four directions, driven one after the other, each needing a dot product above 0.5.
 # Three of four is allowed only because a man can be tackled mid-sweep; two is not.
-STICK_PASS=$(grep -o 'STICK_TEST dir=[a-z]* dot=[-0-9.]*' "$RUNLOG" 2>/dev/null | awk -F= '{ if ($3+0 >= 0.5) n++ } END { print n+0 }')
+STICK_PASS=$(awk -F'dot=' '/^dir=/{split($2,a," "); if (a[1]+0 >= 0.5) n++} END { print n+0 }' frames/stick.txt 2>/dev/null)
 echo "STICK_SWEEP $STICK_PASS of 4"
 # Two pushes cannot produce the same row. If they do, the sampler read the same lines
 # twice and every number in those rows is meaningless, so the run fails on that alone
 # rather than waiting for a person to notice two matching lines.
-DUP_ROWS=$(grep -o 'STICK_TEST .*' "$RUNLOG" 2>/dev/null | sed 's/^STICK_TEST //' | sort | uniq -d | wc -l | tr -d ' ')
+DUP_ROWS=$(sed 's/^dir=//' frames/stick.txt 2>/dev/null | sort | uniq -d | wc -l | tr -d ' ')
 echo "STICK_ROWS_DISTINCT $([ "${DUP_ROWS:-0}" -eq 0 ] && echo yes || echo no) duplicates=$DUP_ROWS"
 check "$([ "${DUP_ROWS:-0}" -eq 0 ] && echo 1 || echo 0)" "every push produced its own sample ($DUP_ROWS repeated rows)"
 check "$([ "${STICK_PASS:-0}" -ge 3 ] && echo 1 || echo 0)" "the stick moved the man the way it pointed in the four direction sweep ($STICK_PASS of 4)"
 # And the body faces the way it travels. Compared in degrees at the same instant, with
 # the wrap handled, because the one case that disagreed in the first sweep was a body
 # reported at +x while travelling -x, and that has to be either fixed or explained.
-FACE_PASS=$(grep -o 'STICK_TEST dir=[a-z]* dot=[-0-9.]* faceDiff=[-0-9]*' "$RUNLOG" 2>/dev/null | awk -F'faceDiff=' '{ if ($2+0 >= 0 && $2+0 <= 60) n++ } END { print n+0 }')
+FACE_PASS=$(awk -F'faceDiff=' '/^dir=/{split($2,a," "); if (a[1]+0 >= 0 && a[1]+0 <= 60) n++} END { print n+0 }' frames/stick.txt 2>/dev/null)
 echo "FACE_SWEEP $FACE_PASS of 4"
 check "$([ "${FACE_PASS:-0}" -ge 3 ] && echo 1 || echo 0)" "the body faced the way it travelled in the four direction sweep ($FACE_PASS of 4)"
 for SIDE in home away; do
