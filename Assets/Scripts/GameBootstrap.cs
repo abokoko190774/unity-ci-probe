@@ -486,7 +486,11 @@ public class GameBootstrap : MonoBehaviour
 
     void MakeLine(string name, Vector3 pos, Vector3 size)
     {
-        Prim(PrimitiveType.Cube, name, pos, size, Quaternion.identity, lineMat, false);
+        // A flat quad, not a box. A box 20 mm tall showed its two lit side faces along
+        // the halfway line, so the centre of the pitch read as three or four parallel
+        // lines bunched together instead of one painted line. A quad has one face.
+        Prim(PrimitiveType.Quad, name, new Vector3(pos.x, 0.0095f, pos.z),
+             new Vector3(size.x, size.z, 1f), Quaternion.Euler(90f, 0f, 0f), lineMat, false);
     }
 
     // ---------- cage ----------

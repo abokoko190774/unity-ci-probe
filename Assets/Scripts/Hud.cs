@@ -163,6 +163,18 @@ public class Hud : MonoBehaviour
     static string rectsFor = "";
     static float rectsW, rectsH;
 
+    // A solid body under the nine-slice. The card texture is opaque in its middle, but it
+    // is drawn as three separate slices and a hairline between two of them let the bright
+    // centre line of the pitch through: a bright scratch down the card and across the
+    // pill on top of it. The body is the card's own colour, so a hairline is invisible.
+    static void CardBody(Rect card)
+    {
+        Color body = new Color(22f / 255f, 29f / 255f, 41f / 255f, 1f);
+        float rad = card.height * 0.07f;
+        Ui.Fill(new Rect(card.x + rad, card.y, card.width - 2f * rad, card.height), body);
+        Ui.Fill(new Rect(card.x, card.y + rad, card.width, card.height - 2f * rad), body);
+    }
+
     static void LogRects(string where, float w, float h, string[] ids, Rect[] rs)
     {
         if (rectsFor == where && Mathf.Abs(rectsW - w) < 0.5f && Mathf.Abs(rectsH - h) < 0.5f) return;
@@ -1169,6 +1181,7 @@ public class Hud : MonoBehaviour
     void DrawMinimap(GameBootstrap g, float w, float h)
     {
         Rect card = MapCard(w, h);
+        CardBody(card);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
         Rect box = new Rect(card.x + card.width * 0.065f, card.y + card.height * 0.105f,
@@ -1428,6 +1441,7 @@ public class Hud : MonoBehaviour
         MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.45f));
 
         Rect card = MenuCardRect(w, h);
+        CardBody(card);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
         LogRects("start", w, h, new string[] { "play" }, new Rect[] { new Rect(0f, 0f, w, h) });
@@ -1533,6 +1547,7 @@ public class Hud : MonoBehaviour
         if (confirmNewGame)
         {
             Rect askCard = MenuCardRect(w, h);
+            CardBody(askCard);
             Ui.Nine(Ui.Card, askCard, Ui.CardBorder, Ui.CardPad);
             Rect ask = ConfirmAskRect(w, h);
             Shadow(ask, Word("ABANDON THE RUN?"), Px(36f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
@@ -1547,6 +1562,7 @@ public class Hud : MonoBehaviour
         }
 
         Rect card = MenuCardRect(w, h);
+        CardBody(card);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
         ArabicLine(PauseTitleRect(w, h), Word("PAUSED"), Px(56f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
@@ -1643,6 +1659,7 @@ public class Hud : MonoBehaviour
         MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.55f));
 
         Rect card = FullTimeCardRect(w, h);
+        CardBody(card);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
         ArabicLine(FullTimeTitleRect(w, h), Word("FULL TIME"), Px(56f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
@@ -1723,6 +1740,7 @@ public class Hud : MonoBehaviour
         // wider card here and left a vertical seam where the nine-slice's border
         // landed, which read as a second panel with nothing in it.
         Rect card = MenuCardRect(w, h);
+        CardBody(card);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
         // The name stays on the mode screen, small, above the heading: the menu is the
@@ -1770,6 +1788,7 @@ public class Hud : MonoBehaviour
         MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.78f));
 
         Rect card = MenuCardRect(w, h);
+        CardBody(card);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
         Shadow(TournHeadRect(w, h), Word("TOURNAMENT"), Px(40f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
@@ -1818,6 +1837,7 @@ public class Hud : MonoBehaviour
         MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.78f));
 
         Rect card = MenuCardRect(w, h);
+        CardBody(card);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
         Shadow(SettingsHeadingRect(w, h), "SETTINGS", Px(44f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
