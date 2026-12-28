@@ -788,6 +788,34 @@ adb exec-out screencap -p > frames/01_kickoff_brown.png
 cat "$LCF" | grep "FLOOR variant=" | tail -1
 adb shell am force-stop "$PKG" || true
 
+# The abandon-the-run confirmation, photographed. It is the one screen a player only
+# meets when he is about to lose a tournament, so it is reached the way he reaches it:
+# start a tournament round, pause, tap NEW GAME. A dialog nobody has looked at is a
+# dialog that can ship with a split word on it.
+echo "== abandon confirmation"
+adb shell am force-stop "$PKG" || true
+sleep 2
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+for i in $(seq 1 60); do cat "$LCF" | grep -q "DIAG t=" && break; sleep 1; done
+ensure_focus confirm_dialog
+tap $((SW / 2)) $((SH / 2))
+sleep 1
+tap_rect tournament
+sleep 1
+tap_rect tplay
+for i in $(seq 1 30); do cat "$LCF" | grep -q "MATCH_START" && break; sleep 1; done
+sleep 1
+tap "$P_X" "$P_Y"
+sleep 1
+tap_rect newgame
+sleep 1
+adb exec-out screencap -p > frames/18_confirm.png
+cat "$LCF" | grep -q "MENU_RECT where=confirm" && echo "CONFIRM_SHOWN" || echo "CONFIRM_NOT_SHOWN"
+tap_rect confirmno
+sleep 1
+adb exec-out screencap -p > frames/19_confirm_back.png
+adb shell am force-stop "$PKG" || true
+
 # The full-time panel, photographed. quickfulltime ends the match two seconds in so the
 # panel is reachable inside a run rather than after two minutes. What the frame has to
 # show: two labelled scores that do not collide, an Arabic title and button, and no
@@ -869,6 +897,7 @@ check "$(hasnt 'NO_UI_ASSET_LOG')" "the UI textures were logged"
 check "$(has 'PAUSE_SHOWN')" "pause opened"
 check "$(hasnt 'PAUSE_FAILED')" "pause did not fail"
 check "$(has 'PLAYAGAIN_OK=1')" "play again restarted the match"
+check "$(has 'CONFIRM_SHOWN')" "the abandon confirmation drew"
 check "$(has 'RESUMED')" "resume worked"
 check "$(hasnt 'RESUME_FAILED')" "resume did not fail"
 check "$(has 'SKILL_SHOWN')" "the skill fired"
