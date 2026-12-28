@@ -209,19 +209,27 @@ public class Hud : MonoBehaviour
 
     static Rect ModeHeadRect(float w, float h) { return ModeStack(w, h).Take(0.150f, 0.035f); }
 
+    // With no record to show, the pills take the space the record line would have used.
+    // Leaving it empty is the band of nothing at the bottom of the card.
+    static bool HasRecord() { return Progress.BestRound > 0 || Progress.BestShootout > 0; }
+
     static Rect ModeRect(int i, float w, float h)
     {
+        float ph = HasRecord() ? 0.145f : 0.170f;
+        float gap = HasRecord() ? 0.040f : 0.050f;
         Stack s = ModeStack(w, h);
         s.Take(0.150f, 0.035f);
-        for (int k = 0; k < i; k++) s.Take(0.145f, 0.040f);
-        return s.Take(0.145f, 0.040f);
+        for (int k = 0; k < i; k++) s.Take(ph, gap);
+        return s.Take(ph, gap);
     }
 
     static Rect ModeBestRect(float w, float h)
     {
+        float ph = HasRecord() ? 0.145f : 0.170f;
+        float gap = HasRecord() ? 0.040f : 0.050f;
         Stack s = ModeStack(w, h);
         s.Take(0.150f, 0.035f);
-        for (int k = 0; k < 3; k++) s.Take(0.145f, 0.040f);
+        for (int k = 0; k < 3; k++) s.Take(ph, gap);
         return s.Take(0.040f, 0.030f);
     }
 
