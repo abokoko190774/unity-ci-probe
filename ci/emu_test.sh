@@ -349,11 +349,16 @@ echo "== pause to settings"
 adb shell input tap "$P_X" "$P_Y"
 sleep 1
 adb exec-out screencap -p > frames/13_pause_before_settings.png
-PS_X=$((SW * 640 / 1280)); PS_Y=$((SH * 5230 / 10000))
+# Aimed from the rects in Hud.cs, not guessed. PauseSettingsRect is
+# (w/2 - 0.22h, 0.675h, 0.21h, 0.09h), so its centre is (w/2 - 0.115h, 0.72h); BackRect
+# is (w/2 - bw/2, 0.83h, bw, 0.09h), centre (w/2, 0.875h). The first attempt guessed and
+# landed on the pause card and then on EXIT, which quit the app and took the rest of the
+# run's pause and skill sections down with it.
+PS_X=$((SW / 2 - SH * 115 / 1000)); PS_Y=$((SH * 72 / 100))
 adb shell input tap "$PS_X" "$PS_Y"
 sleep 1
 adb exec-out screencap -p > frames/14_settings_from_pause.png
-adb shell input tap "$((SW * 640 / 1280))" "$((SH * 8200 / 10000))"
+adb shell input tap "$((SW / 2))" "$((SH * 875 / 1000))"
 sleep 1
 adb exec-out screencap -p > frames/15_back_from_settings.png
 adb shell input tap "$P_X" "$P_Y"
