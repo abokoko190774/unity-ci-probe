@@ -16,7 +16,7 @@ public class Env : MonoBehaviour
     Texture2D asphalt;
     Texture2D concrete;
     Texture2D pitch;
-    Texture2D netTex;
+    Texture2D netTex, ringTex;
 
     public void Init(GameBootstrap boot, bool withStadium)
     {
@@ -42,6 +42,7 @@ public class Env : MonoBehaviour
         // luminance carried onto the sampled warm ramp.
         yield return LoadOne("tex/pitch_warm.png", delegate (Texture2D t) { pitch = t; });
         yield return LoadOne("tex/net.png", delegate (Texture2D t) { netTex = t; });
+        yield return LoadOne("tex/ring.png", delegate (Texture2D t) { ringTex = t; });
         yield return LoadOne("tex/asphalt.jpg", delegate (Texture2D t) { asphalt = t; });
         yield return LoadOne("tex/concrete.jpg", delegate (Texture2D t) { concrete = t; });
 
@@ -60,6 +61,16 @@ public class Env : MonoBehaviour
             for (int i = 0; i < GameBootstrap.NetMats.Count; i++)
                 GameBootstrap.NetMats[i].mainTexture = netTex;
             Debug.Log("ENV_NET panels=" + GameBootstrap.NetMats.Count + " " + netTex.width + "x" + netTex.height);
+        }
+
+        if (ringTex != null && GameBootstrap.RingMat != null)
+        {
+            // Mipmaps are the whole point of this asset: the ring is seen at a shallow
+            // angle from the camera and an unmipmapped texture aliases into dots.
+            ringTex.filterMode = FilterMode.Trilinear;
+            ringTex.anisoLevel = 4;
+            GameBootstrap.RingMat.mainTexture = ringTex;
+            Debug.Log("ENV_RING tex=" + ringTex.width + "x" + ringTex.height);
         }
 
         if (asphalt != null)

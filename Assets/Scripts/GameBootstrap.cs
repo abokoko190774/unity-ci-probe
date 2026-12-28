@@ -11,6 +11,10 @@ public class GameBootstrap : MonoBehaviour
 
     public const float HumanHeight = 1.8f;
     public const float BallRadius = 0.21f;
+    // The centre circle's quad: the ring's centreline is at 2.2 with a 0.12 line, so
+    // the quad is 2 * 2.26. The texture is drawn to match, which is why the ring lands
+    // on the same radius the 28 cubes did.
+    public const float RingQuad = 4.52f;
     public const float FieldHalfLength = 20f;
     public const float FieldHalfWidth = 14f;
     public const float GoalLineX = 20f;
@@ -60,6 +64,8 @@ public class GameBootstrap : MonoBehaviour
     // inventing a second set of team colours on the same screen.
     public Material homeMat, awayMat;
     public Material wallMat, courtMat, courtMat2, fenceMat, fenceTopMat, baseMat;
+    // The centre circle's material: Env fills in its texture once the assets are in.
+    public static Material RingMat;
     PhysicsMaterial ballPhys, groundPhys, netPhys, wallPhys;
 
     float diagTimer;
@@ -438,21 +444,31 @@ public class GameBootstrap : MonoBehaviour
 
         // Surface: alternating panels so the floor reads as a real surface, plus
         // a painted centre circle.
+        // Each panel is exactly the size of its slot. They used to be built five
+        // centimetres short along the pitch and eight across it, which left a deliberate
+        // gap at every boundary for the Court underneath to show through: a dashed seam
+        // that crawls as the camera moves. Abutting panels do not overlap, so there is
+        // nothing to z-fight, and the slab they sit on is already the same colour.
         int panels = 8;
         float pw = FieldHalfLength * 2f / panels;
         for (int i = 0; i < panels; i++)
         {
             float px = -FieldHalfLength + pw * (i + 0.5f);
             Prim(PrimitiveType.Cube, "CourtPanel" + i, new Vector3(px, 0.004f, 0f),
-                new Vector3(pw - 0.05f, 0.008f, FieldHalfWidth * 2f - 0.08f),
+                new Vector3(pw, 0.008f, FieldHalfWidth * 2f),
                 Quaternion.identity, (i % 2 == 0) ? courtMat : courtMat2, false);
         }
-        int ring = 28;
-        for (int i = 0; i < ring; i++)
+
+        // The centre circle is one mipmapped ring texture on one quad, not 28 cubes.
+        // At match distance each cube was a few pixels with no mip chain to soften it,
+        // so the ring read as a scatter of separate blocks and its edges crawled as the
+        // camera moved. A texture stays a clean line at any distance.
+        RingMat = TrailMat();
+        if (RingMat != null)
         {
-            float a = i * Mathf.PI * 2f / ring;
-            Prim(PrimitiveType.Cube, "Circle" + i, new Vector3(Mathf.Cos(a) * 2.2f, 0.013f, Mathf.Sin(a) * 2.2f),
-                new Vector3(0.16f, 0.02f, 0.16f), Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f), lineMat, false);
+            RingMat.color = new Color(0.91f, 0.886f, 0.835f, 0.75f);
+            Prim(PrimitiveType.Quad, "CentreRing", new Vector3(0f, 0.014f, 0f),
+                new Vector3(RingQuad, RingQuad, 1f), Quaternion.Euler(90f, 0f, 0f), RingMat, false);
         }
 
         // The ground under each goal: without it the ball drops through the net
