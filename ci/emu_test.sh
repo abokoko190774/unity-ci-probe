@@ -269,7 +269,13 @@ SRPID=$!
 
 echo "== stick sweep"
 : > frames/stick.txt
-JR=$((SW * 54 / 1280))
+# Dragged well past the stick's 54 px radius, not just to it. input swipe interpolates
+# the whole drag across its duration, so a 54 px drag only reaches full deflection at the
+# very last event and the log never sees the stick pushed: the sweep has been measuring
+# third-of-the-way pushes at 0.35 and 0.65. Dragging to two and a half radii saturates the
+# stick once the finger crosses the radius, which is a second into the swipe, and it stays
+# there for the rest of it. A parameter, not new logic.
+JR=$((SW * 135 / 1280))
 for DIR in up down left right; do
   case $DIR in
     up)    X2=$J_X; Y2=$((J_Y - JR)) ;;
