@@ -165,6 +165,14 @@ public class Hud : MonoBehaviour
         return new Rect(w * 0.5f - h * 0.22f, h * 0.42f, h * 0.44f, h * 0.10f);
     }
 
+    // The result screen's own button, not the pause menu's RESTART: the two screens have
+    // different amounts of content above them and sharing one rect put the pill a long
+    // way from the card's bottom edge with an empty band under it.
+    static Rect PlayAgainRect(float w, float h)
+    {
+        return new Rect(w * 0.5f - h * 0.22f, h * 0.500f, h * 0.44f, h * 0.10f);
+    }
+
     static Rect RestartRect(float w, float h)
     {
         return new Rect(w * 0.5f - h * 0.22f, h * 0.545f, h * 0.44f, h * 0.10f);
@@ -352,7 +360,7 @@ public class Hud : MonoBehaviour
         if (g.phase == "fulltime")
         {
             Controls.Joy = Vector2.zero;
-            if (down && RestartRect(w, h).Contains(pos))
+            if (down && PlayAgainRect(w, h).Contains(pos))
             {
                 g.StartMatch(g.mode);
                 Sfx.I.Click();
@@ -652,6 +660,16 @@ public class Hud : MonoBehaviour
             return;
         }
 
+        // The result screen is a modal over the pitch, not a panel laid on top of a live
+        // HUD. The scoreboard, the clock, the keeper label, the plates and the minimap all
+        // went behind it and the card's top edge sliced the scoreboard numbers in half,
+        // which reads as a layout bug and duplicates what the panel already says.
+        if (g.phase == "fulltime")
+        {
+            DrawFullTime(g, w, h);
+            return;
+        }
+
         DrawScoreboard(g, w, h);
 
         // One second of celebration, not a cutscene: a white flash that fades in
@@ -670,16 +688,6 @@ public class Hud : MonoBehaviour
         DrawMinimap(g, w, h);
         DrawPlayerNames(g, w, h);
         DrawContextHint(g, w, h);
-
-        // The match is over: the scoreboard, the minimap and the result stay, and the
-        // whole control layer goes. A stick, a knob, three plates and a pause button
-        // that are not taking input should not be on the screen at all, and the knob
-        // was being drawn on top of the PLAY AGAIN pill.
-        if (g.phase == "fulltime")
-        {
-            DrawFullTime(g, w, h);
-            return;
-        }
 
         DrawJoystick(w, h);
         DrawPlate(PassRect(w, h), Ui.PlateDark, Ui.IconChev, "PASS", passFlash > 0f, 0.34f, w, h);
@@ -1240,8 +1248,8 @@ public class Hud : MonoBehaviour
     {
         Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.72f));
 
-        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.26f, h * 0.48f), h * 0.11f,
-                             Mathf.Min(w * 0.52f, h * 0.96f), h * 0.74f);
+        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.26f, h * 0.48f), h * 0.115f,
+                             Mathf.Min(w * 0.52f, h * 0.96f), h * 0.615f);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
         ArabicLine(new Rect(0f, h * 0.165f, w, h * 0.12f), Word("FULL TIME"), Px(76f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
@@ -1254,16 +1262,20 @@ public class Hud : MonoBehaviour
         // against a screen edge, so a different width cannot collide it again.
         float labelW = h * 0.18f, scoreW = h * 0.14f, gap = h * 0.035f;
         float rowW = labelW + scoreW + gap + scoreW + labelW + gap * 3f;
-        float rx = (w - rowW) * 0.5f, ry = h * 0.305f, rh = h * 0.12f;
-        ArabicLine(new Rect(rx, ry, labelW, rh), Word("YOU"), Px(30f, h), Ui.Gold, TextAnchor.MiddleRight, true);
+        // The labels sit a little above the numerals' rect: the Arabic line height puts
+        // the smaller text low against a 54 px figure, and a shared rect centres the box
+        // rather than the letters.
+        float rx = (w - rowW) * 0.5f, ry = h * 0.300f, rh = h * 0.12f;
+        float labelRise = h * 0.016f;
+        ArabicLine(new Rect(rx, ry - labelRise, labelW, rh), Word("YOU"), Px(30f, h), Ui.Gold, TextAnchor.MiddleRight, true);
         rx += labelW + gap;
         Shadow(new Rect(rx, ry, scoreW, rh), g.playerScore.ToString(), Px(54f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
         rx += scoreW + gap;
         Shadow(new Rect(rx, ry, scoreW, rh), g.opponentScore.ToString(), Px(54f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
         rx += scoreW + gap;
-        ArabicLine(new Rect(rx, ry, labelW, rh), Word("CPU"), Px(30f, h), Ui.Gold, TextAnchor.MiddleLeft, true);
+        ArabicLine(new Rect(rx, ry - labelRise, labelW, rh), Word("CPU"), Px(30f, h), Ui.Gold, TextAnchor.MiddleLeft, true);
 
-        DrawMenuButton(RestartRect(w, h), Word("PLAY AGAIN"), Ui.PillGold, w, h);
+        DrawMenuButton(PlayAgainRect(w, h), Word("PLAY AGAIN"), Ui.PillGold, w, h);
     }
 
     void DrawMenuButton(Rect r, string label, Texture2D pill, float w, float h)
