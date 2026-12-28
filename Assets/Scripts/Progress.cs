@@ -107,10 +107,10 @@ public static class Progress
     {
         switch (Mathf.Clamp(round <= 0 ? 1 : round, 1, Rounds))
         {
-            case 1: return "NORMAL";
-            case 2: return "FAST";
-            case 3: return "FASTER";
-            default: return "FASTEST";
+            case 1: return "عادي";
+            case 2: return "سريع";
+            case 3: return "أسرع";
+            default: return "الأسرع";
         }
     }
 
@@ -118,11 +118,11 @@ public static class Progress
     {
         switch (round)
         {
-            case 1: return "ROUND ONE";
-            case 2: return "QUARTER FINAL";
-            case 3: return "SEMI FINAL";
-            case 4: return "FINAL";
-            default: return "MATCH";
+            case 1: return "الدور الأول";
+            case 2: return "ربع النهائي";
+            case 3: return "نصف النهائي";
+            case 4: return "النهائي";
+            default: return "ماتش";
         }
     }
 

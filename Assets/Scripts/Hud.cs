@@ -743,8 +743,20 @@ public class Hud : MonoBehaviour
     // IMGUI has no letter spacing, so tracked type is drawn a glyph at a time.
     // The design uses it for the small caps, which is what makes them read as
     // labels rather than as text.
+    static bool HasArabic(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return false;
+        for (int i = 0; i < s.Length; i++)
+            if (s[i] >= '\u0600' && s[i] <= '\u06FF') return true;
+        return false;
+    }
+
     static void Tracked(Rect r, string text, int size, Color color, float tracking, TextAnchor anchor, bool bold)
     {
+        // Arabic never takes this path. The per-glyph loop below exists for letter
+        // spacing on Latin small caps, and spacing Arabic letters breaks every join;
+        // the Latin face has no Arabic glyphs either, so it would draw empty boxes.
+        if (HasArabic(text)) { ArabicLine(r, text, size, color, anchor, bold); return; }
         if (tracking <= 0.01f)
         {
             GUI.Label(r, text, Style(size, color, anchor, bold));
@@ -786,9 +798,7 @@ public class Hud : MonoBehaviour
         // A string with no Arabic in it belongs in the Latin face: the Noto Kufi
         // build carries no Latin letters, so sending English through it would draw
         // empty boxes. Arabic still goes to the shaper below.
-        bool arabic = false;
-        for (int i = 0; i < raw.Length && !arabic; i++)
-            arabic = raw[i] >= '\u0600' && raw[i] <= '\u06FF';
+        bool arabic = HasArabic(raw);
         if (f == null || !arabic)
         {
             // No Arabic in the string, or no Arabic face at all: draw the raw text
@@ -826,6 +836,45 @@ public class Hud : MonoBehaviour
             case "YOU": return "أنت";
             case "CPU": return "الخصم";
             case "MOVE": return "حركة";
+            // The front end, in his language. He asked for all of it in Arabic and for
+            // no split words: every string the player can read passes through here or
+            // is built from a piece that does.
+            case "STREET FOOTBALL IN A CAGE": return "كورة شارع في قفص";
+            case "TAP TO PLAY": return "المس عشان تلعب";
+            case "FIRST TO THE BALL WINS THE CAGE": return "اللي يوصّل الكورة الأول يكسب";
+            case "LOADING ART": return "بيحمّل";
+            case "CHOOSE A MODE": return "اختار وضع اللعب";
+            case "QUICK MATCH": return "ماتش سريع";
+            case "TOURNAMENT": return "بطولة";
+            case "SHOOTOUT": return "ركلات الترجيح";
+            case "one match, ninety seconds": return "ماتش واحد، تسعين ثانية";
+            case "knockout, four rounds, win or go out": return "خروج المغلوب، أربع أدوار، تكسب أو تخرج";
+            case "five each, then sudden death": return "خمسة لكل فريق، وبعدها الموت المفاجئ";
+            case "BEST ROUND ": return "أحسن دور ";
+            case "BEST SHOOTOUT ": return "أحسن ترجيح ";
+            case "SETTINGS": return "الإعدادات";
+            case "BACK": return "رجوع";
+            case "SOUND": return "الصوت";
+            case "MUSIC": return "المزيكا";
+            case "PAUSED": return "واقف";
+            case "RESUME": return "كمّل";
+            case "RESTART": return "من الأول";
+            case "NEW GAME": return "ماتش جديد";
+            case "EXIT": return "خروج";
+            case "ABANDON THE RUN?": return "تسيب البطولة؟";
+            case "the tournament goes back to round one": return "البطولة هترجع للدور الأول";
+            case "KEEP IT": return "خلّيني كمّل";
+            case "ABANDON": return "اسيب";
+            case "four matches, sixty seconds each": return "أربع ماتشات، ستين ثانية لكل واحد";
+            case "the CPU gets faster every round": return "الخصم بيبقى أسرع كل دور";
+            case "win to go through   a draw or a loss ends the run": return "تكسب تكمل، التعادل أو الخسارة تنهي البطولة";
+            case "START ROUND ONE": return "ابدأ الدور الأول";
+            case "PLAY ROUND ": return "العب الدور ";
+            case "NEXT": return "الجاي";
+            case "WON": return "كسبت";
+            case "CPU ": return "الخصم ";
+            case "CAGE 7V7": return "عركة";
+            case "NIGHT": return "ليل";
             case "PASS": return "تمرير";
             case "SHOOT": return "تسديد";
             case "SKILL": return "مهارة";
@@ -839,30 +888,12 @@ public class Hud : MonoBehaviour
             case "GET TO THE BALL": return "اذهب إلى الكرة";
             case "FULL TIME": return "نهاية الماتش";
             case "PLAY AGAIN": return "العب تاني";
-            case "RESUME": return "كمّل";
-            case "RESTART": return "من الأول";
-            case "SETTINGS": return "الإعدادات";
-            case "BACK": return "رجوع";
-            case "NEW GAME": return "ماتش جديد";
         }
-        // Arabic is off for this build. The pitch and the menus read correctly in
-        // Arabic letter by letter, but the old screens were laid out for Latin
-        // line heights, so the Arabic sits through the line above it. The approved
-        // design rebuilds every screen for Arabic, and the language comes back on
-        // there. ArabicSupport and the Noto fonts stay in, and AR_TEST keeps
-        // proving in the log that the shaping works.
+        // Everything the player reads is Arabic. He asked for all of it and for no
+        // split words: a string that is not in this table still falls through as
+        // English, so a new label shows up as Latin in a frame rather than as an
+        // empty box, and the frame is the check.
         return en;
-    }
-
-    static string PaceWordAr(int round)
-    {
-        switch (Mathf.Clamp(round <= 0 ? 1 : round, 1, Progress.Rounds))
-        {
-            case 1: return "عادي";
-            case 2: return "سريع";
-            case 3: return "أسرع";
-            default: return "الأسرع";
-        }
     }
 
     static bool loggedArabicTest;
@@ -1033,7 +1064,7 @@ public class Hud : MonoBehaviour
         // In a tournament the slot carries the round and the pace instead.
         if (g.mode == "tournament")
         {
-            string tag = "ROUND " + Progress.Round + "   " + Progress.PaceWord(Progress.Round);
+            string tag = "الدور " + Progress.Round + "   " + Progress.PaceWord(Progress.Round);
             ArabicLine(new Rect(cx - p.width * 0.15f, p.y + p.height * 0.06f, p.width * 0.30f, p.height * 0.24f),
                     tag, Px(12f, h), Ui.GoldDim(0.72f), TextAnchor.MiddleCenter, false);
         }
@@ -1132,7 +1163,7 @@ public class Hud : MonoBehaviour
         }
 
         Tracked(new Rect(card.x + 2f, card.y + card.height + H(6f, h), card.width * 2.4f, H(22f, h)),
-                Word("CAGE 7V7") + "  \u00b7  " + Word("NIGHT"), Px(15f, h), new Color(0.59f, 0.64f, 0.71f, 0.95f), Px(1.4f, h),
+                Word("CAGE 7V7") + "  \u00b7  " + Word("NIGHT"), Px(15f, h), new Color(0.59f, 0.64f, 0.71f, 0.95f), 0f,
                 TextAnchor.MiddleLeft, false);
     }
 
@@ -1340,23 +1371,23 @@ public class Hud : MonoBehaviour
         // he saw named a game that does not exist.
         Stack s = new Stack(card, 0.045f);
         DrawWordmark(s.Take(0.265f, 0.010f), w, h);
-        Tracked(s.Take(0.055f, 0.045f), "STREET FOOTBALL IN A CAGE", Px(24f, h),
+        Tracked(s.Take(0.055f, 0.045f), Word("STREET FOOTBALL IN A CAGE"), Px(24f, h),
                 new Color(0.78f, 0.84f, 0.93f), Px(3.2f, h), TextAnchor.MiddleCenter, false);
 
         float pulse = 0.55f + Mathf.Sin(Time.unscaledTime * 2.6f) * 0.35f;
-        Shadow(s.Take(0.115f, 0.035f), "TAP TO PLAY", Px(58f, h), new Color(1f, 1f, 1f, pulse), TextAnchor.MiddleCenter, true);
+        Shadow(s.Take(0.115f, 0.035f), Word("TAP TO PLAY"), Px(58f, h), new Color(1f, 1f, 1f, pulse), TextAnchor.MiddleCenter, true);
 
         Rect rule = s.Take(0.005f, 0.045f);
         Fill(new Rect(card.x + card.width * 0.28f, rule.y, card.width * 0.44f, 2f), new Color(1f, 1f, 1f, 0.12f));
 
         DrawHintRow(s.Take(0.085f, 0.030f), w, h);
 
-        Tracked(s.Take(0.050f, 0.020f), "FIRST TO THE BALL WINS THE CAGE", Px(18f, h),
+        Tracked(s.Take(0.050f, 0.020f), Word("FIRST TO THE BALL WINS THE CAGE"), Px(18f, h),
                 new Color(0.58f, 0.66f, 0.78f), Px(2.4f, h), TextAnchor.MiddleCenter, false);
 
         if (!Ui.Ready)
         {
-            Tracked(s.Take(0.040f, 0f), "LOADING ART", Px(14f, h),
+            Tracked(s.Take(0.040f, 0f), Word("LOADING ART"), Px(14f, h),
                     new Color(0.55f, 0.60f, 0.68f, 0.8f), Px(2f, h), TextAnchor.MiddleCenter, false);
         }
 
@@ -1471,10 +1502,10 @@ public class Hud : MonoBehaviour
         {
             Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.88f));
             Rect ask = ConfirmAskRect(w, h);
-            Shadow(ask, "ABANDON THE RUN?", Px(36f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+            Shadow(ask, Word("ABANDON THE RUN?"), Px(36f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
             Tracked(ConfirmSubRect(w, h),
-                    "the tournament goes back to round one", Px(16f, h),
-                    new Color(0.82f, 0.87f, 0.94f), Px(1.4f, h), TextAnchor.MiddleCenter, false);
+                    Word("the tournament goes back to round one"), Px(16f, h),
+                    new Color(0.82f, 0.87f, 0.94f), 0f, TextAnchor.MiddleCenter, false);
             // No is under the thumb by default: a mis-tap must not wipe a run.
             LogRects("confirm", w, h, new string[] { "confirmno", "confirmyes" },
                      new Rect[] { ConfirmNoRect(w, h), ConfirmYesRect(w, h) });
@@ -1506,7 +1537,8 @@ public class Hud : MonoBehaviour
         ArabicLine(new Rect(board.x + board.width - h * 0.03f - board.width * 0.26f, board.y + h * 0.046f, board.width * 0.26f, h * 0.062f),
                 Word("CPU"), Px(18f, h), Ui.Gold, TextAnchor.MiddleRight, true);
         int round = (s.PlayerTurn ? s.PlayerTaken : s.CpuTaken) + 1;
-        string label = s.SuddenDeath ? Word("SUDDEN DEATH") : "ROUND " + Mathf.Min(Shootout.Rounds, round) + " OF " + Shootout.Rounds;
+        string label = s.SuddenDeath ? Word("SUDDEN DEATH")
+            : "الدور " + Mathf.Min(Shootout.Rounds, round) + " من " + Shootout.Rounds;
         ArabicLine(new Rect(board.x, board.y + h * 0.110f, board.width, h * 0.032f), label,
                 Px(13f, h), Ui.GoldDim(0.62f), TextAnchor.MiddleCenter, false);
 
@@ -1617,7 +1649,7 @@ public class Hud : MonoBehaviour
         {
             Rect r = ModeRect(i, w, h);
             DrawMenuButton(r, names[i], i == 0 ? Ui.PillGold : Ui.PillDark, w, h);
-            Tracked(new Rect(r.x, r.y + r.height + card.height * 0.004f, r.width, card.height * 0.034f), lines[i], Px(13f, h),
+            Tracked(new Rect(r.x, r.y + r.height + card.height * 0.004f, r.width, card.height * 0.034f), Word(lines[i]), Px(13f, h),
 
                     new Color(0.80f, 0.86f, 0.94f, 0.92f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
         }
@@ -1626,7 +1658,7 @@ public class Hud : MonoBehaviour
         // he never reached: "BEST ROUND MATCH" reads as a broken label.
         string bestRound = Progress.BestRound > 0 ? Progress.RoundName(Progress.BestRound) : "-";
         string bestShootout = Progress.BestShootout > 0 ? Progress.BestShootout.ToString() : "-";
-        string best = "BEST ROUND " + bestRound + "   BEST SHOOTOUT " + bestShootout;
+        string best = Word("BEST ROUND ") + bestRound + "   " + Word("BEST SHOOTOUT ") + bestShootout;
         Tracked(ModeBestRect(w, h), best, Px(14f, h),
 
                 Ui.GoldDim(0.50f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
@@ -1652,8 +1684,8 @@ public class Hud : MonoBehaviour
         Rect card = MenuCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Shadow(TournHeadRect(w, h), "TOURNAMENT", Px(40f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
-        Tracked(TournSubRect(w, h), "four matches, sixty seconds each", Px(13f, h),
+        Shadow(TournHeadRect(w, h), Word("TOURNAMENT"), Px(40f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+        Tracked(TournSubRect(w, h), Word("four matches, sixty seconds each"), Px(13f, h),
                 Ui.GoldDim(0.72f), Px(1.4f, h), TextAnchor.MiddleCenter, false);
 
         LogRects("tournament", w, h, new string[] { "tplay", "tback" },
@@ -1671,20 +1703,20 @@ public class Hud : MonoBehaviour
             float inset = r.height * 0.22f;
             Tracked(new Rect(r.x + inset, r.y, r.width * 0.55f, r.height), Progress.RoundName(roundNo),
                     Px(18f, h), nameCol, Px(1.8f, h), TextAnchor.MiddleLeft, true);
-            string state = now ? "NEXT" : (done ? "WON" : "CPU " + Progress.PaceWord(roundNo));
+            string state = now ? Word("NEXT") : (done ? Word("WON") : Word("CPU ") + Progress.PaceWord(roundNo));
             Color stateCol = now ? Ui.Cream : Ui.GoldDim(done ? 0.45f : 0.70f);
             Tracked(new Rect(r.x, r.y, r.width - inset, r.height), state,
                     Px(14f, h), stateCol, Px(1.6f, h), TextAnchor.MiddleRight, false);
         }
 
-        Tracked(TournNoteRect(0, w, h), "the CPU gets faster every round",
+        Tracked(TournNoteRect(0, w, h), Word("the CPU gets faster every round"),
                 Px(12f, h), Ui.GoldDim(0.62f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
-        Tracked(TournNoteRect(1, w, h), "win to go through   a draw or a loss ends the run",
+        Tracked(TournNoteRect(1, w, h), Word("win to go through   a draw or a loss ends the run"),
                 Px(13f, h), Ui.GoldDim(0.62f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
 
-        DrawMenuButton(TournPlayRect(w, h), cur == 0 ? "START ROUND ONE" : "PLAY ROUND " + cur, Ui.PillGold, w, h);
+        DrawMenuButton(TournPlayRect(w, h), cur == 0 ? Word("START ROUND ONE") : Word("PLAY ROUND ") + cur, Ui.PillGold, w, h);
 
-        string best = Progress.BestRound > 0 ? "BEST ROUND " + Progress.RoundName(Progress.BestRound) : "BEST ROUND -";
+        string best = Progress.BestRound > 0 ? Word("BEST ROUND ") + Progress.RoundName(Progress.BestRound) : Word("BEST ROUND ") + "-";
         Tracked(TournBestRect(w, h), best, Px(12, h),
                 Ui.GoldDim(0.50f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
 
@@ -1709,7 +1741,7 @@ public class Hud : MonoBehaviour
         float vol = Sfx.I != null ? Sfx.I.Volume : 0.8f;
         float mus = Sfx.I != null ? Sfx.I.MusicLevel : 0.55f;
 
-        Tracked(SoundLabelRect(w, h), "SOUND", Px(18f, h), Ui.GoldDim(0.72f),
+        Tracked(SoundLabelRect(w, h), Word("SOUND"), Px(18f, h), Ui.GoldDim(0.72f),
                 Px(2.2f, h), TextAnchor.MiddleCenter, true);
         for (int i = 0; i < 4; i++)
         {
@@ -1718,7 +1750,7 @@ public class Hud : MonoBehaviour
             DrawMenuButton(VolumeRect(i, w, h), Mathf.RoundToInt(v * 100f) + "%", on ? Ui.PillGold : Ui.PillDark, w, h);
         }
 
-        Tracked(MusicLabelRect(w, h), "MUSIC", Px(18f, h), Ui.GoldDim(0.72f),
+        Tracked(MusicLabelRect(w, h), Word("MUSIC"), Px(18f, h), Ui.GoldDim(0.72f),
                 Px(2.2f, h), TextAnchor.MiddleCenter, true);
         for (int i = 0; i < 4; i++)
         {
