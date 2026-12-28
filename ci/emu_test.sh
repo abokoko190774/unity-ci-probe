@@ -341,6 +341,24 @@ adb shell rm -f /sdcard/turn.mp4 >/dev/null 2>&1 || true
 # second apart in the same camera, so the only thing that differs is the socks.
 # X is a debug toggle in PlayerVisual; the marker is the proof it ran, because
 # two identical pictures would otherwise pass as a comparison.
+# The pause menu has to be able to reach the settings screen. Tapping SETTINGS used to
+# set the screen while the game stayed paused, and the paused branch drew the pause menu
+# regardless, so the button did nothing. Two frames and a log marker say whether it opens
+# and whether BACK returns to the pause menu rather than to the main menu.
+echo "== pause to settings"
+adb shell input tap "$P_X" "$P_Y"
+sleep 1
+adb exec-out screencap -p > frames/13_pause_before_settings.png
+PS_X=$((SW * 640 / 1280)); PS_Y=$((SH * 5230 / 10000))
+adb shell input tap "$PS_X" "$PS_Y"
+sleep 1
+adb exec-out screencap -p > frames/14_settings_from_pause.png
+adb shell input tap "$((SW * 640 / 1280))" "$((SH * 8200 / 10000))"
+sleep 1
+adb exec-out screencap -p > frames/15_back_from_settings.png
+adb shell input tap "$P_X" "$P_Y"
+sleep 1
+
 echo "== socks A/B"
 # 01_kickoff is the shipped look. X builds and shows the socks, 01b is that
 # frame, and the realised world size of the geometry is printed so a frame that
@@ -751,6 +769,26 @@ adb exec-out screencap -p > frames/01_kickoff_brown.png
 cat "$LCF" | grep "FLOOR variant=" | tail -1
 adb shell am force-stop "$PKG" || true
 
+# The full-time panel, photographed. quickfulltime ends the match two seconds in so the
+# panel is reachable inside a run rather than after two minutes. What the frame has to
+# show: two labelled scores that do not collide, an Arabic title and button, and no
+# control layer underneath, because the stick, the knob and the plates are gone on that
+# screen rather than dimmed behind it.
+echo "== full time panel"
+sleep 2
+adb shell am start -n "$ACT" --ez quickfulltime true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+for i in $(seq 1 60); do cat "$LCF" | grep -q "DIAG t=" && break; sleep 1; done
+ensure_focus fulltime_panel
+tap $((SW / 2)) $((SH / 2))
+sleep 1
+tap $((SW / 2)) $MODE_Y
+for i in $(seq 1 40); do cat "$LCF" | grep -q 'phase=fulltime' && break; sleep 1; done
+sleep 2
+adb exec-out screencap -p > frames/16_fulltime.png
+echo "FULLTIME_PANEL seen=$(cat "$LCF" | grep -c 'phase=fulltime')"
+echo "FULLTIME_AUTORESTART count=$(cat "$LCF" | grep -c 'MATCH_RESTART')"
+adb shell am force-stop "$PKG" || true
+
 # The evidence beside the verdict, on every run including a green one. A green run
 # that cannot be audited is worth less than a red one that can: these are the raw
 # per-sample lines the checks above were computed from.
@@ -892,6 +930,11 @@ if [ -n "$MID" ]; then
   MID_OK=$(printf '%s' "$MID" | awk -F, '{d=$1-20; if(d<0)d=-d; e=$2-31; if(e<0)e=-e; f=$3-39; if(f<0)f=-f; m=d; if(e>m)m=e; if(f>m)m=f; print (m<=15)?1:0}')
 fi
 check "$MID_OK" "the rendered pitch is the baked floor colour (PITCH_RGB_MID=${MID:-none} target=20,31,39)"
+# Full time holds and the panel is reachable. The match used to restart itself six
+# seconds after the whistle, which he confirmed by saying it came back on its own, so a
+# run with a restart in it is a failure even though the game kept playing.
+check "$(has 'FULLTIME_PANEL seen=[1-9]')" "the full time panel was reached"
+check "$(has 'FULLTIME_AUTORESTART count=0')" "the match did not restart itself at full time"
 check "$(has 'COLD_FRAME_S=[0-9]')" "the cold boot reached a drawn frame (COLD_FRAME_S)"
 COLD_OK=$(grep -oE 'COLD_FRAME_S=[0-9]+' "$RUNLOG" | tail -1 | cut -d= -f2)
 check "$(if [ -n "$COLD_OK" ] && [ "$COLD_OK" -le 20 ]; then echo 1; else echo 0; fi)" "the cold boot reached a frame in under 20s"

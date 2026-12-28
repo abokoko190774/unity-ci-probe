@@ -1711,6 +1711,10 @@ public class GameBootstrap : MonoBehaviour
         timeLeft = matchLength;
         phase = "play";
         Kickoff();
+        // A test hook, like brownfloor: end the match two seconds in so the full-time
+        // panel can be photographed. It changes nothing about how the panel behaves, it
+        // only makes it reachable inside a harness run instead of after two minutes.
+        if (IntentFlag("quickfulltime")) timeLeft = 2f;
         Debug.Log("MATCH_START");
         // The floor colour is judged by a number, not by an opinion about a frame.
         StartCoroutine(PitchProbe());
