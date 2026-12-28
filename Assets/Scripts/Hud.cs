@@ -242,6 +242,9 @@ public class Hud : MonoBehaviour
         return s.Take(0.028f, 0f);
     }
 
+    // ---- settings ----
+    static Stack SettingsStack(float w, float h) { return new Stack(MenuCardRect(w, h), 0.045f); }
+
     static Rect SettingsHeadingRect(float w, float h) { return SettingsStack(w, h).Take(0.110f, 0.050f); }
 
     static Rect SoundLabelRect(float w, float h)
