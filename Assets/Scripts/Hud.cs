@@ -417,21 +417,21 @@ public class Hud : MonoBehaviour
     // ---- result screen ----
     static Rect FullTimeCardRect(float w, float h)
     {
-        float cw = Mathf.Min(w * 0.58f, h * 1.00f);
-        float ch = Mathf.Min(h * 0.60f, cw * 0.95f);
+        float cw = Mathf.Min(w * 0.56f, h * 0.98f);
+        float ch = Mathf.Min(h * 0.58f, cw * 0.92f);
         return new Rect(w * 0.5f - cw * 0.5f, h * 0.5f - ch * 0.5f, cw, ch);
     }
 
     static Rect FullTimeTitleRect(float w, float h)
     {
-        return new Stack(FullTimeCardRect(w, h), 0.075f).Take(0.200f, 0.030f);
+        return new Stack(FullTimeCardRect(w, h), 0.065f).Take(0.250f, 0.035f);
     }
 
     static Rect FullTimeRowRect(float w, float h)
     {
-        Stack s = new Stack(FullTimeCardRect(w, h), 0.075f);
-        s.Take(0.200f, 0.030f);
-        return s.Take(0.230f, 0f);
+        Stack s = new Stack(FullTimeCardRect(w, h), 0.065f);
+        s.Take(0.250f, 0.035f);
+        return s.Take(0.300f, 0f);
     }
 
     // Anchored to the card's bottom edge rather than stacked under the score: with the
@@ -440,8 +440,8 @@ public class Hud : MonoBehaviour
     static Rect PlayAgainRect(float w, float h)
     {
         Rect card = FullTimeCardRect(w, h);
-        float pad = card.height * 0.075f;
-        float hh = card.height * 0.135f;
+        float pad = card.height * 0.065f;
+        float hh = card.height * 0.200f;
         float bw = Mathf.Min(card.width - pad * 2f, hh * 4.4f);
         return new Rect(card.x + (card.width - bw) * 0.5f, card.yMax - pad - hh, bw, hh);
     }
@@ -733,6 +733,10 @@ public class Hud : MonoBehaviour
         st.normal.textColor = color;
         st.padding = new RectOffset(0, 0, 0, 0);
         st.clipping = TextClipping.Overflow;
+        // A label is one line, always. The default style wraps, and the result screen's
+        // CPU label, eight pixels too narrow, broke after the alif and drew the rest of
+        // the word above the numerals with a lone stroke underneath it.
+        st.wordWrap = false;
         return st;
     }
 
@@ -821,6 +825,7 @@ public class Hud : MonoBehaviour
         {
             case "YOU": return "أنت";
             case "CPU": return "الخصم";
+            case "MOVE": return "حركة";
             case "PASS": return "تمرير";
             case "SHOOT": return "تسديد";
             case "SKILL": return "مهارة";
@@ -1550,7 +1555,7 @@ public class Hud : MonoBehaviour
         // against a screen edge, so a different width cannot collide it again.
         Rect rowRect = FullTimeRowRect(w, h);
         float rh = rowRect.height;
-        float labelW = rh * 0.80f, scoreW = rh * 0.55f, gap = rh * 0.16f;
+        float labelW = rh * 1.05f, scoreW = rh * 0.45f, gap = rh * 0.12f;
         float rowW = labelW + scoreW + gap + scoreW + labelW + gap * 3f;
         float rx = rowRect.x + (rowRect.width - rowW) * 0.5f, ry = rowRect.y;
         float labelRise = rh * 0.10f;
