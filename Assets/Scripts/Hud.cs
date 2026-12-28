@@ -239,56 +239,56 @@ public class Hud : MonoBehaviour
     // ---- tournament ----
     static Stack TournStack(float w, float h) { return new Stack(MenuCardRect(w, h), 0.045f); }
 
-    static Rect TournHeadRect(float w, float h) { return TournStack(w, h).Take(0.130f, 0.020f); }
+    static Rect TournHeadRect(float w, float h) { return TournStack(w, h).Take(0.120f, 0.015f); }
 
     static Rect TournSubRect(float w, float h)
     {
-        Stack s = TournStack(w, h); s.Take(0.130f, 0.020f); return s.Take(0.040f, 0.030f);
+        Stack s = TournStack(w, h); s.Take(0.120f, 0.015f); return s.Take(0.036f, 0.026f);
     }
 
     static Rect TournRowRect(int i, float w, float h)
     {
         Stack s = TournStack(w, h);
-        s.Take(0.130f, 0.020f);
-        s.Take(0.040f, 0.030f);
-        for (int k = 0; k < i; k++) s.Take(0.086f, 0.014f);
-        return s.Take(0.086f, 0.014f);
+        s.Take(0.120f, 0.015f);
+        s.Take(0.036f, 0.026f);
+        for (int k = 0; k < i; k++) s.Take(0.070f, 0.012f);
+        return s.Take(0.070f, 0.012f);
     }
 
     static Rect TournNoteRect(int i, float w, float h)
     {
         Stack s = TournStack(w, h);
-        s.Take(0.130f, 0.020f);
-        s.Take(0.040f, 0.030f);
-        for (int k = 0; k < 4; k++) s.Take(0.086f, 0.014f);
-        s.Take(0.010f, 0.026f);
-        for (int k = 0; k < i; k++) s.Take(0.032f, 0.004f);
-        return s.Take(0.032f, 0.004f);
+        s.Take(0.120f, 0.015f);
+        s.Take(0.036f, 0.026f);
+        for (int k = 0; k < 4; k++) s.Take(0.070f, 0.012f);
+        s.Take(0.008f, 0.022f);
+        for (int k = 0; k < i; k++) s.Take(0.026f, 0.004f);
+        return s.Take(0.026f, 0.004f);
     }
 
     static Rect TournPlayRect(float w, float h)
     {
         Stack s = TournStack(w, h);
-        s.Take(0.130f, 0.020f);
-        s.Take(0.040f, 0.030f);
-        for (int k = 0; k < 4; k++) s.Take(0.086f, 0.014f);
-        s.Take(0.010f, 0.026f);
-        s.Take(0.032f, 0.004f);
-        s.Take(0.032f, 0.026f);
-        return s.Take(0.115f, 0.022f);
+        s.Take(0.120f, 0.015f);
+        s.Take(0.036f, 0.026f);
+        for (int k = 0; k < 4; k++) s.Take(0.070f, 0.012f);
+        s.Take(0.008f, 0.022f);
+        s.Take(0.026f, 0.004f);
+        s.Take(0.026f, 0.022f);
+        return s.Take(0.098f, 0.018f);
     }
 
     static Rect TournBestRect(float w, float h)
     {
         Stack s = TournStack(w, h);
-        s.Take(0.130f, 0.020f);
-        s.Take(0.040f, 0.030f);
-        for (int k = 0; k < 4; k++) s.Take(0.086f, 0.014f);
-        s.Take(0.010f, 0.026f);
-        s.Take(0.032f, 0.004f);
-        s.Take(0.032f, 0.026f);
-        s.Take(0.115f, 0.022f);
-        return s.Take(0.030f, 0f);
+        s.Take(0.120f, 0.015f);
+        s.Take(0.036f, 0.026f);
+        for (int k = 0; k < 4; k++) s.Take(0.070f, 0.012f);
+        s.Take(0.008f, 0.022f);
+        s.Take(0.026f, 0.004f);
+        s.Take(0.026f, 0.022f);
+        s.Take(0.098f, 0.018f);
+        return s.Take(0.028f, 0f);
     }
 
     // Stacked, not pinned to the bottom edge: with the rows above it adding up to the
@@ -297,14 +297,14 @@ public class Hud : MonoBehaviour
     {
         Rect best = TournBestRect(w, h);
         Rect card = MenuCardRect(w, h);
-        float pad = card.height * 0.045f;
-        float hh = card.height * 0.090f;
-        float bw = (card.width - pad * 2f) * 0.46f;
-        // Clamped to the card's bottom edge: BACK sits under the stack, and if the rows
-        // above it ever add up to more than the card, a button hanging off the card is a
-        // worse failure than a tight gap.
-        float y = Mathf.Min(best.yMax + card.height * 0.020f, card.yMax - pad - hh);
-        return new Rect(card.x + (card.width - bw) * 0.5f, y, bw, hh);
+        float hh = card.height * 0.085f;
+        float bw = (card.width - card.height * 0.090f) * 0.46f;
+        // Stacked under the record line with no clamp. The clamp that used to guard this
+        // pulled BACK up onto the play button when the rows above overflowed the card,
+        // and since the tap handler tests PLAY first, tapping BACK started a tournament
+        // match. The rows above now add up to less than the card, so the clamp has
+        // nothing to do and is gone.
+        return new Rect(card.x + (card.width - bw) * 0.5f, best.yMax + card.height * 0.020f, bw, hh);
     }
 
     // ---- settings ----
@@ -1673,6 +1673,8 @@ public class Hud : MonoBehaviour
         Shadow(new Rect(rx, rowRect.y, bw2, rh), b, scoreSize, Ui.Cream, TextAnchor.MiddleCenter, true);
         rx += bw2 + gapL;
         ArabicLine(new Rect(rx, rowRect.y - rise, cpuW, rh), cpu, labelSize, Ui.Gold, TextAnchor.MiddleLeft, true);
+
+        LogRects("fulltime", w, h, new string[] { "playagain" }, new Rect[] { PlayAgainRect(w, h) });
 
         DrawMenuButton(PlayAgainRect(w, h), Word("PLAY AGAIN"), Ui.PillGold, w, h);
     }
