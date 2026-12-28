@@ -471,6 +471,8 @@ public class GameBootstrap : MonoBehaviour
                 new Vector3(RingQuad, RingQuad, 1f), Quaternion.Euler(90f, 0f, 0f), RingMat, false);
         }
 
+        LogCentreLine();
+
         // The ground under each goal: without it the ball drops through the net
         // and the goal mouth becomes a hole in the world.
         for (int i = 0; i < 2; i++)
@@ -482,6 +484,32 @@ public class GameBootstrap : MonoBehaviour
             Collider gfc = gf.GetComponent<Collider>();
             if (gfc != null) gfc.sharedMaterial = netPhys;
         }
+    }
+
+    // A count, not a guess. The halfway line reads as several parallel strands and the
+    // question is whether the scene actually holds several objects on x = 0 or one that
+    // the rasteriser is breaking up. Every renderer that spans the centre line, is long
+    // down the pitch and sits low to the floor is printed with its name, position, size
+    // and height, so the answer is in the log instead of in an opinion.
+    void LogCentreLine()
+    {
+        Renderer[] rs = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+        int n = 0;
+        for (int i = 0; i < rs.Length; i++)
+        {
+            Bounds b = rs[i].bounds;
+            if (b.min.x <= 0f && b.max.x >= 0f && b.size.z > 5f && b.max.y < 1f)
+            {
+                Debug.Log("CENTRE_X name=" + rs[i].gameObject.name +
+                          " pos=" + rs[i].transform.position.x.ToString("F2") + "," +
+                          rs[i].transform.position.y.ToString("F3") + "," +
+                          rs[i].transform.position.z.ToString("F2") +
+                          " size=" + b.size.x.ToString("F2") + "x" + b.size.y.ToString("F3") +
+                          "x" + b.size.z.ToString("F2"));
+                n++;
+            }
+        }
+        Debug.Log("CENTRE_X_COUNT n=" + n);
     }
 
     void MakeLine(string name, Vector3 pos, Vector3 size)
