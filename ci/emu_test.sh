@@ -222,6 +222,23 @@ P_Y=$((SH * 51 / 720))
 echo "== joystick $J_X,$J_Y r=$JR shoot $SH_X,$SH_Y pass $PA_X,$PA_Y skill $SK_X,$SK_Y pause $P_X,$P_Y"
 
 tap() { adb shell input swipe "$1" "$2" "$1" "$2" 110; }
+
+# Menu controls are tapped at the centre of the rect the game logged, not at a
+# fraction of the screen remembered from an earlier build. The old fractions were
+# right for one layout: when the menu rows were restacked the run tapped empty card
+# and reported ten broken checks against a game that was fine. The rect comes from
+# the last MENU_RECT line for that id, so a moved row is followed automatically.
+tap_rect() {
+  local id=$1 line x y w h
+  line=$(grep "MENU_RECT" "$LCF" 2>/dev/null | grep " id=$id " | tail -1)
+  if [ -z "$line" ]; then echo "NO_RECT $id"; return 1; fi
+  x=$(printf '%s' "$line" | sed -n 's/.* x=\([0-9]*\).*/\1/p')
+  y=$(printf '%s' "$line" | sed -n 's/.* y=\([0-9]*\).*/\1/p')
+  w=$(printf '%s' "$line" | sed -n 's/.* w=\([0-9]*\).*/\1/p')
+  h=$(printf '%s' "$line" | sed -n 's/.* h=\([0-9]*\).*/\1/p')
+  echo "TAP_RECT $id $((x + w / 2)),$((y + h / 2))"
+  tap $((x + w / 2)) $((y + h / 2))
+}
 steer() { adb shell input swipe "$J_X" "$J_Y" $((J_X + $1)) $((J_Y - $2)) "$3"; }
 # Aiming is a drag on the pitch: from the middle of the frame toward a corner,
 # released. dx/dy are percent of the screen, so drag_aim 14 10 is right and high.
@@ -241,16 +258,14 @@ cat "$LCF" | grep -q "PROGRESS_LOADED" && echo "PROGRESS_READ" || echo "PROGRESS
 # The tournament has to explain itself, so the run photographs the screen that
 # does the explaining and asserts it drew: a mode nobody understands is a broken
 # mode whatever the ladder behind it does.
-tap $((SW / 2)) $((SH * 4370 / 10000))
+tap_rect tournament
 sleep 1
 adb exec-out screencap -p > frames/00c_tournament.png
 cat "$LCF" | grep -q "TOURNAMENT_SCREEN" && echo "TOURNAMENT_SHOWN" || echo "TOURNAMENT_NOT_SHOWN"
-tap $((SW / 2)) $((SH * 8250 / 10000))
+tap_rect tback
 sleep 1
 adb exec-out screencap -p > frames/00d_modes_again.png
-MODE_Y=$((SH * 2890 / 10000))
-SO_Y=$((SH * 5850 / 10000))
-tap $((SW / 2)) $MODE_Y
+tap_rect quick
 sleep 2
 cat "$LCF" | grep -q "MATCH_START" && echo "MATCH_STARTED_ON_TAP" || echo "MATCH_DID_NOT_START"
 cat "$LCF" | grep -q "MODE_START mode=quick" && echo "MODE_QUICK_ENTERED" || echo "MODE_NOT_ENTERED"
@@ -354,11 +369,10 @@ adb exec-out screencap -p > frames/13_pause_before_settings.png
 # is (w/2 - bw/2, 0.83h, bw, 0.09h), centre (w/2, 0.875h). The first attempt guessed and
 # landed on the pause card and then on EXIT, which quit the app and took the rest of the
 # run's pause and skill sections down with it.
-PS_X=$((SW / 2 - SH * 115 / 1000)); PS_Y=$((SH * 72 / 100))
-adb shell input tap "$PS_X" "$PS_Y"
+tap_rect psettings
 sleep 1
 adb exec-out screencap -p > frames/14_settings_from_pause.png
-adb shell input tap "$((SW / 2))" "$((SH * 875 / 1000))"
+tap_rect sback
 sleep 1
 adb exec-out screencap -p > frames/15_back_from_settings.png
 adb shell input tap "$P_X" "$P_Y"
@@ -390,7 +404,7 @@ sleep 1
 adb exec-out screencap -p > frames/02b_pause.png
 cat "$LCF" | grep -q "MATCH_PAUSE paused=True" && echo "PAUSE_SHOWN" || echo "PAUSE_FAILED"
 cat "$LCF" | grep -o "PAUSE_MENU items=[a-z,]*" | tail -1
-tap $((SW / 2)) $((SH * 575 / 1000))
+tap_rect resume
 sleep 1
 cat "$LCF" | grep -q "MATCH_PAUSE paused=False" && echo "RESUMED" || echo "RESUME_FAILED"
 
@@ -530,7 +544,7 @@ echo "SECOND_LAUNCH_FRAME_S=$(( $(date +%s) - T2 ))"
 ensure_focus shootout
 tap $((SW / 2)) $((SH / 2))
 sleep 1
-tap $((SW / 2)) $SO_Y
+tap_rect shootout
 sleep 2
 # The live log copy lags the app, sometimes by a couple of seconds and once by
 # minutes. Reading it once here failed a shootout that had already started and
@@ -768,7 +782,7 @@ for i in $(seq 1 60); do cat "$LCF" | grep -q "DIAG t=" && break; sleep 1; done
 ensure_focus brown_floor
 tap $((SW / 2)) $((SH / 2))
 sleep 1
-tap $((SW / 2)) $MODE_Y
+tap_rect quick
 sleep 2
 adb exec-out screencap -p > frames/01_kickoff_brown.png
 cat "$LCF" | grep "FLOOR variant=" | tail -1
@@ -786,12 +800,24 @@ for i in $(seq 1 60); do cat "$LCF" | grep -q "DIAG t=" && break; sleep 1; done
 ensure_focus fulltime_panel
 tap $((SW / 2)) $((SH / 2))
 sleep 1
-tap $((SW / 2)) $MODE_Y
+tap_rect quick
 for i in $(seq 1 40); do cat "$LCF" | grep -q 'phase=fulltime' && break; sleep 1; done
 sleep 2
 adb exec-out screencap -p > frames/16_fulltime.png
 echo "FULLTIME_PANEL seen=$(cat "$LCF" | grep -c 'phase=fulltime')"
 echo "FULLTIME_AUTORESTART count=$(cat "$LCF" | grep -c 'MATCH_RESTART')"
+# PLAY AGAIN is the only way out of the result screen and it had no handler at all: the
+# match used to restart itself six seconds later, which he confirmed from the other side
+# by saying it came back on its own. The button is tapped at the rect the game logged,
+# and the match has to be back in play with a fresh clock, not still sitting on the panel.
+BEFORE_PLAY=$(cat "$LCF" | grep -c 'MATCH_START')
+tap_rect playagain
+sleep 3
+adb exec-out screencap -p > frames/17_play_again.png
+AFTER_PLAY=$(cat "$LCF" | grep -c 'MATCH_START')
+echo "PLAYAGAIN starts_before=$BEFORE_PLAY starts_after=$AFTER_PLAY"
+[ "${AFTER_PLAY:-0}" -gt "${BEFORE_PLAY:-0}" ] && echo "PLAYAGAIN_OK=1" || echo "PLAYAGAIN_OK=0"
+cat "$LCF" | grep -o 'phase=[a-z]*' | tail -1
 adb shell am force-stop "$PKG" || true
 
 # The evidence beside the verdict, on every run including a green one. A green run
@@ -842,6 +868,7 @@ check "$(hasnt 'MATCH_DID_NOT_START')" "the match was not reported as not starte
 check "$(hasnt 'NO_UI_ASSET_LOG')" "the UI textures were logged"
 check "$(has 'PAUSE_SHOWN')" "pause opened"
 check "$(hasnt 'PAUSE_FAILED')" "pause did not fail"
+check "$(has 'PLAYAGAIN_OK=1')" "play again restarted the match"
 check "$(has 'RESUMED')" "resume worked"
 check "$(hasnt 'RESUME_FAILED')" "resume did not fail"
 check "$(has 'SKILL_SHOWN')" "the skill fired"

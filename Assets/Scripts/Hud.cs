@@ -144,6 +144,26 @@ public class Hud : MonoBehaviour
                         t, ScaleMode.ScaleToFit, true);
     }
 
+    // Every menu screen logs the rects it is actually drawing. The harness taps these
+    // instead of fractions of the screen that matched a layout from a previous build:
+    // when a row moved, the old fractions tapped empty card and every menu check failed
+    // against a button that had moved, which reads as a broken game when the game is
+    // fine. One line per control, once per screen entry.
+    static string rectsFor = "";
+    static float rectsW, rectsH;
+
+    static void LogRects(string where, float w, float h, string[] ids, Rect[] rs)
+    {
+        if (rectsFor == where && Mathf.Abs(rectsW - w) < 0.5f && Mathf.Abs(rectsH - h) < 0.5f) return;
+        rectsFor = where;
+        rectsW = w;
+        rectsH = h;
+        for (int i = 0; i < ids.Length && i < rs.Length; i++)
+            Debug.Log("MENU_RECT where=" + where + " id=" + ids[i] +
+                      " x=" + Mathf.RoundToInt(rs[i].x) + " y=" + Mathf.RoundToInt(rs[i].y) +
+                      " w=" + Mathf.RoundToInt(rs[i].width) + " h=" + Mathf.RoundToInt(rs[i].height));
+    }
+
     static Stack ModeStack(float w, float h) { return new Stack(MenuCardRect(w, h), 0.045f); }
 
     static Rect ModeRect(int i, float w, float h)
@@ -1308,6 +1328,8 @@ public class Hud : MonoBehaviour
         Rect card = MenuCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
+        LogRects("start", w, h, new string[] { "play" }, new Rect[] { new Rect(0f, 0f, w, h) });
+
         // The name is the game's name, drawn as an asset. It used to be the string
         // "CAGE 7V7", a working title that was never a decision, so the first screen
         // he saw named a game that does not exist.
@@ -1429,6 +1451,11 @@ public class Hud : MonoBehaviour
 
         }
 
+        LogRects("pause", w, h,
+                 new string[] { "resume", "restart", "psettings", "newgame", "exit" },
+                 new Rect[] { ResumeRect(w, h), RestartRect(w, h), PauseSettingsRect(w, h),
+                              PauseNewGameRect(w, h), PauseExitRect(w, h) });
+
         DrawMenuButton(ResumeRect(w, h), "RESUME", Ui.PillGold, w, h);
         DrawMenuButton(RestartRect(w, h), "RESTART", Ui.PillDark, w, h);
         DrawMenuButton(PauseSettingsRect(w, h), "SETTINGS", Ui.PillDark, w, h);
@@ -1444,6 +1471,9 @@ public class Hud : MonoBehaviour
                     "the tournament goes back to round one", Px(16f, h),
                     new Color(0.82f, 0.87f, 0.94f), Px(1.4f, h), TextAnchor.MiddleCenter, false);
             // No is under the thumb by default: a mis-tap must not wipe a run.
+            LogRects("confirm", w, h, new string[] { "confirmno", "confirmyes" },
+                     new Rect[] { ConfirmNoRect(w, h), ConfirmYesRect(w, h) });
+
             DrawMenuButton(ConfirmNoRect(w, h), "KEEP IT", Ui.PillGold, w, h);
             DrawMenuButton(ConfirmYesRect(w, h), "ABANDON", Ui.PillDark, w, h);
         }
@@ -1533,6 +1563,8 @@ public class Hud : MonoBehaviour
         rx += scoreW + gap;
         ArabicLine(new Rect(rx, ry - labelRise, labelW, rh), Word("CPU"), Px(30f, h), Ui.Gold, TextAnchor.MiddleLeft, true);
 
+        LogRects("fulltime", w, h, new string[] { "playagain" }, new Rect[] { PlayAgainRect(w, h) });
+
         DrawMenuButton(PlayAgainRect(w, h), Word("PLAY AGAIN"), Ui.PillGold, w, h);
     }
 
@@ -1568,6 +1600,10 @@ public class Hud : MonoBehaviour
         DrawWordmark(new Rect(head.x, head.y, head.width, head.height * 0.56f), w, h);
         Shadow(new Rect(head.x, head.y + head.height * 0.56f, head.width, head.height * 0.44f),
                "CHOOSE A MODE", Px(40f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
+
+        LogRects("modes", w, h,
+                 new string[] { "quick", "tournament", "shootout", "msettings" },
+                 new Rect[] { ModeRect(0, w, h), ModeRect(1, w, h), ModeRect(2, w, h), ModeSettingsRect(w, h) });
 
         string[] names = { "QUICK MATCH", "TOURNAMENT", "SHOOTOUT" };
         string[] lines = { "one match, ninety seconds", "knockout, four rounds, win or go out",
@@ -1615,6 +1651,9 @@ public class Hud : MonoBehaviour
         Tracked(TournSubRect(w, h), "four matches, sixty seconds each", Px(13f, h),
                 Ui.GoldDim(0.72f), Px(1.4f, h), TextAnchor.MiddleCenter, false);
 
+        LogRects("tournament", w, h, new string[] { "tplay", "tback" },
+                 new Rect[] { TournPlayRect(w, h), TournBackRect(w, h) });
+
         int cur = Progress.Round;
         for (int i = 0; i < Progress.Rounds; i++)
         {
@@ -1655,6 +1694,12 @@ public class Hud : MonoBehaviour
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
         Shadow(SettingsHeadingRect(w, h), "SETTINGS", Px(44f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+
+        LogRects("settings", w, h,
+                 new string[] { "sback", "vol0", "vol1", "vol2", "vol3", "mus0", "mus1", "mus2", "mus3" },
+                 new Rect[] { BackRect(w, h), VolumeRect(0, w, h), VolumeRect(1, w, h), VolumeRect(2, w, h),
+                              VolumeRect(3, w, h), MusicRect(0, w, h), MusicRect(1, w, h),
+                              MusicRect(2, w, h), MusicRect(3, w, h) });
 
         float vol = Sfx.I != null ? Sfx.I.Volume : 0.8f;
         float mus = Sfx.I != null ? Sfx.I.MusicLevel : 0.55f;
