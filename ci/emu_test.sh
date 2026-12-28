@@ -811,6 +811,13 @@ for H in LineHalf CourtPanel CentreRing Court floor; do
   sleep 2
   adb shell am start -n "$ACT" --es hide "$H" >/dev/null 2>&1 || true
   for i in $(seq 1 40); do cat "$LCF" | grep -q "HIDE prefix=$H" && break; sleep 1; done
+  # The app boots to the menu, so the pitch has to be entered before it can be
+  # photographed: the first attempt took five pictures of the start screen.
+  sleep 2
+  tap $((SW / 2)) $((SH / 2))
+  sleep 1
+  tap_rect quick
+  waitlog "MATCH_START" 15
   sleep 3
   adb exec-out screencap -p > "frames/bisect_$H.png"
   cat "$LCF" | grep -o "HIDE prefix=$H hidden=[0-9]*" | tail -1
