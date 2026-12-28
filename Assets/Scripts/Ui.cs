@@ -18,6 +18,8 @@ public static class Ui
     // that has to look made. Loaded with the rest of the art, so a missing file shows
     // up as UI_TEX_FAILED in the log instead of as a silent blank title.
     public static Texture2D Wordmark;
+    // A still of the cage, behind every menu screen.
+    public static Texture2D MenuBg;
     public static Texture2D PlateShoot, PlateDark, StickBase, StickCap;
     public static Texture2D IconBall, IconChev, IconBolt, IconTarget, IconPause, IconPlay, Dot;
 
@@ -75,6 +77,7 @@ public static class Ui
         yield return One("panel_score", delegate (Texture2D t) { PanelScore = t; });
         yield return One("card", delegate (Texture2D t) { Card = t; });
         yield return One("wordmark", delegate (Texture2D t) { Wordmark = t; });
+        yield return One("menu_bg", delegate (Texture2D t) { MenuBg = t; });
         yield return One("pill_dark", delegate (Texture2D t) { PillDark = t; });
         yield return One("pill_green", delegate (Texture2D t) { PillGreen = t; });
         yield return One("pill_gold", delegate (Texture2D t) { PillGold = t; });

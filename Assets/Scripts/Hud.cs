@@ -146,6 +146,18 @@ public class Hud : MonoBehaviour
                         t, ScaleMode.ScaleToFit, true);
     }
 
+    // The menu backdrop is a still of the cage, not the live match. A match running
+    // behind the card invites him to watch the pitch instead of the buttons, and the
+    // players drifting at the frame edges made the card look dropped onto an unrelated
+    // image. A menu that does not move is a menu.
+    void MenuBackdrop(float w, float h, Color fallback)
+    {
+        if (Ui.MenuBg == null) { Ui.Fill(new Rect(0f, 0f, w, h), fallback); return; }
+        GUI.color = Color.white;
+        GUI.DrawTexture(new Rect(0f, 0f, w, h), Ui.MenuBg, ScaleMode.ScaleAndCrop);
+        Ui.Fill(new Rect(0f, 0f, w, h), fallback);
+    }
+
     // Every menu screen logs the rects it is actually drawing. The harness taps these
     // instead of fractions of the screen that matched a layout from a previous build.
     static string rectsFor = "";
@@ -1405,7 +1417,7 @@ public class Hud : MonoBehaviour
 
     void DrawStartScreen(GameBootstrap g, float w, float h)
     {
-        Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.62f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.45f));
 
         Rect card = MenuCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
@@ -1505,7 +1517,7 @@ public class Hud : MonoBehaviour
             loggedPauseMenu = true;
             Debug.Log("PAUSE_MENU items=resume,restart,settings,newgame,exit");
         }
-        Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.72f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.55f));
 
         Rect card = MenuCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
@@ -1544,7 +1556,7 @@ public class Hud : MonoBehaviour
 
         if (confirmNewGame)
         {
-            Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.88f));
+            MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.80f));
             Rect ask = ConfirmAskRect(w, h);
             Shadow(ask, Word("ABANDON THE RUN?"), Px(36f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
             Tracked(ConfirmSubRect(w, h),
@@ -1616,7 +1628,7 @@ public class Hud : MonoBehaviour
 
     void DrawFullTime(GameBootstrap g, float w, float h)
     {
-        Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.72f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.55f));
 
         Rect card = FullTimeCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
@@ -1691,7 +1703,7 @@ public class Hud : MonoBehaviour
 
     void DrawModeMenu(GameBootstrap g, float w, float h)
     {
-        Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.86f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.72f));
 
         // The same card geometry the start screen uses: an earlier version drew a
         // wider card here and left a vertical seam where the nine-slice's border
@@ -1741,7 +1753,7 @@ public class Hud : MonoBehaviour
             Debug.Log("TOURNAMENT_SCREEN rounds=" + Progress.Rounds + " round=" + Progress.Round +
                       " best=" + Progress.BestRound);
         }
-        Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.90f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.78f));
 
         Rect card = MenuCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
@@ -1763,12 +1775,14 @@ public class Hud : MonoBehaviour
             Ui.Nine(now ? Ui.PillGold : Ui.PillDark, r, Ui.PillBorder, Ui.PillPad);
             Color nameCol = now ? Ui.Cream : Ui.GoldDim(done ? 0.45f : 0.85f);
             float inset = r.height * 0.22f;
-            Tracked(new Rect(r.x + inset, r.y, r.width * 0.55f, r.height), Progress.RoundName(roundNo),
-                    Px(18f, h), nameCol, Px(1.8f, h), TextAnchor.MiddleLeft, true);
+            // Right to left, like the language: the round is the label and it goes on
+            // the right edge, the CPU's pace is the note and it goes on the left.
+            ArabicLine(new Rect(r.x + inset, r.y, r.width * 0.55f, r.height), Progress.RoundName(roundNo),
+                    Px(20f, h), nameCol, TextAnchor.MiddleRight, true);
             string state = now ? Word("NEXT") : (done ? Word("WON") : Word("CPU ") + Progress.PaceWord(roundNo));
             Color stateCol = now ? Ui.Cream : Ui.GoldDim(done ? 0.45f : 0.70f);
-            Tracked(new Rect(r.x, r.y, r.width - inset, r.height), state,
-                    Px(14f, h), stateCol, Px(1.6f, h), TextAnchor.MiddleRight, false);
+            ArabicLine(new Rect(r.x + inset, r.y, r.width - inset * 2f, r.height), state,
+                    Px(15f, h), stateCol, TextAnchor.MiddleLeft, false);
         }
 
         Tracked(TournNoteRect(0, w, h), Word("the CPU gets faster every round"),
@@ -1787,7 +1801,7 @@ public class Hud : MonoBehaviour
 
     void DrawSettings(float w, float h)
     {
-        Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.90f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.78f));
 
         Rect card = MenuCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
