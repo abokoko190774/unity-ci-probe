@@ -1422,6 +1422,27 @@ public class GameBootstrap : MonoBehaviour
 
     // ---------- ball pinch test ----------
 
+    static bool menuPlateDone;
+
+    // Hides the HUD and the men, and leaves the cage, for the menu backdrop plate.
+    void MenuPlate()
+    {
+        Hud hud = Object.FindFirstObjectByType<Hud>();
+        if (hud != null) hud.enabled = false;
+        Renderer[] rs = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+        int hidden = 0;
+        for (int i = 0; i < rs.Length; i++)
+        {
+            string n = rs[i].gameObject.name;
+            if (n.StartsWith("Remy") || n.StartsWith("Player") || n.StartsWith("Keeper") || n.StartsWith("Marker"))
+            {
+                rs[i].enabled = false;
+                hidden++;
+            }
+        }
+        Debug.Log("MENU_PLATE hud=" + (hud != null) + " hidden=" + hidden);
+    }
+
     static bool IntentFlag(string name)
     {
         try
@@ -1731,6 +1752,11 @@ public class GameBootstrap : MonoBehaviour
         // panel can be photographed. It changes nothing about how the panel behaves, it
         // only makes it reachable inside a harness run instead of after two minutes.
         if (IntentFlag("quickfulltime")) timeLeft = 2f;
+        // A test hook for the menu backdrop: strip everything that is not the cage, so
+        // the still behind the menus can be a clean plate of the pitch instead of a
+        // frame with the HUD and the players baked into it. It changes nothing about
+        // the game; it only decides what is in front of the camera for one screenshot.
+
         Debug.Log("MATCH_START");
         // The floor colour is judged by a number, not by an opinion about a frame.
         StartCoroutine(PitchProbe());
@@ -1745,6 +1771,8 @@ public class GameBootstrap : MonoBehaviour
 
     void Update()
     {
+        // Once, on the first frame after the scene is built, for the menu plate hook.
+        if (!menuPlateDone && IntentFlag("menuart")) { menuPlateDone = true; MenuPlate(); }
         float dt = Time.deltaTime;
 
         // Music belongs to the menu and the result, never to the match: under

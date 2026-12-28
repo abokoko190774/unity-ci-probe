@@ -788,6 +788,19 @@ adb exec-out screencap -p > frames/01_kickoff_brown.png
 cat "$LCF" | grep "FLOOR variant=" | tail -1
 adb shell am force-stop "$PKG" || true
 
+# The menu backdrop plate: the cage with no HUD and no men, photographed once so the
+# still behind the menus is a clean render rather than a frame with the scoreboard and
+# the players baked into it. The hook only decides what is in front of the camera.
+echo "== menu plate"
+adb shell am force-stop "$PKG" || true
+sleep 2
+adb shell am start -n "$ACT" --ez menuart true || true
+for i in $(seq 1 60); do cat "$LCF" | grep -q "MENU_PLATE" && break; sleep 1; done
+sleep 2
+adb exec-out screencap -p > frames/26_menu_plate.png
+cat "$LCF" | grep -o "MENU_PLATE hud=[A-Za-z]* hidden=[0-9]*" | tail -1
+adb shell am force-stop "$PKG" || true
+
 # The abandon-the-run confirmation, photographed. It is the one screen a player only
 # meets when he is about to lose a tournament, so it is reached the way he reaches it:
 # start a tournament round, pause, tap NEW GAME. A dialog nobody has looked at is a
