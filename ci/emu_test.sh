@@ -801,6 +801,22 @@ adb exec-out screencap -p > frames/01_kickoff_brown.png
 cat "$LCF" | grep "FLOOR variant=" | tail -1
 adb shell am force-stop "$PKG" || true
 
+# The bisect: four launches, each hiding one candidate, photographed at the centre of
+# the pitch. The halfway line reads as several parallel strands and the count says there
+# is one line, so the answer is which object is putting them there. One build, four
+# shots, no guessing.
+echo "== centre line bisect"
+for H in LineHalf CourtPanel CentreRing Court; do
+  adb shell am force-stop "$PKG" || true
+  sleep 2
+  adb shell am start -n "$ACT" --es hide "$H" >/dev/null 2>&1 || true
+  for i in $(seq 1 40); do cat "$LCF" | grep -q "HIDE prefix=$H" && break; sleep 1; done
+  sleep 3
+  adb exec-out screencap -p > "frames/bisect_$H.png"
+  cat "$LCF" | grep -o "HIDE prefix=$H hidden=[0-9]*" | tail -1
+done
+adb shell am force-stop "$PKG" || true
+
 # The menu backdrop plate: the cage with no HUD and no men, photographed once so the
 # still behind the menus is a clean render rather than a frame with the scoreboard and
 # the players baked into it. The hook only decides what is in front of the camera.

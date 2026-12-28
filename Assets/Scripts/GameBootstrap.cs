@@ -1459,6 +1459,35 @@ public class GameBootstrap : MonoBehaviour
     // ---------- ball pinch test ----------
 
     static bool menuPlateDone;
+    static bool hideDone;
+
+    // A bisect hook: --es hide <Name> hides every object whose name starts with it, once,
+    // after the scene is built. One build with four launches answers which object is
+    // putting the bands on the halfway line, instead of one build per guess.
+    void HideByName(string prefix)
+    {
+        Renderer[] rs = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+        int n = 0;
+        for (int i = 0; i < rs.Length; i++)
+        {
+            if (rs[i].gameObject.name.StartsWith(prefix)) { rs[i].enabled = false; n++; }
+        }
+        Debug.Log("HIDE prefix=" + prefix + " hidden=" + n);
+    }
+
+    static string IntentString(string name)
+    {
+        try
+        {
+            using (AndroidJavaClass up = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (AndroidJavaObject activity = up.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (AndroidJavaObject intent = activity.Call<AndroidJavaObject>("getIntent"))
+            {
+                return intent != null ? intent.Call<string>("getStringExtra", name) : null;
+            }
+        }
+        catch (System.Exception) { return null; }
+    }
 
     // The plate waits for the art. Taken on the first frame, the ring quad had no texture
     // yet and rendered as a solid cream square where the centre circle should be: the
@@ -1824,6 +1853,12 @@ public class GameBootstrap : MonoBehaviour
     {
         // Once, on the first frame after the scene is built, for the menu plate hook.
         if (!menuPlateDone && IntentFlag("menuart")) { menuPlateDone = true; StartCoroutine(MenuPlateLater()); }
+        if (!hideDone)
+        {
+            hideDone = true;
+            string hide = IntentString("hide");
+            if (!string.IsNullOrEmpty(hide)) HideByName(hide);
+        }
         float dt = Time.deltaTime;
 
         // Music belongs to the menu and the result, never to the match: under
