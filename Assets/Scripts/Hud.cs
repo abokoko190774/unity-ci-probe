@@ -87,82 +87,322 @@ public class Hud : MonoBehaviour
     string screen = "start";
     bool confirmNewGame;
 
+    // Every menu screen draws inside this one card, and every row inside it is placed
+    // against the row above it. Before this, each row was an absolute fraction of the
+    // screen height and every text row spanned the full screen width: that holds at
+    // 16:9, and on a 20:9 phone the card narrows with the screen while the type keeps
+    // growing with its height, so the rows drift out of the card. The card is sized from
+    // both edges, so a row stack inside it holds on any shape.
+    static Rect MenuCardRect(float w, float h)
+    {
+        float cw = Mathf.Min(w * 0.80f, h * 1.30f);
+        float ch = Mathf.Min(h * 0.90f, cw * 1.20f);
+        return new Rect(w * 0.5f - cw * 0.5f, h * 0.5f - ch * 0.5f, cw, ch);
+    }
+
+    // A cursor down the card. Heights and gaps are fractions of the card's height, so
+    // the whole screen scales as one object rather than row by row.
+    struct Stack
+    {
+        public Rect card;
+        public float pad;
+        public float y;
+        public Stack(Rect c, float padFrac)
+        {
+            card = c;
+            pad = c.height * padFrac;
+            y = c.y + pad;
+        }
+        public float W { get { return card.width - pad * 2f; } }
+        public float X { get { return card.x + pad; } }
+        public Rect Take(float hFrac, float gapFrac)
+        {
+            float hh = card.height * hFrac;
+            Rect r = new Rect(X, y, W, hh);
+            y += hh + card.height * gapFrac;
+            return r;
+        }
+    }
+
+    // The game's name, as a drawn asset rather than a typeset string: it is the one
+    // piece of type on the screen that has to look made. Falls back to the Arabic face
+    // if the texture did not load, so a missing asset is a worse-looking title rather
+    // than a blank one.
+    void DrawWordmark(Rect r, float w, float h)
+    {
+        Texture2D t = Ui.Wordmark;
+        if (t == null)
+        {
+            ArabicLine(r, "عركة", Px(96f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
+            return;
+        }
+        float ar = (float)t.width / Mathf.Max(1, t.height);
+        float hh = r.height, ww = hh * ar;
+        if (ww > r.width) { ww = r.width; hh = ww / ar; }
+        GUI.color = Color.white;
+        GUI.DrawTexture(new Rect(r.x + (r.width - ww) * 0.5f, r.y + (r.height - hh) * 0.5f, ww, hh),
+                        t, ScaleMode.ScaleToFit, true);
+    }
+
+    static Stack ModeStack(float w, float h) { return new Stack(MenuCardRect(w, h), 0.045f); }
+
     static Rect ModeRect(int i, float w, float h)
     {
-        float bw = Mathf.Min(w * 0.52f, h * 0.90f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * (0.235f + i * 0.148f), bw, h * 0.108f);
+        Stack s = ModeStack(w, h);
+        s.Take(0.125f, 0.030f);                      // wordmark and heading
+        for (int k = 0; k < i; k++)
+        {
+            s.Take(0.112f, 0.006f);                  // the button
+            s.Take(0.036f, 0.024f);                  // its one-line description
+        }
+        return s.Take(0.112f, 0.006f);
+    }
+
+    static Rect ModeBestRect(float w, float h)
+    {
+        Stack s = ModeStack(w, h);
+        s.Take(0.125f, 0.030f);
+        for (int k = 0; k < 3; k++) { s.Take(0.112f, 0.006f); s.Take(0.036f, 0.024f); }
+        return s.Take(0.040f, 0.020f);
+    }
+
+    // The mode screen's own SETTINGS, at the bottom of the same card.
+    static Rect ModeSettingsRect(float w, float h)
+    {
+        Rect card = MenuCardRect(w, h);
+        float pad = card.height * 0.045f;
+        float hh = card.height * 0.098f;
+        float bw = card.width - pad * 2f;
+        return new Rect(card.x + pad, card.yMax - pad - hh, bw, hh);
+    }
+
+    static Stack TournStack(float w, float h) { return new Stack(MenuCardRect(w, h), 0.045f); }
+
+    static Rect TournHeadRect(float w, float h) { return TournStack(w, h).Take(0.115f, 0.018f); }
+
+    static Rect TournSubRect(float w, float h)
+    {
+        Stack s = TournStack(w, h); s.Take(0.115f, 0.018f); return s.Take(0.038f, 0.038f);
     }
 
     static Rect TournRowRect(int i, float w, float h)
     {
-        float bw = Mathf.Min(w * 0.52f, h * 0.90f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * (0.220f + i * 0.088f), bw, h * 0.078f);
+        Stack s = TournStack(w, h);
+        s.Take(0.115f, 0.018f);
+        s.Take(0.038f, 0.038f);
+        for (int k = 0; k < i; k++) s.Take(0.076f, 0.013f);
+        return s.Take(0.076f, 0.013f);
+    }
+
+    static Rect TournNoteRect(int i, float w, float h)
+    {
+        Stack s = TournStack(w, h);
+        s.Take(0.115f, 0.018f);
+        s.Take(0.038f, 0.038f);
+        for (int k = 0; k < 4; k++) s.Take(0.076f, 0.013f);
+        s.Take(0.010f, 0.026f);
+        for (int k = 0; k < i; k++) s.Take(0.028f, 0.006f);
+        return s.Take(0.028f, 0.006f);
     }
 
     static Rect TournPlayRect(float w, float h)
     {
-        float bw = Mathf.Min(w * 0.52f, h * 0.90f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * 0.640f, bw, h * 0.086f);
+        Stack s = TournStack(w, h);
+        s.Take(0.115f, 0.018f);
+        s.Take(0.038f, 0.038f);
+        for (int k = 0; k < 4; k++) s.Take(0.076f, 0.013f);
+        s.Take(0.010f, 0.026f);
+        s.Take(0.028f, 0.006f);
+        s.Take(0.028f, 0.030f);
+        return s.Take(0.105f, 0f);
     }
 
+    // The footer is anchored to the card's bottom edge rather than stacked under the
+    // play button: with the rows above it stacked, the leftover space has to land
+    // somewhere, and the bottom of the card is where the eye expects BACK.
     static Rect TournBackRect(float w, float h)
     {
-        float bw = Mathf.Min(w * 0.26f, h * 0.44f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * 0.790f, bw, h * 0.070f);
+        Rect card = MenuCardRect(w, h);
+        float pad = card.height * 0.045f;
+        float hh = card.height * 0.088f;
+        float bw = (card.width - pad * 2f) * 0.56f;
+        return new Rect(card.x + (card.width - bw) * 0.5f, card.yMax - pad - hh, bw, hh);
     }
 
-    static Rect SettingsRect(float w, float h)
+    static Rect TournBestRect(float w, float h)
     {
-        float bw = Mathf.Min(w * 0.52f, h * 0.90f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * 0.760f, bw, h * 0.095f);
+        Rect back = TournBackRect(w, h);
+        float card = MenuCardRect(w, h).height;
+        return new Rect(back.x, back.y - card * 0.042f, back.width, card * 0.030f);
     }
 
-    static Rect PauseSettingsRect(float w, float h)
-    {
-        return new Rect(w * 0.5f - h * 0.22f, h * 0.675f, h * 0.21f, h * 0.09f);
-    }
+    // ---- settings ----
+    static Stack SettingsStack(float w, float h) { return new Stack(MenuCardRect(w, h), 0.050f); }
 
-    static Rect PauseNewGameRect(float w, float h)
-    {
-        return new Rect(w * 0.5f + h * 0.01f, h * 0.675f, h * 0.21f, h * 0.09f);
-    }
+    static Rect SettingsHeadingRect(float w, float h) { return SettingsStack(w, h).Take(0.110f, 0.050f); }
 
-    static Rect PauseExitRect(float w, float h)
+    static Rect SoundLabelRect(float w, float h)
     {
-        return new Rect(w * 0.5f - h * 0.10f, h * 0.800f, h * 0.20f, h * 0.08f);
-    }
-
-    static Rect ConfirmYesRect(float w, float h)
-    {
-        return new Rect(w * 0.5f - h * 0.30f, h * 0.60f, h * 0.28f, h * 0.10f);
-    }
-
-    static Rect ConfirmNoRect(float w, float h)
-    {
-        return new Rect(w * 0.5f + h * 0.02f, h * 0.60f, h * 0.28f, h * 0.10f);
+        Stack s = SettingsStack(w, h);
+        s.Take(0.110f, 0.050f);
+        return s.Take(0.045f, 0.020f);
     }
 
     static Rect VolumeRect(int i, float w, float h)
     {
-        float bw = Mathf.Min(w * 0.14f, h * 0.24f);
-        return new Rect(w * 0.5f - bw * 2.1f + i * (bw * 1.4f), h * 0.40f, bw, h * 0.09f);
+        Stack s = SettingsStack(w, h);
+        s.Take(0.110f, 0.050f);
+        s.Take(0.045f, 0.020f);
+        Rect row = s.Take(0.090f, 0.050f);
+        float bw = row.width * 0.185f;
+        float pitch = row.width * 0.245f;
+        float x0 = row.x + (row.width - (bw + pitch * 3f)) * 0.5f;
+        return new Rect(x0 + i * pitch, row.y, bw, row.height);
     }
 
-    static Rect HandedRect(float w, float h)
+    static Rect MusicLabelRect(float w, float h)
     {
-        float bw = Mathf.Min(w * 0.34f, h * 0.60f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * 0.68f, bw, h * 0.09f);
+        Stack s = SettingsStack(w, h);
+        s.Take(0.110f, 0.050f);
+        s.Take(0.045f, 0.020f);
+        s.Take(0.090f, 0.050f);
+        return s.Take(0.045f, 0.020f);
+    }
+
+    static Rect MusicRect(int i, float w, float h)
+    {
+        Stack s = SettingsStack(w, h);
+        s.Take(0.110f, 0.050f);
+        s.Take(0.045f, 0.020f);
+        s.Take(0.090f, 0.050f);
+        s.Take(0.045f, 0.020f);
+        Rect row = s.Take(0.090f, 0.060f);
+        float bw = row.width * 0.185f;
+        float pitch = row.width * 0.245f;
+        float x0 = row.x + (row.width - (bw + pitch * 3f)) * 0.5f;
+        return new Rect(x0 + i * pitch, row.y, bw, row.height);
     }
 
     static Rect BackRect(float w, float h)
     {
-        float bw = Mathf.Min(w * 0.34f, h * 0.60f);
-        return new Rect(w * 0.5f - bw * 0.5f, h * 0.83f, bw, h * 0.09f);
+        Stack s = SettingsStack(w, h);
+        s.Take(0.110f, 0.050f);
+        s.Take(0.045f, 0.020f);
+        s.Take(0.090f, 0.050f);
+        s.Take(0.045f, 0.020f);
+        s.Take(0.090f, 0.060f);
+        Rect full = s.Take(0.095f, 0f);
+        float bw = full.width * 0.56f;
+        return new Rect(full.x + (full.width - bw) * 0.5f, full.y, bw, full.height);
+    }
+
+    static Rect HandedRect(float w, float h) { return BackRect(w, h); }
+
+    // ---- pause ----
+    static Stack PauseStack(float w, float h) { return new Stack(MenuCardRect(w, h), 0.050f); }
+
+    static Rect PauseTitleRect(float w, float h) { return PauseStack(w, h).Take(0.100f, 0.030f); }
+    static Rect PauseRuleRect(float w, float h)
+    {
+        Stack s = PauseStack(w, h); s.Take(0.100f, 0.030f); return s.Take(0.004f, 0.040f);
+    }
+    static Rect PauseChipsRect(float w, float h)
+    {
+        Stack s = PauseStack(w, h); s.Take(0.100f, 0.030f); s.Take(0.004f, 0.040f); return s.Take(0.080f, 0.045f);
     }
 
     static Rect ResumeRect(float w, float h)
     {
-        return new Rect(w * 0.5f - h * 0.22f, h * 0.42f, h * 0.44f, h * 0.10f);
+        Stack s = PauseStack(w, h);
+        s.Take(0.100f, 0.030f); s.Take(0.004f, 0.040f); s.Take(0.080f, 0.045f);
+        return s.Take(0.105f, 0.022f);
+    }
+
+    static Rect RestartRect(float w, float h)
+    {
+        Stack s = PauseStack(w, h);
+        s.Take(0.100f, 0.030f); s.Take(0.004f, 0.040f); s.Take(0.080f, 0.045f);
+        s.Take(0.105f, 0.022f);
+        return s.Take(0.105f, 0.022f);
+    }
+
+    static Rect PauseSettingsRect(float w, float h)
+    {
+        Stack s = PauseStack(w, h);
+        s.Take(0.100f, 0.030f); s.Take(0.004f, 0.040f); s.Take(0.080f, 0.045f);
+        s.Take(0.105f, 0.022f); s.Take(0.105f, 0.022f);
+        Rect full = s.Take(0.105f, 0.022f);
+        float bw = (full.width - full.width * 0.04f) * 0.5f;
+        return new Rect(full.x, full.y, bw, full.height);
+    }
+
+    static Rect PauseNewGameRect(float w, float h)
+    {
+        Stack s = PauseStack(w, h);
+        s.Take(0.100f, 0.030f); s.Take(0.004f, 0.040f); s.Take(0.080f, 0.045f);
+        s.Take(0.105f, 0.022f); s.Take(0.105f, 0.022f);
+        Rect full = s.Take(0.105f, 0.022f);
+        float bw = (full.width - full.width * 0.04f) * 0.5f;
+        return new Rect(full.x + full.width - bw, full.y, bw, full.height);
+    }
+
+    static Rect PauseExitRect(float w, float h)
+    {
+        Stack s = PauseStack(w, h);
+        s.Take(0.100f, 0.030f); s.Take(0.004f, 0.040f); s.Take(0.080f, 0.045f);
+        s.Take(0.105f, 0.022f); s.Take(0.105f, 0.022f); s.Take(0.105f, 0.022f);
+        Rect full = s.Take(0.090f, 0f);
+        float bw = full.width * 0.46f;
+        return new Rect(full.x + (full.width - bw) * 0.5f, full.y, bw, full.height);
+    }
+
+    static Rect ConfirmYesRect(float w, float h)
+    {
+        Rect full = ConfirmRowRect(w, h);
+        float bw = (full.width - full.width * 0.05f) * 0.5f;
+        return new Rect(full.x, full.y, bw, full.height);
+    }
+
+    static Rect ConfirmNoRect(float w, float h)
+    {
+        Rect full = ConfirmRowRect(w, h);
+        float bw = (full.width - full.width * 0.05f) * 0.5f;
+        return new Rect(full.x + full.width - bw, full.y, bw, full.height);
+    }
+
+    static Rect ConfirmRowRect(float w, float h)
+    {
+        Stack s = PauseStack(w, h);
+        s.Take(0.100f, 0.030f); s.Take(0.004f, 0.040f); s.Take(0.080f, 0.045f);
+        s.Take(0.105f, 0.022f); s.Take(0.105f, 0.022f); s.Take(0.105f, 0.022f);
+        s.Take(0.090f, 0.040f);
+        return s.Take(0.105f, 0f);
+    }
+
+    static Rect ConfirmAskRect(float w, float h)
+    {
+        Stack s = PauseStack(w, h);
+        return s.Take(0.100f, 0.030f);
+    }
+
+    // ---- result screen ----
+    static Rect FullTimeCardRect(float w, float h)
+    {
+        float cw = Mathf.Min(w * 0.62f, h * 1.05f);
+        float ch = Mathf.Min(h * 0.66f, cw * 1.05f);
+        return new Rect(w * 0.5f - cw * 0.5f, h * 0.5f - ch * 0.5f, cw, ch);
+    }
+
+    static Rect FullTimeTitleRect(float w, float h)
+    {
+        return new Stack(FullTimeCardRect(w, h), 0.070f).Take(0.190f, 0.030f);
+    }
+
+    static Rect FullTimeRowRect(float w, float h)
+    {
+        Stack s = new Stack(FullTimeCardRect(w, h), 0.070f);
+        s.Take(0.190f, 0.030f);
+        return s.Take(0.220f, 0.045f);
     }
 
     // The result screen's own button, not the pause menu's RESTART: the two screens have
@@ -170,12 +410,12 @@ public class Hud : MonoBehaviour
     // way from the card's bottom edge with an empty band under it.
     static Rect PlayAgainRect(float w, float h)
     {
-        return new Rect(w * 0.5f - h * 0.22f, h * 0.500f, h * 0.44f, h * 0.10f);
-    }
-
-    static Rect RestartRect(float w, float h)
-    {
-        return new Rect(w * 0.5f - h * 0.22f, h * 0.545f, h * 0.44f, h * 0.10f);
+        Stack s = new Stack(FullTimeCardRect(w, h), 0.070f);
+        s.Take(0.190f, 0.030f);
+        s.Take(0.220f, 0.045f);
+        Rect full = s.Take(0.130f, 0f);
+        float bw = Mathf.Min(full.width, full.height * 4.4f);
+        return new Rect(full.x + (full.width - bw) * 0.5f, full.y, bw, full.height);
     }
 
     static Rect MapCard(float w, float h)
@@ -306,7 +546,7 @@ public class Hud : MonoBehaviour
             if (ModeRect(0, w, h).Contains(pos)) { g.StartMatch("quick"); Sfx.I.Click(); }
             else if (ModeRect(1, w, h).Contains(pos)) { screen = "tournament"; Sfx.I.Click(); }
             else if (ModeRect(2, w, h).Contains(pos)) { g.StartMatch("shootout"); Sfx.I.Click(); }
-            else if (SettingsRect(w, h).Contains(pos)) { settingsFrom = "start"; screen = "settings"; Sfx.I.Click(); }
+            else if (ModeSettingsRect(w, h).Contains(pos)) { settingsFrom = "start"; screen = "settings"; Sfx.I.Click(); }
             return;
         }
 
@@ -1057,27 +1297,31 @@ public class Hud : MonoBehaviour
     {
         Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.62f));
 
-        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.34f, h * 0.62f), h * 0.10f,
-                             Mathf.Min(w * 0.68f, h * 1.24f), h * 0.76f);
+        Rect card = MenuCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Shadow(new Rect(0f, h * 0.155f, w, h * 0.20f), "CAGE 7V7", Px(100f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
-        Tracked(new Rect(0f, h * 0.345f, w, h * 0.06f), "STREET FOOTBALL IN A CAGE", Px(24f, h),
+        // The name is the game's name, drawn as an asset. It used to be the string
+        // "CAGE 7V7", a working title that was never a decision, so the first screen
+        // he saw named a game that does not exist.
+        Stack s = new Stack(card, 0.045f);
+        DrawWordmark(s.Take(0.265f, 0.010f), w, h);
+        Tracked(s.Take(0.055f, 0.045f), "STREET FOOTBALL IN A CAGE", Px(24f, h),
                 new Color(0.78f, 0.84f, 0.93f), Px(3.2f, h), TextAnchor.MiddleCenter, false);
 
         float pulse = 0.55f + Mathf.Sin(Time.unscaledTime * 2.6f) * 0.35f;
-        Shadow(new Rect(0f, h * 0.435f, w, h * 0.10f), "TAP TO PLAY", Px(58f, h), new Color(1f, 1f, 1f, pulse), TextAnchor.MiddleCenter, true);
+        Shadow(s.Take(0.115f, 0.035f), "TAP TO PLAY", Px(58f, h), new Color(1f, 1f, 1f, pulse), TextAnchor.MiddleCenter, true);
 
-        Fill(new Rect(w * 0.32f, h * 0.560f, w * 0.36f, 2f), new Color(1f, 1f, 1f, 0.12f));
+        Rect rule = s.Take(0.005f, 0.045f);
+        Fill(new Rect(card.x + card.width * 0.28f, rule.y, card.width * 0.44f, 2f), new Color(1f, 1f, 1f, 0.12f));
 
-        DrawHintRow(w, h, h * 0.640f);
+        DrawHintRow(s.Take(0.085f, 0.030f), w, h);
 
-        Tracked(new Rect(0f, h * 0.735f, w, h * 0.06f), "FIRST TO THE BALL WINS THE CAGE", Px(18f, h),
+        Tracked(s.Take(0.050f, 0.020f), "FIRST TO THE BALL WINS THE CAGE", Px(18f, h),
                 new Color(0.58f, 0.66f, 0.78f), Px(2.4f, h), TextAnchor.MiddleCenter, false);
 
         if (!Ui.Ready)
         {
-            Tracked(new Rect(0f, h * 0.88f, w, h * 0.05f), "LOADING ART", Px(14f, h),
+            Tracked(s.Take(0.040f, 0f), "LOADING ART", Px(14f, h),
                     new Color(0.55f, 0.60f, 0.68f, 0.8f), Px(2f, h), TextAnchor.MiddleCenter, false);
         }
 
@@ -1100,9 +1344,10 @@ public class Hud : MonoBehaviour
 
     // The controls hint is the first thing read on the title screen, so it uses
     // the same plates the game draws instead of punctuation.
-    void DrawHintRow(float w, float h, float cy)
+    void DrawHintRow(Rect row, float w, float h)
     {
-        float isz = H(46f, h);
+        float cy = row.y + row.height * 0.5f;
+        float isz = Mathf.Min(H(46f, h), row.height * 0.92f);
         float gap = H(10f, h);
         float between = H(30f, h);
         int size = Px(20f, h);
@@ -1120,7 +1365,8 @@ public class Hud : MonoBehaviour
             if (i < 3) total += between;
         }
 
-        float x = (w - total) * 0.5f;
+        float x = row.x + (row.width - total) * 0.5f;
+
         for (int i = 0; i < 4; i++)
         {
             GUI.color = Color.white;
@@ -1133,7 +1379,8 @@ public class Hud : MonoBehaviour
             else if (i == 2) Ui.Icon(Ui.IconBall, new Vector2(x + isz * 0.5f, cy), isz);
             else Ui.Icon(Ui.IconBolt, new Vector2(x + isz * 0.5f, cy), isz);
             x += isz + gap;
-            GUI.Label(new Rect(x, cy - h * 0.030f, widths[i] + 6f, h * 0.060f), labels[i], st);
+            GUI.Label(new Rect(x, cy - row.height * 0.5f, widths[i] + 6f, row.height), labels[i], st);
+
             x += widths[i] + between;
         }
         GUI.color = Color.white;
@@ -1150,18 +1397,19 @@ public class Hud : MonoBehaviour
         }
         Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.72f));
 
-        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.23f, h * 0.42f), h * 0.09f,
-                             Mathf.Min(w * 0.46f, h * 0.84f), h * 0.84f);
+        Rect card = MenuCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        ArabicLine(new Rect(0f, h * 0.145f, w, h * 0.10f), Word("PAUSED"), Px(64f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
-        Fill(new Rect(card.x + card.width * 0.12f, h * 0.275f, card.width * 0.76f, 2f), new Color(1f, 1f, 1f, 0.14f));
+        ArabicLine(PauseTitleRect(w, h), Word("PAUSED"), Px(56f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+        Rect rule = PauseRuleRect(w, h);
+        Fill(new Rect(card.x + card.width * 0.12f, rule.y, card.width * 0.76f, 2f), new Color(1f, 1f, 1f, 0.14f));
 
         GameBootstrap g = GameBootstrap.I;
         if (g != null)
         {
-            float chipH = h * 0.070f;
-            float chipY = h * 0.305f;
+            Rect chipRow = PauseChipsRect(w, h);
+            float chipH = chipRow.height;
+            float chipY = chipRow.y;
             Rect you = new Rect(card.x + card.width * 0.10f, chipY, chipH * 1.5f, chipH);
             Rect cpu = new Rect(card.x + card.width * 0.90f - chipH * 1.5f, chipY, chipH * 1.5f, chipH);
             Ui.Nine(Ui.PillRed, you, Ui.PillBorder, Ui.PillPad);
@@ -1169,7 +1417,8 @@ public class Hud : MonoBehaviour
             ArabicLine(you, Word("YOU"), Px(17f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
             ArabicLine(cpu, Word("CPU"), Px(17f, h), Ui.GoldDim(0.80f), TextAnchor.MiddleCenter, true);
             Shadow(new Rect(card.x, chipY, card.width, chipH), g.playerScore + "  -  " + g.opponentScore,
-                   Px(46f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
+                   Px(40f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
+
         }
 
         DrawMenuButton(ResumeRect(w, h), "RESUME", Ui.PillGold, w, h);
@@ -1181,8 +1430,10 @@ public class Hud : MonoBehaviour
         if (confirmNewGame)
         {
             Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.88f));
-            Shadow(new Rect(0f, h * 0.36f, w, h * 0.10f), "ABANDON THE RUN?", Px(40f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
-            Tracked(new Rect(0f, h * 0.46f, w, h * 0.08f), "the tournament goes back to round one", Px(16f, h),
+            Rect ask = ConfirmAskRect(w, h);
+            Shadow(ask, "ABANDON THE RUN?", Px(36f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+            Tracked(new Rect(ask.x, ask.y + ask.height + card.height * 0.012f, ask.width, card.height * 0.055f),
+                    "the tournament goes back to round one", Px(16f, h),
                     new Color(0.82f, 0.87f, 0.94f), Px(1.4f, h), TextAnchor.MiddleCenter, false);
             // No is under the thumb by default: a mis-tap must not wipe a run.
             DrawMenuButton(ConfirmNoRect(w, h), "KEEP IT", Ui.PillGold, w, h);
@@ -1248,11 +1499,10 @@ public class Hud : MonoBehaviour
     {
         Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.72f));
 
-        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.26f, h * 0.48f), h * 0.115f,
-                             Mathf.Min(w * 0.52f, h * 0.96f), h * 0.615f);
+        Rect card = FullTimeCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        ArabicLine(new Rect(0f, h * 0.165f, w, h * 0.12f), Word("FULL TIME"), Px(76f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
+        ArabicLine(FullTimeTitleRect(w, h), Word("FULL TIME"), Px(60f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
 
         // The same shape as the in-match scoreboard, laid out against itself. The old
         // row drew the score across the full screen width while the two labels hugged
@@ -1260,13 +1510,13 @@ public class Hud : MonoBehaviour
         // 54 px font "0 - 1" spans about 240 px and it was centred at exactly the pixel
         // where the YOU label ends and the CPU label begins. Nothing here is placed
         // against a screen edge, so a different width cannot collide it again.
-        float labelW = h * 0.18f, scoreW = h * 0.14f, gap = h * 0.035f;
+        Rect rowRect = FullTimeRowRect(w, h);
+        float rh = rowRect.height;
+        float labelW = rh * 0.80f, scoreW = rh * 0.55f, gap = rh * 0.16f;
         float rowW = labelW + scoreW + gap + scoreW + labelW + gap * 3f;
-        // The labels sit a little above the numerals' rect: the Arabic line height puts
-        // the smaller text low against a 54 px figure, and a shared rect centres the box
-        // rather than the letters.
-        float rx = (w - rowW) * 0.5f, ry = h * 0.300f, rh = h * 0.12f;
-        float labelRise = h * 0.016f;
+        float rx = rowRect.x + (rowRect.width - rowW) * 0.5f, ry = rowRect.y;
+        float labelRise = rh * 0.10f;
+
         ArabicLine(new Rect(rx, ry - labelRise, labelW, rh), Word("YOU"), Px(30f, h), Ui.Gold, TextAnchor.MiddleRight, true);
         rx += labelW + gap;
         Shadow(new Rect(rx, ry, scoreW, rh), g.playerScore.ToString(), Px(54f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
@@ -1294,12 +1544,6 @@ public class Hud : MonoBehaviour
 
     // ---------- mode menu and settings ----------
 
-    static Rect MusicRect(int i, float w, float h)
-    {
-        float bw = Mathf.Min(w * 0.14f, h * 0.24f);
-        return new Rect(w * 0.5f - bw * 2.1f + i * (bw * 1.4f), h * 0.475f, bw, h * 0.085f);
-    }
-
     void DrawModeMenu(GameBootstrap g, float w, float h)
     {
         Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.86f));
@@ -1307,11 +1551,15 @@ public class Hud : MonoBehaviour
         // The same card geometry the start screen uses: an earlier version drew a
         // wider card here and left a vertical seam where the nine-slice's border
         // landed, which read as a second panel with nothing in it.
-        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.34f, h * 0.62f), h * 0.10f,
-                             Mathf.Min(w * 0.68f, h * 1.24f), h * 0.76f);
+        Rect card = MenuCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Shadow(new Rect(0f, h * 0.115f, w, h * 0.10f), "CHOOSE A MODE", Px(48f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
+        // The name stays on the mode screen, small, above the heading: the menu is the
+        // game's front door and the title screen is one tap behind the player.
+        Rect head = new Stack(card, 0.045f).Take(0.125f, 0.030f);
+        DrawWordmark(new Rect(head.x, head.y, head.width, head.height * 0.56f), w, h);
+        Shadow(new Rect(head.x, head.y + head.height * 0.56f, head.width, head.height * 0.44f),
+               "CHOOSE A MODE", Px(40f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
 
         string[] names = { "QUICK MATCH", "TOURNAMENT", "SHOOTOUT" };
         string[] lines = { "one match, ninety seconds", "knockout, four rounds, win or go out",
@@ -1320,7 +1568,8 @@ public class Hud : MonoBehaviour
         {
             Rect r = ModeRect(i, w, h);
             DrawMenuButton(r, names[i], i == 0 ? Ui.PillGold : Ui.PillDark, w, h);
-            Tracked(new Rect(r.x, r.y + r.height + h * 0.006f, r.width, h * 0.030f), lines[i], Px(13f, h),
+            Tracked(new Rect(r.x, r.y + r.height + card.height * 0.004f, r.width, card.height * 0.034f), lines[i], Px(13f, h),
+
                     new Color(0.80f, 0.86f, 0.94f, 0.92f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
         }
 
@@ -1329,10 +1578,11 @@ public class Hud : MonoBehaviour
         string bestRound = Progress.BestRound > 0 ? Progress.RoundName(Progress.BestRound) : "-";
         string bestShootout = Progress.BestShootout > 0 ? Progress.BestShootout.ToString() : "-";
         string best = "BEST ROUND " + bestRound + "   BEST SHOOTOUT " + bestShootout;
-        Tracked(new Rect(0f, h * 0.690f, w, h * 0.05f), best, Px(14f, h),
+        Tracked(ModeBestRect(w, h), best, Px(14f, h),
+
                 Ui.GoldDim(0.50f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
 
-        DrawMenuButton(SettingsRect(w, h), "SETTINGS", Ui.PillDark, w, h);
+        DrawMenuButton(ModeSettingsRect(w, h), "SETTINGS", Ui.PillDark, w, h);
     }
 
     // The tournament has to explain itself on the screen. It is four matches of
@@ -1350,13 +1600,11 @@ public class Hud : MonoBehaviour
         }
         Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.90f));
 
-        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.34f, h * 0.62f), h * 0.08f,
-                             Mathf.Min(w * 0.68f, h * 1.24f), h * 0.80f);
+        Rect card = MenuCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Shadow(new Rect(0f, h * 0.105f, w, h * 0.09f), "TOURNAMENT", Px(44f, h),
-               Ui.Gold, TextAnchor.MiddleCenter, true);
-        Tracked(new Rect(0f, h * 0.180f, w, h * 0.035f), "four matches, sixty seconds each", Px(13f, h),
+        Shadow(TournHeadRect(w, h), "TOURNAMENT", Px(40f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+        Tracked(TournSubRect(w, h), "four matches, sixty seconds each", Px(13f, h),
                 Ui.GoldDim(0.72f), Px(1.4f, h), TextAnchor.MiddleCenter, false);
 
         int cur = Progress.Round;
@@ -1368,23 +1616,24 @@ public class Hud : MonoBehaviour
             Rect r = TournRowRect(i, w, h);
             Ui.Nine(now ? Ui.PillGold : Ui.PillDark, r, Ui.PillBorder, Ui.PillPad);
             Color nameCol = now ? Ui.Cream : Ui.GoldDim(done ? 0.45f : 0.85f);
-            Tracked(new Rect(r.x + h * 0.035f, r.y, r.width * 0.55f, r.height), Progress.RoundName(roundNo),
+            float inset = r.height * 0.22f;
+            Tracked(new Rect(r.x + inset, r.y, r.width * 0.55f, r.height), Progress.RoundName(roundNo),
                     Px(18f, h), nameCol, Px(1.8f, h), TextAnchor.MiddleLeft, true);
             string state = now ? "NEXT" : (done ? "WON" : "CPU " + Progress.PaceWord(roundNo));
             Color stateCol = now ? Ui.Cream : Ui.GoldDim(done ? 0.45f : 0.70f);
-            Tracked(new Rect(r.x, r.y, r.width - h * 0.035f, r.height), state,
+            Tracked(new Rect(r.x, r.y, r.width - inset, r.height), state,
                     Px(14f, h), stateCol, Px(1.6f, h), TextAnchor.MiddleRight, false);
         }
 
-        Tracked(new Rect(0f, h * 0.574f, w, h * 0.022f), "the CPU gets faster every round",
+        Tracked(TournNoteRect(0, w, h), "the CPU gets faster every round",
                 Px(12f, h), Ui.GoldDim(0.62f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
-        Tracked(new Rect(0f, h * 0.600f, w, h * 0.024f), "win to go through   a draw or a loss ends the run",
+        Tracked(TournNoteRect(1, w, h), "win to go through   a draw or a loss ends the run",
                 Px(13f, h), Ui.GoldDim(0.62f), Px(1.2f, h), TextAnchor.MiddleCenter, false);
 
         DrawMenuButton(TournPlayRect(w, h), cur == 0 ? "START ROUND ONE" : "PLAY ROUND " + cur, Ui.PillGold, w, h);
 
         string best = Progress.BestRound > 0 ? "BEST ROUND " + Progress.RoundName(Progress.BestRound) : "BEST ROUND -";
-        Tracked(new Rect(0f, h * 0.745f, w, h * 0.022f), best, Px(12f, h),
+        Tracked(TournBestRect(w, h), best, Px(12, h),
                 Ui.GoldDim(0.50f), Px(1.6f, h), TextAnchor.MiddleCenter, false);
 
         DrawMenuButton(TournBackRect(w, h), "BACK", Ui.PillDark, w, h);
@@ -1394,16 +1643,15 @@ public class Hud : MonoBehaviour
     {
         Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.90f));
 
-        Rect card = new Rect(w * 0.5f - Mathf.Min(w * 0.34f, h * 0.62f), h * 0.08f,
-                             Mathf.Min(w * 0.68f, h * 1.24f), h * 0.80f);
+        Rect card = MenuCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Shadow(new Rect(0f, h * 0.115f, w, h * 0.10f), "SETTINGS", Px(48f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+        Shadow(SettingsHeadingRect(w, h), "SETTINGS", Px(44f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
 
         float vol = Sfx.I != null ? Sfx.I.Volume : 0.8f;
         float mus = Sfx.I != null ? Sfx.I.MusicLevel : 0.55f;
 
-        Tracked(new Rect(0f, h * 0.335f, w, h * 0.05f), "SOUND", Px(18f, h), Ui.GoldDim(0.72f),
+        Tracked(SoundLabelRect(w, h), "SOUND", Px(18f, h), Ui.GoldDim(0.72f),
                 Px(2.2f, h), TextAnchor.MiddleCenter, true);
         for (int i = 0; i < 4; i++)
         {
@@ -1412,7 +1660,7 @@ public class Hud : MonoBehaviour
             DrawMenuButton(VolumeRect(i, w, h), Mathf.RoundToInt(v * 100f) + "%", on ? Ui.PillGold : Ui.PillDark, w, h);
         }
 
-        Tracked(new Rect(0f, h * 0.415f, w, h * 0.05f), "MUSIC", Px(18f, h), Ui.GoldDim(0.72f),
+        Tracked(MusicLabelRect(w, h), "MUSIC", Px(18f, h), Ui.GoldDim(0.72f),
                 Px(2.2f, h), TextAnchor.MiddleCenter, true);
         for (int i = 0; i < 4; i++)
         {
