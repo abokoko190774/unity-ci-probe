@@ -516,13 +516,51 @@ public class GameBootstrap : MonoBehaviour
         Debug.Log("CENTRE_X_COUNT n=" + n);
     }
 
+    // A soft-edged bar, tiled along the line's length.
+    static Texture2D LineTexture(int w, int h)
+    {
+        Texture2D t = new Texture2D(w, h, TextureFormat.RGBA32, true);
+        t.wrapMode = TextureWrapMode.Repeat;
+        t.filterMode = FilterMode.Trilinear;
+        t.anisoLevel = 8;
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                // Across the line: solid in the middle, a soft ramp at each edge, so the
+                // mip chain has something to blend into at distance instead of a hard
+                // edge that lands on different pixels frame to frame.
+                float u = (x + 0.5f) / w;
+                float d = Mathf.Abs(u - 0.5f) * 2f;
+                float a = Mathf.Clamp01((1f - d) / 0.34f);
+                a = a * a * (3f - 2f * a);
+                t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        }
+        t.Apply(true);
+        return t;
+    }
+
+    Texture2D lineTex;
+
+    // A painted line, not a lit surface. The bisect proved the strands belong to this
+    // object and to nothing else: with LineHalf hidden the centre of the pitch is clean,
+    // and with every surface on the pitch hidden the strands are still there, on black.
+    // A twelve-centimetre quad is under a pixel wide at the far end and the Standard
+    // material's specular picked out its length as a string of parallel highlights. A
+    // mipmapped, anisotropically filtered, unlit bar resolves to one smooth line at every
+    // distance, which is what a painted line is.
     void MakeLine(string name, Vector3 pos, Vector3 size)
     {
-        // A flat quad, not a box. A box 20 mm tall showed its two lit side faces along
-        // the halfway line, so the centre of the pitch read as three or four parallel
-        // lines bunched together instead of one painted line. A quad has one face.
+        if (lineTex == null) lineTex = LineTexture(16, 64);
+        Shader sh = Shader.Find("Sprites/Default");
+        if (sh == null) sh = Shader.Find("Unlit/Transparent");
+        Material m = sh != null ? new Material(sh) : new Material(lineMat);
+        m.mainTexture = lineTex;
+        m.color = new Color(lineMat.color.r, lineMat.color.g, lineMat.color.b, 0.92f);
+        m.mainTextureScale = new Vector2(1f, Mathf.Max(1f, size.z / 2f));
         Prim(PrimitiveType.Quad, name, new Vector3(pos.x, 0.0095f, pos.z),
-             new Vector3(size.x, size.z, 1f), Quaternion.Euler(90f, 0f, 0f), lineMat, false);
+             new Vector3(size.x, size.z, 1f), Quaternion.Euler(90f, 0f, 0f), m, false);
     }
 
     // ---------- cage ----------
