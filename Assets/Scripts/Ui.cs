@@ -166,10 +166,15 @@ public static class Ui
         // that abut exactly leave a one-pixel seam where the rasteriser rounds
         // them apart, and on a dark card a hairline of pitch through the middle
         // reads as a second panel.
-        float[] dx = { r.x, r.x + bx, r.x + r.width - bx };
-        float[] dw = { bx, r.width - 2f * bx + 1f, bx };
-        float[] dy = { r.y, r.y + by, r.y + r.height - by };
-        float[] dh = { by, r.height - 2f * by + 1f, by };
+        // One pixel of overlap at BOTH ends of the middle slice. Only the far end had
+        // it, so every pill carried a one-pixel seam at its left cap boundary: the
+        // rasteriser rounded the two abutting rects apart and the card showed through
+        // as a hairline down the middle of the button. On the mode screen that read as
+        // a scratch across three pills and the orange one.
+        float[] dx = { r.x, r.x + bx - 1f, r.x + r.width - bx };
+        float[] dw = { bx, r.width - 2f * bx + 2f, bx };
+        float[] dy = { r.y, r.y + by - 1f, r.y + r.height - by };
+        float[] dh = { by, r.height - 2f * by + 2f, by };
         for (int i = 0; i < 3; i++)
         {
             for (int j = 0; j < 3; j++)
