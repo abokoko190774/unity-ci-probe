@@ -1424,6 +1424,16 @@ public class GameBootstrap : MonoBehaviour
 
     static bool menuPlateDone;
 
+    // The plate waits for the art. Taken on the first frame, the ring quad had no texture
+    // yet and rendered as a solid cream square where the centre circle should be: the
+    // screenshot was of a half-loaded scene, and it would have gone into the menus as the
+    // backdrop for every screen.
+    System.Collections.IEnumerator MenuPlateLater()
+    {
+        yield return new WaitForSeconds(3f);
+        MenuPlate();
+    }
+
     // Hides the HUD and the men, and leaves the cage, for the menu backdrop plate.
     void MenuPlate()
     {
@@ -1777,7 +1787,7 @@ public class GameBootstrap : MonoBehaviour
     void Update()
     {
         // Once, on the first frame after the scene is built, for the menu plate hook.
-        if (!menuPlateDone && IntentFlag("menuart")) { menuPlateDone = true; MenuPlate(); }
+        if (!menuPlateDone && IntentFlag("menuart")) { menuPlateDone = true; StartCoroutine(MenuPlateLater()); }
         float dt = Time.deltaTime;
 
         // Music belongs to the menu and the result, never to the match: under

@@ -808,7 +808,10 @@ echo "== menu plate"
 adb shell am force-stop "$PKG" || true
 sleep 2
 adb shell am start -n "$ACT" --ez menuart true || true
-for i in $(seq 1 60); do cat "$LCF" | grep -q "MENU_PLATE" && break; sleep 1; done
+waitlog "MENU_PLATE" 40
+# The ring's texture is loaded by a coroutine after the scene is built, and the plate is
+# a picture of that scene: wait for the ring to be reported before taking it.
+waitlog "ENV_RING" 20
 sleep 2
 adb exec-out screencap -p > frames/26_menu_plate.png
 cat "$LCF" | grep -o "MENU_PLATE hud=[A-Za-z]* hidden=[0-9]*" | tail -1
