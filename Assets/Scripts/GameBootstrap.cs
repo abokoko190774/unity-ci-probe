@@ -449,7 +449,11 @@ public class GameBootstrap : MonoBehaviour
         // gap at every boundary for the Court underneath to show through: a dashed seam
         // that crawls as the camera moves. Abutting panels do not overlap, so there is
         // nothing to z-fight, and the slab they sit on is already the same colour.
-        int panels = 8;
+        // Nine, not eight. With eight equal panels the boundary between the fourth and
+        // the fifth lands exactly on the halfway line, so two coplanar panel end faces sit
+        // under it at x = 0. Nine puts the boundaries at -15.6, -11.1, -6.7, -2.2, 2.2 ...
+        // and none of them on the line.
+        int panels = 9;
         float pw = FieldHalfLength * 2f / panels;
         for (int i = 0; i < panels; i++)
         {
