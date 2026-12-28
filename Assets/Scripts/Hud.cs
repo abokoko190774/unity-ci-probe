@@ -298,9 +298,14 @@ public class Hud : MonoBehaviour
     {
         Rect best = TournBestRect(w, h);
         Rect card = MenuCardRect(w, h);
+        float pad = card.height * 0.045f;
         float hh = card.height * 0.090f;
-        float bw = (card.width - card.height * 0.090f) * 0.46f;
-        return new Rect(card.x + (card.width - bw) * 0.5f, best.yMax + card.height * 0.024f, bw, hh);
+        float bw = (card.width - pad * 2f) * 0.46f;
+        // Clamped to the card's bottom edge: BACK sits under the stack, and if the rows
+        // above it ever add up to more than the card, a button hanging off the card is a
+        // worse failure than a tight gap.
+        float y = Mathf.Min(best.yMax + card.height * 0.020f, card.yMax - pad - hh);
+        return new Rect(card.x + (card.width - bw) * 0.5f, y, bw, hh);
     }
 
     // ---- settings ----
