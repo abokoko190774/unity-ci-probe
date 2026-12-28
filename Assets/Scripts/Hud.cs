@@ -1519,6 +1519,25 @@ public class Hud : MonoBehaviour
         }
         MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.55f));
 
+        // The confirmation replaces the pause menu rather than sitting on top of it.
+        // Drawn over the pause card at 0.80 dim, the five pause buttons showed through
+        // the dialog and read as labels of the wrong buttons.
+        if (confirmNewGame)
+        {
+            Rect askCard = MenuCardRect(w, h);
+            Ui.Nine(Ui.Card, askCard, Ui.CardBorder, Ui.CardPad);
+            Rect ask = ConfirmAskRect(w, h);
+            Shadow(ask, Word("ABANDON THE RUN?"), Px(36f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+            Tracked(ConfirmSubRect(w, h), Word("the tournament goes back to round one"), Px(16f, h),
+                    new Color(0.82f, 0.87f, 0.94f), 0f, TextAnchor.MiddleCenter, false);
+            // No is under the thumb by default: a mis-tap must not wipe a run.
+            LogRects("confirm", w, h, new string[] { "confirmno", "confirmyes" },
+                     new Rect[] { ConfirmNoRect(w, h), ConfirmYesRect(w, h) });
+            DrawMenuButton(ConfirmNoRect(w, h), "KEEP IT", Ui.PillGold, w, h);
+            DrawMenuButton(ConfirmYesRect(w, h), "ABANDON", Ui.PillDark, w, h);
+            return;
+        }
+
         Rect card = MenuCardRect(w, h);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
@@ -1554,21 +1573,6 @@ public class Hud : MonoBehaviour
         DrawMenuButton(PauseNewGameRect(w, h), "NEW GAME", Ui.PillDark, w, h);
         DrawMenuButton(PauseExitRect(w, h), "EXIT", Ui.PillRed, w, h);
 
-        if (confirmNewGame)
-        {
-            MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.80f));
-            Rect ask = ConfirmAskRect(w, h);
-            Shadow(ask, Word("ABANDON THE RUN?"), Px(36f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
-            Tracked(ConfirmSubRect(w, h),
-                    Word("the tournament goes back to round one"), Px(16f, h),
-                    new Color(0.82f, 0.87f, 0.94f), 0f, TextAnchor.MiddleCenter, false);
-            // No is under the thumb by default: a mis-tap must not wipe a run.
-            LogRects("confirm", w, h, new string[] { "confirmno", "confirmyes" },
-                     new Rect[] { ConfirmNoRect(w, h), ConfirmYesRect(w, h) });
-
-            DrawMenuButton(ConfirmNoRect(w, h), "KEEP IT", Ui.PillGold, w, h);
-            DrawMenuButton(ConfirmYesRect(w, h), "ABANDON", Ui.PillDark, w, h);
-        }
     }
 
     // The shootout screen: the score, whose kick it is, and the result of the
