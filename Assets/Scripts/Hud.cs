@@ -166,18 +166,13 @@ public class Hud : MonoBehaviour
     // ---- start screen ----
     static Stack StartStack(float w, float h) { return new Stack(MenuCardRect(w, h), 0.050f); }
 
-    static Rect StartWordmarkRect(float w, float h) { return StartStack(w, h).Take(0.300f, 0.015f); }
-
-    static Rect StartTagRect(float w, float h)
-    {
-        Stack s = StartStack(w, h); s.Take(0.300f, 0.015f); return s.Take(0.055f, 0.045f);
-    }
+    static Rect StartWordmarkRect(float w, float h) { return StartStack(w, h).Take(0.380f, 0.020f); }
 
     static Rect StartTapRect(float w, float h)
     {
         Stack s = StartStack(w, h);
-        s.Take(0.300f, 0.015f); s.Take(0.055f, 0.045f);
-        Rect full = s.Take(0.150f, 0.050f);
+        s.Take(0.380f, 0.020f);
+        Rect full = s.Take(0.170f, 0.055f);
         float bw = Mathf.Min(full.width, full.height * 3.6f);
         return new Rect(full.x + (full.width - bw) * 0.5f, full.y, bw, full.height);
     }
@@ -185,24 +180,16 @@ public class Hud : MonoBehaviour
     static Rect StartRuleRect(float w, float h)
     {
         Stack s = StartStack(w, h);
-        s.Take(0.300f, 0.015f); s.Take(0.055f, 0.045f); s.Take(0.150f, 0.050f);
-        return s.Take(0.006f, 0.050f);
+        s.Take(0.380f, 0.020f); s.Take(0.170f, 0.055f);
+        return s.Take(0.006f, 0.055f);
     }
 
     static Rect StartHintRect(float w, float h)
     {
         Stack s = StartStack(w, h);
-        s.Take(0.300f, 0.015f); s.Take(0.055f, 0.045f); s.Take(0.150f, 0.050f);
-        s.Take(0.006f, 0.050f);
-        return s.Take(0.095f, 0.060f);
-    }
-
-    static Rect StartFooterRect(float w, float h)
-    {
-        Stack s = StartStack(w, h);
-        s.Take(0.300f, 0.015f); s.Take(0.055f, 0.045f); s.Take(0.150f, 0.050f);
-        s.Take(0.006f, 0.050f); s.Take(0.095f, 0.060f);
-        return s.Take(0.075f, 0f);
+        s.Take(0.380f, 0.020f); s.Take(0.170f, 0.055f);
+        s.Take(0.006f, 0.055f);
+        return s.Take(0.115f, 0.045f);
     }
 
     // ---- mode menu ----
@@ -1429,9 +1416,6 @@ public class Hud : MonoBehaviour
         // "CAGE 7V7", a working title that was never a decision, so the first screen
         // he saw named a game that does not exist.
         DrawWordmark(StartWordmarkRect(w, h), w, h);
-        Tracked(StartTagRect(w, h), Word("STREET FOOTBALL IN A CAGE"), Px(24f, h),
-                new Color(0.78f, 0.84f, 0.93f), 0f, TextAnchor.MiddleCenter, false);
-
         // TAP TO PLAY is the one thing to press on this screen, so it is a pill in the
         // same gold as QUICK MATCH. Drawn as dim grey text it read as disabled.
         Rect tap = StartTapRect(w, h);
@@ -1450,9 +1434,6 @@ public class Hud : MonoBehaviour
         Fill(new Rect(card.x + card.width * 0.28f, rule.y, card.width * 0.44f, 2f), new Color(1f, 1f, 1f, 0.12f));
 
         DrawHintRow(StartHintRect(w, h), w, h);
-
-        Tracked(StartFooterRect(w, h), Word("FIRST TO THE BALL WINS THE CAGE"), Px(18f, h),
-                new Color(0.58f, 0.66f, 0.78f), 0f, TextAnchor.MiddleCenter, false);
 
         // There used to be two rows here, SETTINGS and EXIT MATCH, drawn as the
         // Arabic proof. They were never laid out - SETTINGS sat on the baseline of
