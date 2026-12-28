@@ -395,8 +395,7 @@ public class MixamoPlayer : MonoBehaviour
                       " stick=" + Controls.Joy.x.ToString("F2") + "," + Controls.Joy.y.ToString("F2") +
                       " camyaw=" + (GameBootstrap.I != null && GameBootstrap.I.cam != null
                                     ? GameBootstrap.I.cam.transform.eulerAngles.y.ToString("F0") : "0") +
-                      " move=" + PlayerController.JoyWorld().x.ToString("F2") + "," +
-                                 PlayerController.JoyWorld().z.ToString("F2") +
+                      " move=" + Controls.Joy.x.ToString("F2") + "," + Controls.Joy.y.ToString("F2") +
                       " delta=" + (transform.position.x - lastProbePos.x).ToString("F2") + "," +
                                   (transform.position.z - lastProbePos.z).ToString("F2") +
                       " face=" + (pc != null ? pc.FacingDir().x.ToString("F2") + "," + pc.FacingDir().z.ToString("F2") : "none"));

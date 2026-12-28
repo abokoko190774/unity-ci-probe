@@ -407,8 +407,23 @@ public class Hud : MonoBehaviour
         if (d.magnitude > joyRadius) d = d.normalized * joyRadius;
         joyKnob = joyBase + d;
         Vector2 v = d / joyRadius;
-        // screen y grows downward, the pitch's forward is +z
-        Controls.Joy = new Vector2(v.x, -v.y);
+        // The one place a screen direction becomes a world direction. The camera looks
+        // down the pitch, so the screen's up is the camera's forward flattened, and the
+        // screen's right is the camera's right flattened. Converting here rather than at
+        // every consumer is what lets Controls.Joy mean one thing: world. It also means
+        // the robot, which has no screen and writes world directions, keeps working
+        // untouched, which is the test that the space is right.
+        Vector3 fwd = Vector3.forward, rgt = Vector3.right;
+        Camera cam = GameBootstrap.I != null ? GameBootstrap.I.cam : null;
+        if (cam != null)
+        {
+            fwd = cam.transform.forward; fwd.y = 0f;
+            fwd = fwd.sqrMagnitude > 0.0001f ? fwd.normalized : Vector3.forward;
+            rgt = cam.transform.right; rgt.y = 0f;
+            rgt = rgt.sqrMagnitude > 0.0001f ? rgt.normalized : Vector3.right;
+        }
+        Vector3 world = rgt * v.x + fwd * (-v.y);   // screen y grows downward
+        Controls.Joy = new Vector2(world.x, world.z);
     }
 
     // ---------- type ----------

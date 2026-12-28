@@ -82,29 +82,6 @@ public class PlayerController : MonoBehaviour
     float AiPace { get { return AiSpeed * Pace * Stats.Speed; } }
     float LanePace { get { return LaneSpeed * Stats.Speed; } }
 
-    // The stick is screen-relative; the pitch is world space. The camera sits at
-    // z = +22 and looks down the pitch towards -z, so pushing the stick up has to
-    // send a man AWAY from the camera. Mapping the stick straight onto (x, z) sent
-    // him towards it instead, which is the reported "the joystick moves opposite the
-    // direction of movement". Derived from the camera's own axes, not from a constant,
-    // because the camera slides with the ball and its yaw is not always exactly zero.
-    public static Vector3 JoyWorld()
-    {
-        Vector2 j = Controls.Joy;
-        if (j.sqrMagnitude < 0.0001f) return Vector3.zero;
-        Vector3 f = Vector3.forward, r = Vector3.right;
-        Camera c = GameBootstrap.I != null ? GameBootstrap.I.cam : null;
-        if (c != null)
-        {
-            f = c.transform.forward; f.y = 0f;
-            f = f.sqrMagnitude > 0.0001f ? f.normalized : Vector3.forward;
-            r = c.transform.right; r.y = 0f;
-            r = r.sqrMagnitude > 0.0001f ? r.normalized : Vector3.right;
-        }
-        Vector3 d = r * j.x + f * j.y;
-        return d.sqrMagnitude > 0.0001f ? d : Vector3.zero;
-    }
-
     public Vector3 FacingDir()
     {
         Vector3 v = rb != null ? Rb.GetVelocity(rb) : Vector3.zero;
@@ -211,9 +188,8 @@ public class PlayerController : MonoBehaviour
             bool steering = joy.sqrMagnitude > 0.03f;
             if (steering)
             {
-                Vector3 d = JoyWorld();
-                vx = d.x * TopSpeed;
-                vz = d.z * TopSpeed;
+                vx = Mathf.Clamp(joy.x, -1f, 1f) * TopSpeed;
+                vz = Mathf.Clamp(joy.y, -1f, 1f) * TopSpeed;
             }
             else
             {
@@ -280,7 +256,7 @@ public class PlayerController : MonoBehaviour
         if (wantSkill && dashCooldown <= 0f)
         {
             Vector2 jd = Controls.Joy;
-            Vector3 d = jd.sqrMagnitude > 0.03f ? JoyWorld().normalized : FacingDir();
+            Vector3 d = jd.sqrMagnitude > 0.03f ? new Vector3(jd.x, 0f, jd.y).normalized : FacingDir();
             dashDir = d;
             dashTimer = Stats.DashTime;
             dashCooldown = Stats.DashCooldown;
@@ -357,7 +333,7 @@ public class PlayerController : MonoBehaviour
         if (!ai)
         {
             Vector2 joy = Controls.Joy;
-            if (joy.sqrMagnitude > 0.09f) want = JoyWorld().normalized;
+            if (joy.sqrMagnitude > 0.09f) want = new Vector3(joy.x, 0f, joy.y).normalized;
         }
         else
         {
