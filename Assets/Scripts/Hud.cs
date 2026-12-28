@@ -298,13 +298,18 @@ public class Hud : MonoBehaviour
             if (ModeRect(0, w, h).Contains(pos)) { g.StartMatch("quick"); Sfx.I.Click(); }
             else if (ModeRect(1, w, h).Contains(pos)) { screen = "tournament"; Sfx.I.Click(); }
             else if (ModeRect(2, w, h).Contains(pos)) { g.StartMatch("shootout"); Sfx.I.Click(); }
-            else if (SettingsRect(w, h).Contains(pos)) { screen = "settings"; Sfx.I.Click(); }
+            else if (SettingsRect(w, h).Contains(pos)) { settingsFrom = "start"; screen = "settings"; Sfx.I.Click(); }
             return;
         }
 
         if (g.paused)
         {
             Controls.Joy = Vector2.zero;
+            if (screen == "settings")
+            {
+                if (down) SettingsTap(pos, w, h);
+                return;
+            }
             if (down && confirmNewGame)
             {
                 if (ConfirmYesRect(w, h).Contains(pos))
@@ -326,7 +331,7 @@ public class Hud : MonoBehaviour
             }
             if (down && ResumeRect(w, h).Contains(pos)) { g.SetPaused(false); Sfx.I.Click(); }
             else if (down && RestartRect(w, h).Contains(pos)) { g.SetPaused(false); g.StartMatch(g.mode); Sfx.I.Click(); }
-            else if (down && PauseSettingsRect(w, h).Contains(pos)) { screen = "settings"; Sfx.I.Click(); }
+            else if (down && PauseSettingsRect(w, h).Contains(pos)) { settingsFrom = "pause"; screen = "settings"; Sfx.I.Click(); }
             else if (down && PauseNewGameRect(w, h).Contains(pos))
             {
                 if (Progress.TournamentInProgress) confirmNewGame = true;
@@ -337,6 +342,20 @@ public class Hud : MonoBehaviour
             {
                 Debug.Log("GAME_EXIT");
                 Application.Quit();
+            }
+            return;
+        }
+
+        // Full time. PLAY AGAIN is the only way out of this screen and it had no
+        // handler at all: the match restarted itself six seconds later instead, which
+        // he confirmed from the other side by saying it came back on its own.
+        if (g.phase == "fulltime")
+        {
+            Controls.Joy = Vector2.zero;
+            if (down && RestartRect(w, h).Contains(pos))
+            {
+                g.StartMatch(g.mode);
+                Sfx.I.Click();
             }
             return;
         }
@@ -537,6 +556,13 @@ public class Hud : MonoBehaviour
             case "STEP BEHIND THE BALL": return "قف خلف الكرة";
             case "CLOSE HIM DOWN": return "اضغط عليه";
             case "GET TO THE BALL": return "اذهب إلى الكرة";
+            case "FULL TIME": return "نهاية الماتش";
+            case "PLAY AGAIN": return "العب تاني";
+            case "RESUME": return "كمّل";
+            case "RESTART": return "من الأول";
+            case "SETTINGS": return "الإعدادات";
+            case "BACK": return "رجوع";
+            case "NEW GAME": return "ماتش جديد";
         }
         // Arabic is off for this build. The pitch and the menus read correctly in
         // Arabic letter by letter, but the old screens were laid out for Latin
@@ -645,6 +671,16 @@ public class Hud : MonoBehaviour
         DrawPlayerNames(g, w, h);
         DrawContextHint(g, w, h);
 
+        // The match is over: the scoreboard, the minimap and the result stay, and the
+        // whole control layer goes. A stick, a knob, three plates and a pause button
+        // that are not taking input should not be on the screen at all, and the knob
+        // was being drawn on top of the PLAY AGAIN pill.
+        if (g.phase == "fulltime")
+        {
+            DrawFullTime(g, w, h);
+            return;
+        }
+
         DrawJoystick(w, h);
         DrawPlate(PassRect(w, h), Ui.PlateDark, Ui.IconChev, "PASS", passFlash > 0f, 0.34f, w, h);
         DrawPlate(ShootRect(w, h), Ui.PlateShoot, Ui.IconBall, "SHOOT", shootFlash > 0f, 0.42f, w, h);
@@ -655,7 +691,8 @@ public class Hud : MonoBehaviour
 
         if (g.paused)
         {
-            DrawPauseScreen(w, h);
+            if (screen == "settings") DrawSettings(w, h);
+            else DrawPauseScreen(w, h);
             return;
         }
 
@@ -670,10 +707,6 @@ public class Hud : MonoBehaviour
             float wash = Mathf.Clamp01(1f - Mathf.Repeat(goalFlash * 0.35f, 1f));
             Fill(new Rect(0f, 0f, w, h), new Color(1f, 0.84f, 0.25f, 0.10f + wash * 0.16f));
             ArabicLine(band, Word("GOAL!"), size, new Color(1f, 0.90f, 0.26f), TextAnchor.MiddleCenter, true);
-        }
-        else if (g.phase == "fulltime")
-        {
-            DrawFullTime(g, w, h);
         }
     }
 
@@ -1196,6 +1229,13 @@ public class Hud : MonoBehaviour
         Controls.Joy = Vector2.zero;
     }
 
+    // Where the settings screen was opened from, so BACK goes back to the screen the
+    // player came from rather than always to the main menu. Tapping SETTINGS in the
+    // pause menu used to set screen = "settings" while the game stayed paused, and the
+    // paused branch drew the pause menu regardless, so the settings screen never
+    // appeared at all: a button that did nothing.
+    string settingsFrom = "start";
+
     void DrawFullTime(GameBootstrap g, float w, float h)
     {
         Ui.Fill(new Rect(0f, 0f, w, h), new Color(0.02f, 0.04f, 0.07f, 0.72f));
@@ -1205,12 +1245,25 @@ public class Hud : MonoBehaviour
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
         ArabicLine(new Rect(0f, h * 0.165f, w, h * 0.12f), Word("FULL TIME"), Px(76f, h), new Color(1f, 0.86f, 0.20f), TextAnchor.MiddleCenter, true);
-        ArabicLine(new Rect(w * 0.5f - h * 0.30f, h * 0.315f, h * 0.30f, h * 0.12f), Word("YOU"), Px(30f, h), Ui.Gold, TextAnchor.MiddleRight, true);
-        Shadow(new Rect(0f, h * 0.315f, w, h * 0.12f), g.playerScore + " - " + g.opponentScore,
-               Px(54f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
-        ArabicLine(new Rect(w * 0.5f + h * 0.02f, h * 0.315f, h * 0.30f, h * 0.12f), Word("CPU"), Px(30f, h), Ui.Gold, TextAnchor.MiddleLeft, true);
 
-        DrawMenuButton(RestartRect(w, h), "PLAY AGAIN", Ui.PillGold, w, h);
+        // The same shape as the in-match scoreboard, laid out against itself. The old
+        // row drew the score across the full screen width while the two labels hugged
+        // the centre, so the numerals were painted straight through the words: at a
+        // 54 px font "0 - 1" spans about 240 px and it was centred at exactly the pixel
+        // where the YOU label ends and the CPU label begins. Nothing here is placed
+        // against a screen edge, so a different width cannot collide it again.
+        float labelW = h * 0.18f, scoreW = h * 0.14f, gap = h * 0.035f;
+        float rowW = labelW + scoreW + gap + scoreW + labelW + gap * 3f;
+        float rx = (w - rowW) * 0.5f, ry = h * 0.305f, rh = h * 0.12f;
+        ArabicLine(new Rect(rx, ry, labelW, rh), Word("YOU"), Px(30f, h), Ui.Gold, TextAnchor.MiddleRight, true);
+        rx += labelW + gap;
+        Shadow(new Rect(rx, ry, scoreW, rh), g.playerScore.ToString(), Px(54f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
+        rx += scoreW + gap;
+        Shadow(new Rect(rx, ry, scoreW, rh), g.opponentScore.ToString(), Px(54f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
+        rx += scoreW + gap;
+        ArabicLine(new Rect(rx, ry, labelW, rh), Word("CPU"), Px(30f, h), Ui.Gold, TextAnchor.MiddleLeft, true);
+
+        DrawMenuButton(RestartRect(w, h), Word("PLAY AGAIN"), Ui.PillGold, w, h);
     }
 
     void DrawMenuButton(Rect r, string label, Texture2D pill, float w, float h)
@@ -1381,7 +1434,7 @@ public class Hud : MonoBehaviour
         }
         if (BackRect(w, h).Contains(pos))
         {
-            screen = "start";
+            screen = settingsFrom;
             Sfx.I.Click();
         }
     }

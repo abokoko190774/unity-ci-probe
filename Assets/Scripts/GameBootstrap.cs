@@ -1835,15 +1835,12 @@ public class GameBootstrap : MonoBehaviour
         }
         else if (phase == "fulltime")
         {
-            phaseTimer -= dt;
-            if (phaseTimer <= 0f)
-            {
-                playerScore = 0;
-                opponentScore = 0;
-                timeLeft = matchLength;
-                Debug.Log("MATCH_RESTART");
-                Kickoff();
-            }
+            // Full time holds. It used to restart itself when the timer ran out, which
+            // meant the result was on screen for six seconds and then vanished without
+            // anybody pressing anything, and PLAY AGAIN underneath it had no handler at
+            // all: the button was decoration over a clock. The result stays until the
+            // player presses the button, and the button is the only thing that restarts.
+            phaseTimer = 0f;
         }
 
         UpdateKeeper(dt);
