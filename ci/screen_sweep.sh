@@ -171,6 +171,45 @@ tapw "$P_X" "$P_Y" pause_for_confirm "MENU_RECT where=pause " 40
 taprw newgame confirm "MENU_RECT where=confirm" 25
 taprw confirmno back_from_confirm "MENU_RECT where=pause " 25
 
+# ---- the five flows, recorded ----
+# The brief he wrote himself asks for a recording rather than a frame: main menu, settings
+# with a value actually changed, back, a new match, pause and restart. Frames prove layout;
+# only a recording proves the buttons do what they say. Same taps as above, recorded from
+# the device, started here and stopped at the end so the sweep is not in it and there is no
+# dead air between the flows.
+echo "=== flows recorded ==="
+adb shell rm -f /sdcard/flows.mp4 || true
+adb shell screenrecord --time-limit 150 --bit-rate 6000000 --size 1280x720 /sdcard/flows.mp4 &
+sleep 2
+launch ""
+tapw $((SW / 2)) $((SH / 2)) flow_modes "MENU_RECT where=modes " 25
+taprw msettings flow_settings "MENU_RECT where=settings " 25
+sleep 1
+tap_rect vol3
+sleep 1
+adb exec-out screencap -p > frames/flow_vol_changed.png
+echo "FLOW_SETTINGS_VOL_TAPPED"
+tap_rect sback
+sleep 1
+tap $((SW / 2)) $((SH / 2))
+sleep 1
+tap_rect quick
+sleep 2
+tap "$P_X" "$P_Y"
+sleep 1
+M0=$(count_of "MATCH_START")
+tap_rect restart
+sleep 2
+M1=$(count_of "MATCH_START")
+adb exec-out screencap -p > frames/flow_after_restart.png
+echo "FLOW_RESTART starts_before=$M0 after=$M1"
+sleep 1
+adb shell pkill -INT screenrecord || true
+sleep 3
+adb pull /sdcard/flows.mp4 frames/flows.mp4 >/dev/null 2>&1 || true
+if [ -s frames/flows.mp4 ]; then echo "FLOWS_RECORDED $(stat -c %s frames/flows.mp4) bytes"; else echo "FLOWS_NO_VIDEO"; fi
+if [ "$M1" -gt "$M0" ]; then echo "FLOW_RESTART_OK"; else echo "FLOW_RESTART_MISSING"; fi
+
 echo "=== SCREENS ==="
 EXPECTED="start modes settings_main back_to_start modes_again tournament back_to_modes shootout_aim pause settings_pause back_to_pause resumed modes_for_fulltime fulltime play_again modes_for_round2 tournament_round2 match_for_confirm pause_for_confirm confirm back_from_confirm"
 SEEN=0; MISSING=""
