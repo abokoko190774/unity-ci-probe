@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# A driver whose only job is to open every screen the game can reach, write a marker for
+# each one, and fail if a marker is missing.
+#
+# Why this exists: three builds in a row were red on the instrument rather than the game.
+# A check that waits on a line the previous process already wrote, a pipe that reports a
+# line that is present as missing, a screen claim that a black frame satisfies. Each of
+# those was found late, inside a forty-minute run that was also carrying the game work.
+# This run carries nothing. No match is played, no shot is taken, nothing is measured.
+# It walks the screens and says which ones drew.
+#
+# Every wait here counts lines rather than looking for one. The log is cumulative across
+# relaunches, so "does the file contain X" answers yes for the previous process too, and
+# that is exactly the fault that cost two runs on the morning of the 29th.
+set -uo pipefail
+
+PKG=com.abokoko.footballtrial
+mkdir -p frames
+RUNLOG=frames/sweep.log
+: > "$RUNLOG"
+exec > >(tee -a "$RUNLOG") 2>&1
+APK=$(ls apk/*.apk 2>/dev/null | head -1)
+echo "== apk: $APK"
+adb devices
+adb wait-for-device
+
+adb shell settings put system accelerometer_rotation 0 || true
+adb shell settings put system user_rotation 1 || true
+adb shell wm size 1280x720 || true
+adb shell wm density 320 || true
+adb shell input keyevent KEYCODE_WAKEUP || true
+adb shell wm dismiss-keyguard || true
+adb shell settings put global window_animation_scale 0 || true
+adb shell settings put global transition_animation_scale 0 || true
+adb shell settings put global animator_duration_scale 0 || true
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put secure immersive_mode_confirmations confirmed || true
+
+LCF=frames/logcat_live.txt
+: > "$LCF"
+start_stream() {
+  : > "$LCF"
+  adb logcat -v time 2>/dev/null | while IFS= read -r __line; do printf '%s\n' "$__line" >> "$LCF"; done &
+  LOGCAT_STREAM=$!
+  sleep 1
+}
+
+SW=1280
+SH=720
+SH_X=$((SW - SH * 130 / 720)); SH_Y=$((SH * 588 / 720))
+P_X=$((SW - SH * 51 / 720));  P_Y=$((SH * 51 / 720))
+
+tap() { adb shell input swipe "$1" "$2" "$1" "$2" 110; }
+
+# grep -c prints 0 and exits 1 when there is no match, so this must not add another 0:
+# "0\n0" breaks every arithmetic test that follows.
+count_of() { grep -c "$1" "$LCF" 2>/dev/null || true; }
+
+# Wait for a NEW occurrence of a line, then photograph it. The old wait answered from the
+# previous process's lines; this one cannot.
+want() {
+  local name=$1 pat=$2 secs=${3:-20} base i=0
+  base=$(count_of "$pat")
+  while [ "$i" -lt $((secs * 4)) ]; do
+    if [ "$(count_of "$pat")" -gt "$base" ]; then
+      sleep 0.7
+      adb exec-out screencap -p > "frames/sweep_$name.png" 2>/dev/null
+      echo "SCREEN $name OK ($pat)"
+      echo "SCREEN $name OK ($pat)" >> frames/sweep.txt
+      return 0
+    fi
+    sleep 0.25; i=$((i + 1))
+  done
+  adb exec-out screencap -p > "frames/sweep_$name.png" 2>/dev/null
+  echo "SCREEN $name MISSING ($pat)"
+  echo "SCREEN $name MISSING ($pat)" >> frames/sweep.txt
+  return 1
+}
+
+tap_rect() {
+  local id=$1 line x y w h
+  line=$(grep "MENU_RECT" "$LCF" 2>/dev/null | grep " id=$id " | tail -1)
+  if [ -z "$line" ]; then echo "NO_RECT $id"; return 1; fi
+  x=$(printf '%s' "$line" | sed -n 's/.* x=\([0-9]*\).*/\1/p')
+  y=$(printf '%s' "$line" | sed -n 's/.* y=\([0-9]*\).*/\1/p')
+  w=$(printf '%s' "$line" | sed -n 's/.* w=\([0-9]*\).*/\1/p')
+  h=$(printf '%s' "$line" | sed -n 's/.* h=\([0-9]*\).*/\1/p')
+  echo "TAP_RECT $id $((x + w / 2)),$((y + h / 2))"
+  tap $((x + w / 2)) $((y + h / 2))
+}
+
+focus_pkg() { adb shell dumpsys window 2>/dev/null | grep -m1 "mCurrentFocus" | grep -q "$PKG"; }
+# A relaunch waits for a boot that happened after it, never for a boot line already in
+# the file.
+launch() {
+  local extra="$1"
+  adb shell am force-stop "$PKG" || true
+  sleep 2
+  BOOT_BASE=$(count_of "GAME_BOOT")
+  if [ -n "$extra" ]; then
+    adb shell am start -n "$ACT" --ez "$extra" true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+  else
+    adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  fi
+  local i=0
+  while [ "$i" -lt 60 ]; do
+    if [ "$(count_of "GAME_BOOT")" -gt "$BOOT_BASE" ]; then echo "BOOTED after ${i}s"; break; fi
+    sleep 1; i=$((i + 1))
+  done
+  if [ "$(count_of "GAME_BOOT")" -le "$BOOT_BASE" ]; then echo "BOOT_FAILED"; fi
+  if focus_pkg; then echo "FOCUS_OK launch"; else echo "FOCUS_LOST launch"; fi
+}
+
+echo "== install"
+adb install -r -g "$APK" || { echo "INSTALL_FAILED"; exit 1; }
+ACT=$(adb shell cmd package resolve-activity --brief "$PKG" | tail -1 | tr -d '\r')
+echo "ACT=$ACT"
+
+echo "== signature"
+APKSIGNER=$(ls ${ANDROID_HOME:-$HOME/android-sdk}/build-tools/*/apksigner 2>/dev/null | tail -1)
+[ -n "$APKSIGNER" ] && "$APKSIGNER" verify --print-certs "$APK" 2>/dev/null | grep -iE "Signer #1 certificate SHA-256" || echo "SIGNATURE_UNREADABLE"
+
+start_stream
+launch ""
+
+# ---- session one: the front end, the ladder, the shootout, the pause card ----
+want start          "MENU_RECT where=start " 40
+tap $((SW / 2)) $((SH / 2))
+want modes          "MENU_RECT where=modes " 25
+tap_rect msettings
+want settings_main  "MENU_RECT where=settings " 25
+tap_rect sback
+want back_to_start  "MENU_RECT where=start " 25
+tap $((SW / 2)) $((SH / 2))
+want modes_again    "MENU_RECT where=modes " 25
+tap_rect tournament
+want tournament     "MENU_RECT where=tournament " 25
+tap_rect tback
+want back_to_modes  "MENU_RECT where=modes " 25
+tap_rect shootout
+want shootout_aim   "SHOOTOUT_START" 40
+tap "$P_X" "$P_Y"
+want pause          "MENU_RECT where=pause " 40
+tap_rect psettings
+want settings_pause "MENU_RECT where=settings " 25
+tap_rect sback
+want back_to_pause  "MENU_RECT where=pause " 25
+tap_rect resume
+want resumed        "MATCH_PAUSE paused=False" 25
+
+# ---- session two: the result panel and what is behind PLAY AGAIN ----
+launch "quickfulltime"
+tap $((SW / 2)) $((SH / 2))
+want modes_for_fulltime "MENU_RECT where=modes " 25
+tap_rect quick
+want fulltime       "MENU_RECT where=fulltime " 60
+tap_rect playagain
+want play_again     "MATCH_START" 40
+
+# ---- session three: the ladder at round two and the abandon dialog ----
+# round2 is a test extra of the same shape as quickfulltime: it opens the ladder with a
+# round already behind you, which is a different screen.
+launch "round2"
+tap $((SW / 2)) $((SH / 2))
+want modes_for_round2 "MENU_RECT where=modes " 25
+tap_rect tournament
+want tournament_round2 "MENU_RECT where=tournament " 30
+cat "$LCF" | grep -o "TOURNAMENT_SCREEN rounds=[0-9]* round=[0-9]* best=[0-9]*" | tail -1
+tap_rect tplay
+want match_for_confirm "MATCH_START" 40
+tap "$P_X" "$P_Y"
+want pause_for_confirm "MENU_RECT where=pause " 40
+tap_rect newgame
+want confirm        "MENU_RECT where=confirm" 25
+tap_rect confirmno
+want back_from_confirm "MENU_RECT where=pause " 25
+
+echo "=== SCREENS ==="
+EXPECTED="start modes settings_main back_to_start modes_again tournament back_to_modes shootout_aim pause settings_pause back_to_pause resumed modes_for_fulltime fulltime play_again modes_for_round2 tournament_round2 match_for_confirm pause_for_confirm confirm back_from_confirm"
+SEEN=0; MISSING=""
+for s in $EXPECTED; do
+  if grep -q "SCREEN $s OK" frames/sweep.txt; then SEEN=$((SEEN + 1)); else MISSING="$MISSING $s"; fi
+done
+TOTAL=$(printf '%s\n' $EXPECTED | wc -l | tr -d ' ')
+echo "SCREENS_EXPECTED=$TOTAL SCREENS_SEEN=$SEEN"
+if [ -n "$MISSING" ]; then
+  echo "SCREENS_MISSING=$MISSING"
+  echo "SWEEP_FAILED"
+  exit 1
+fi
+echo "SWEEP_PASSED every screen drew"

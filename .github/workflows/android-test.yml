@@ -11,6 +11,10 @@ on:
         description: ID of the apk artifact to test
         required: false
         default: "17384476032"
+      script:
+        description: Which driver to run - emu_test.sh for the full run, screen_sweep.sh for the screens only
+        required: false
+        default: ci/emu_test.sh
 
 jobs:
   android-test:
@@ -55,7 +59,7 @@ jobs:
           ram-size: 4096
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -no-metrics
-          script: bash ci/emu_test.sh
+          script: bash ${{ inputs.script }}
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -64,4 +68,5 @@ jobs:
           path: |
             frames/
             logcat.txt
+            sweep.txt
           if-no-files-found: warn
