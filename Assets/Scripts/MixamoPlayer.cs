@@ -242,7 +242,11 @@ public class MixamoPlayer : MonoBehaviour
         if (!running) return;
         float s = Mathf.Sin(runPhase);
         float a = runAmp;
-        float kAmp = a * 1.5f;
+        // The knee is what separates a run from a walk, and it was folding twenty-four
+        // degrees where a running knee folds seventy. The thigh arc was already at the
+        // number the owner asked for and the lens frames still read as a walk, because a
+        // walk's knee barely bends and its foot never leaves the ground.
+        float kAmp = a * 4f;
         float flexR = kAmp * (0.5f + 0.5f * Mathf.Cos(runPhase - 0.3f));
         float flexL = kAmp * (0.5f + 0.5f * Mathf.Cos(runPhase + Mathf.PI - 0.3f));
         runThighR = a * s;
