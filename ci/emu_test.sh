@@ -288,12 +288,27 @@ echo "== start screen"
 ensure_focus start_screen
 adb exec-out screencap -p > frames/00_start.png
 grep -q "MATCH_START" <(cat "$LCF") && echo "MATCH_ALREADY_STARTED" || echo "START_SCREEN_SHOWN"
+# "the match had not started" is not the same claim as "the start screen drew", and a black
+# screen satisfies the first. The menu logs its own rects, so the screen is proven by its
+# rect being in the log.
+hasq "MENU_RECT where=start " && echo "START_SCREEN_DRAWN" || echo "START_SCREEN_MISSING"
 # PLAY opens the mode menu now, so the match starts on the first mode entry
 # rather than on the PLAY tap. The coordinates are ModeRect(0) from Hud.cs.
 tap $((SW / 2)) $((SH / 2))
 sleep 1
 adb exec-out screencap -p > frames/00b_modes.png
 hasq "PROGRESS_LOADED" && echo "PROGRESS_READ" || echo "PROGRESS_NOT_READ"
+
+# The settings screen is reachable from the mode menu as well as from the pause card, and
+# the front-end entry had never been photographed at all. Back from here returns to the
+# start screen, so the centre tap opens the mode menu again.
+tap_rect msettings
+shot_after "MENU_RECT where=settings " frames/00e_settings_main.png
+tap_rect sback
+sleep 1
+adb exec-out screencap -p > frames/00f_back_to_start.png
+tap $((SW / 2)) $((SH / 2))
+sleep 1
 
 # The tournament has to explain itself, so the run photographs the screen that
 # does the explaining and asserts it drew: a mode nobody understands is a broken
@@ -867,6 +882,22 @@ adb shell am force-stop "$PKG" || true
 # meets when he is about to lose a tournament, so it is reached the way he reaches it:
 # start a tournament round, pause, tap NEW GAME. A dialog nobody has looked at is a
 # dialog that can ship with a split word on it.
+echo "== tournament round two"
+# The ladder draws a different screen once a round is behind you and nobody had
+# photographed it. Same shape as quickfulltime: the extra is the only thing that opens the
+# game at round two, and it changes nothing without it.
+adb shell am force-stop "$PKG" || true
+sleep 2
+adb shell am start -n "$ACT" --ez round2 true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+for i in $(seq 1 60); do hasq "DIAG t=" && break; sleep 1; done
+ensure_focus tournament_round2
+tap $((SW / 2)) $((SH / 2))
+sleep 1
+tap_rect tournament
+shot_after "MENU_RECT where=tournament " frames/00g_tournament_round2.png
+cat "$LCF" | grep -o "TOURNAMENT_SCREEN rounds=[0-9]* round=[0-9]* best=[0-9]*" | tail -1
+adb shell am force-stop "$PKG" || true
+
 echo "== abandon confirmation"
 adb shell am force-stop "$PKG" || true
 sleep 2
@@ -914,7 +945,11 @@ echo "FULLTIME_AUTORESTART count=$(cat "$LCF" | grep -c 'MATCH_RESTART')"
 # and the match has to be back in play with a fresh clock, not still sitting on the panel.
 BEFORE_PLAY=$(cat "$LCF" | grep -c 'MATCH_START')
 tap_rect playagain
-sleep 3
+for i in $(seq 1 20); do
+  [ "$(cat "$LCF" | grep -c 'MATCH_START')" -gt "$BEFORE_PLAY" ] && break
+  sleep 0.5
+done
+sleep 2
 adb exec-out screencap -p > frames/17_play_again.png
 AFTER_PLAY=$(cat "$LCF" | grep -c 'MATCH_START')
 echo "PLAYAGAIN starts_before=$BEFORE_PLAY starts_after=$AFTER_PLAY"
@@ -929,6 +964,12 @@ echo "=== evidence"
 grep -E '^STICK_TEST|^STICK_SWEEP|^FACE_SWEEP|^MOVE_AGREE|^SCREENRECORD|^STICK_ROWS_DISTINCT' "$RUNLOG" 2>/dev/null || true
 cat frames/stick.txt 2>/dev/null || true
 grep -E 'PITCH_RGB_MID|PLAYER_PX|COLORSPACE_ACTIVE|MIXAMO_GRAPH' logcat.txt 2>/dev/null | tail -6 || true
+
+# logcat.txt was copied off the live stream back at the plate section, so every haslog()
+# check was reading a snapshot that predates the shootout, the full time panel and the
+# abandon dialog. Copied again here, after the evidence block, so the checks see the whole
+# run rather than the first two thirds of it.
+cp "$LCF" logcat.txt
 
 echo "=== CHECKS ==="
 FAILS=0
@@ -958,7 +999,7 @@ check "$([ "${ROSTER_DISTINCT:-0}" -ge 6 ] && echo 1 || echo 0)" "all six roster
 STATS_TOPS=$(grep -o 'top=[0-9.]*' logcat.txt 2>/dev/null | sort -u | wc -l | tr -d ' ')
 check "$([ "${STATS_TOPS:-0}" -ge 6 ] && echo 1 || echo 0)" "each player has his own top speed (STATS_TOPS=$STATS_TOPS)"
 check "$(grep -q 'SPEEDS ' logcat.txt && echo 1 || echo 0)" "the six players' live speeds were logged during play"
-check "$(has 'START_SCREEN_SHOWN\|MATCH_ALREADY_STARTED')" "the start screen was drawn"
+check "$(has 'START_SCREEN_DRAWN\|MATCH_ALREADY_STARTED')" "the start screen was drawn"
 check "$(has 'MATCH_STARTED_ON_TAP\|MATCH_ALREADY_STARTED')" "a mode started the match"
 check "$(has 'MODE_QUICK_ENTERED')" "quick match was entered from the mode menu"
 # COLD_MENU_S is timed to PROGRESS_LOADED, the line Progress.Load writes when it

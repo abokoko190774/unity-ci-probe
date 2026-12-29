@@ -1569,7 +1569,7 @@ public class GameBootstrap : MonoBehaviour
         Debug.Log("MENU_PLATE hud=" + (hud != null) + " hidden=" + hidden + " men=" + men.Length + " pcs=" + pcs.Length);
     }
 
-    static bool IntentFlag(string name)
+    public static bool IntentFlag(string name)
     {
         try
         {

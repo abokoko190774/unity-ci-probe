@@ -548,6 +548,10 @@ public class Hud : MonoBehaviour
         // tournament resumes on the round it was on and the volume is already
         // what he set it to.
         Progress.Load();
+        // Test hook, the same shape as quickfulltime: the ladder draws a different screen
+        // once a round is behind you and nobody had photographed it. Without the extra
+        // nothing changes.
+        if (GameBootstrap.IntentFlag("round2")) Progress.Round = 1;
         Ui.Load(this);
     }
 
@@ -965,6 +969,18 @@ public class Hud : MonoBehaviour
             case "YOU WON": return "كسبت";
             case "YOU LOST": return "خسرت";
             case "DRAW": return "تعادل";
+            // The shootout's own lines. Shootout.Line reaches Word(), so a line with no
+            // entry here lands in English in the middle of the screen, which is exactly
+            // what the first photograph of the shootout caught.
+            case "GOAL": return "هدف";
+            case "THEY SCORE": return "الخصم سجل";
+            case "WIDE": return "بره";
+            case "SAVED": return "تصدّت";
+            case "THEY MISS": return "الخصم ضيّع";
+            case "YOU WIN": return "كسبت";
+            case "THEY WIN": return "خسرت";
+            case "drag where you want it": return "اسحب ناحية اللي عايزه";
+            case "they take theirs": return "هم بياخدوا دورهم";
 
         }
         // Everything the player reads is Arabic. He asked for all of it and for no
@@ -972,6 +988,16 @@ public class Hud : MonoBehaviour
         // English, so a new label shows up as Latin in a frame rather than as an
         // empty box, and the frame is the check.
         return en;
+    }
+
+    // The end-of-shootout sub line is built from the score, so it cannot be one entry in
+    // the table: "penalties 3 - 2   sudden death" is assembled in Arabic here instead.
+    static string SubText(string s)
+    {
+        const string key = "penalties ";
+        if (s != null && s.StartsWith(key))
+            return "ركلات الترجيح " + s.Substring(key.Length).Replace("sudden death", "الموت المفاجئ");
+        return Word(s);
     }
 
     static bool loggedArabicTest;
@@ -1632,7 +1658,7 @@ public class Hud : MonoBehaviour
             // miss all read in the same place instead of landing on the keeper.
             ArabicLine(new Rect(0f, h * 0.235f, w, h * 0.18f), Word(s.Line), Px(76f, h), new Color(1f, 0.88f, 0.22f), TextAnchor.MiddleCenter, true);
         else if (!string.IsNullOrEmpty(s.Sub))
-            Tracked(new Rect(0f, h * 0.196f, w, h * 0.05f), s.Sub, Px(17f, h),
+            Tracked(new Rect(0f, h * 0.196f, w, h * 0.05f), SubText(s.Sub), Px(17f, h),
                     new Color(0.86f, 0.91f, 0.97f), Px(1.8f, h), TextAnchor.MiddleCenter, false);
 
         DrawJoystick(w, h);
