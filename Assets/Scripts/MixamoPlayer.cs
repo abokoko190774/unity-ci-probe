@@ -86,6 +86,10 @@ public class MixamoPlayer : MonoBehaviour
     float runPhase;
     float runAmp;
     bool running;
+    // What the swing actually applied this frame, and where his toes ended up. Read by the
+    // CI lens so the picture and the number beside it are the same frame.
+    float runThighR, runThighL, runKneeR, runKneeL;
+    Transform toeR, toeL;
     bool swingWasOn;
     Transform[] swingBones;
     Quaternion[] swingRest;
@@ -169,6 +173,8 @@ public class MixamoPlayer : MonoBehaviour
         if (anim != null && anim.isHuman)
         {
             probeBone = anim.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            toeR = anim.GetBoneTransform(HumanBodyBones.RightToe);
+            toeL = anim.GetBoneTransform(HumanBodyBones.LeftToe);
             // The clips carry about nineteen degrees of thigh swing, which is a shuffle. A
             // jog swings thirty-five to forty. The rest pose of each limb is recorded here
             // so the swing can be widened by scaling the deviation from it, rather than by
@@ -216,19 +222,44 @@ public class MixamoPlayer : MonoBehaviour
                 for (int i = 0; i < armBones.Length; i++) if (armBones[i] != null) armBones[i].localRotation = armRest[i];
                 swingWasOn = false;
             }
+            runThighR = runThighL = runKneeR = runKneeL = 0f;
             return;
         }
         swingWasOn = true;
         float s = Mathf.Sin(runPhase);
         float a = runAmp;
-        // Thighs opposite each other, the knee folding under on the forward swing and
-        // extending behind on the back one, arms opposite the legs at a bit over half.
-        if (swingBones[0] != null) swingBones[0].localRotation = swingRest[0] * Quaternion.AngleAxis(a * s, Vector3.right);
-        if (swingBones[1] != null) swingBones[1].localRotation = swingRest[1] * Quaternion.AngleAxis(-a * s, Vector3.right);
-        if (swingBones[2] != null) swingBones[2].localRotation = swingRest[2] * Quaternion.AngleAxis(-Mathf.Max(0f, s) * a * 1.1f, Vector3.right);
-        if (swingBones[3] != null) swingBones[3].localRotation = swingRest[3] * Quaternion.AngleAxis(-Mathf.Max(0f, -s) * a * 1.1f, Vector3.right);
+        // Two legs scissoring on locked knees is a lunge, not a run: at the extreme of the
+        // swing both knees were nearly straight, and the owner read the result as a split.
+        // The thigh arc is forty degrees at full pace, and the knee now folds through the
+        // swing - most at mid-swing, nearly straight at the push - so the leg reaching
+        // forward is bent and the leg behind is not a straight line drawn back.
+        float kAmp = a * 1.5f;
+        float flexR = kAmp * (0.5f + 0.5f * Mathf.Cos(runPhase - 0.3f));
+        float flexL = kAmp * (0.5f + 0.5f * Mathf.Cos(runPhase + Mathf.PI - 0.3f));
+        runThighR = a * s;
+        runThighL = -a * s;
+        runKneeR = -flexR;
+        runKneeL = -flexL;
+        if (swingBones[0] != null) swingBones[0].localRotation = swingRest[0] * Quaternion.AngleAxis(runThighR, Vector3.right);
+        if (swingBones[1] != null) swingBones[1].localRotation = swingRest[1] * Quaternion.AngleAxis(runThighL, Vector3.right);
+        if (swingBones[2] != null) swingBones[2].localRotation = swingRest[2] * Quaternion.AngleAxis(runKneeR, Vector3.right);
+        if (swingBones[3] != null) swingBones[3].localRotation = swingRest[3] * Quaternion.AngleAxis(runKneeL, Vector3.right);
         if (armBones[0] != null) armBones[0].localRotation = armRest[0] * Quaternion.AngleAxis(-a * 0.6f * s, Vector3.right);
         if (armBones[1] != null) armBones[1].localRotation = armRest[1] * Quaternion.AngleAxis(a * 0.6f * s, Vector3.right);
+    }
+
+    // One frame of the swing, as the numbers the swing used plus where the toes are. A
+    // still cannot say what the amplitude is; this can, and the two together are the
+    // claim.
+    public string RunSample()
+    {
+        string fr = toeR != null ? toeR.position.y.ToString("F2") : "na";
+        string fl = toeL != null ? toeL.position.y.ToString("F2") : "na";
+        return "running=" + (running ? 1 : 0) + " phase=" + runPhase.ToString("F2") +
+               " amp=" + runAmp.ToString("F1") +
+               " thighR=" + runThighR.ToString("F0") + " thighL=" + runThighL.ToString("F0") +
+               " kneeR=" + runKneeR.ToString("F0") + " kneeL=" + runKneeL.ToString("F0") +
+               " toeR_y=" + fr + " toeL_y=" + fl;
     }
 
     // A soft dark blob under the feet. The realtime shadow is configured, but a
@@ -463,7 +494,9 @@ public class MixamoPlayer : MonoBehaviour
             float sp = pc.PlanarSpeed();
             if (sp > 0.7f) runPhase += dt * Mathf.Lerp(6.5f, 11f, Mathf.InverseLerp(0.7f, 7.5f, sp));
             else runPhase = 0f;
-            runAmp = Mathf.Lerp(15f, 24f, Mathf.InverseLerp(0.7f, 7.5f, sp));
+            // Forty degrees of thigh arc at top pace. The clip alone carries nineteen, which
+            // is a shuffle; fifty was past a jog and read as a lunge.
+            runAmp = Mathf.Lerp(14f, 20f, Mathf.InverseLerp(0.7f, 7.5f, sp));
             running = sp > 0.7f;
         }
         boneLog -= dt;

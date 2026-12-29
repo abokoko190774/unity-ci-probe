@@ -1885,6 +1885,11 @@ public class GameBootstrap : MonoBehaviour
         // the game; it only decides what is in front of the camera for one screenshot.
 
         Debug.Log("MATCH_START");
+        // A CI lens, gated on the intent extra "runcam": three frames of one running man a
+        // tenth of a second apart from a lens beside him. It moves the camera and presses
+        // the shutter; nothing else in the game changes, and the shipped game never sets
+        // the extra.
+        if (IntentFlag("runcam")) RunCam.Attach(cam, home);
         // The floor colour is judged by a number, not by an opinion about a frame.
         StartCoroutine(PitchProbe());
     }
