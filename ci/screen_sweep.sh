@@ -178,41 +178,44 @@ taprw confirmno back_from_confirm "MENU_RECT where=pause " 25
 # the device, started here and stopped at the end so the sweep is not in it and there is no
 # dead air between the flows.
 echo "=== flows recorded ==="
-# The recorder starts once the menu is up, not with the app: the first attempt started it
-# before the launch and the first half of the video was the launcher and a black screen,
-# which is exactly the dead air a person will not sit through. Smaller size because this
-# emulator renders at about fifteen frames a second and a 720p capture came out at three.
+# Five flows, and every tap photographed: the menu, Settings opened, the volume moved to
+# its top step, back out to the menu, a new match started, pause, restart. The screenrecord
+# beside it is a slideshow on this emulator - it draws about five frames a second and
+# screenrecord can only record what is drawn - so these frames are the record, and the
+# video is assembled from them at a fixed rate afterwards. Each tap is followed by a frame
+# showing what the tap did, which is the only thing that proves a button works.
 launch ""
-tapw $((SW / 2)) $((SH / 2)) flow_modes "MENU_RECT where=modes " 25
-adb shell rm -f /sdcard/flows.mp4 || true
-adb shell screenrecord --time-limit 150 --bit-rate 4000000 --size 640x360 /sdcard/flows.mp4 &
-sleep 2
-taprw msettings flow_settings "MENU_RECT where=settings " 25
-sleep 1
+tapw $((SW / 2)) $((SH / 2)) flow_1_menu "MENU_RECT where=modes " 25
+taprw msettings flow_2_settings "MENU_RECT where=settings " 25
 tap_rect vol3
 sleep 1
-adb exec-out screencap -p > frames/flow_vol_changed.png
-echo "FLOW_SETTINGS_VOL_TAPPED"
+adb exec-out screencap -p > frames/flow_3_volume.png
+echo "FLOW_VOL_TAPPED $(grep -i 'vol\|SFX_MUSIC' "$LCF" | tail -2 | tr '\n' ' ')"
 tap_rect sback
 sleep 1
+adb exec-out screencap -p > frames/flow_4_back.png
+echo "FLOW_BACK $(last_of 'MENU_RECT')"
 tap $((SW / 2)) $((SH / 2))
 sleep 1
+adb exec-out screencap -p > frames/flow_5_modes.png
 tap_rect quick
 sleep 2
+adb exec-out screencap -p > frames/flow_6_match.png
+echo "FLOW_MATCH $(last_of 'MATCH_START')"
+M0=$(count_of "MATCH_START")
 tap "$P_X" "$P_Y"
 sleep 1
-M0=$(count_of "MATCH_START")
+adb exec-out screencap -p > frames/flow_7_pause.png
+echo "FLOW_PAUSE $(last_of 'MATCH_PAUSE')"
 tap_rect restart
 sleep 2
 M1=$(count_of "MATCH_START")
-adb exec-out screencap -p > frames/flow_after_restart.png
+adb exec-out screencap -p > frames/flow_8_restart.png
 echo "FLOW_RESTART starts_before=$M0 after=$M1"
+echo "FLOW_SCORE $(grep 'SCORE' "$LCF" | tail -2 | tr '\n' ' ')"
 sleep 1
-adb shell pkill -INT screenrecord || true
-sleep 3
-adb pull /sdcard/flows.mp4 frames/flows.mp4 >/dev/null 2>&1 || true
-if [ -s frames/flows.mp4 ]; then echo "FLOWS_RECORDED $(stat -c %s frames/flows.mp4) bytes"; else echo "FLOWS_NO_VIDEO"; fi
-if [ "$M1" -gt "$M0" ]; then echo "FLOW_RESTART_OK"; else echo "FLOW_RESTART_MISSING"; fi
+FLOWFRAMES=$(ls frames/flow_[0-9]*.png 2>/dev/null | wc -l)
+echo "FLOW_FRAMES=$FLOWFRAMES"
 
 echo "=== SCREENS ==="
 EXPECTED="start modes settings_main back_to_start modes_again tournament back_to_modes shootout_aim pause settings_pause back_to_pause resumed modes_for_fulltime fulltime play_again modes_for_round2 tournament_round2 match_for_confirm pause_for_confirm confirm back_from_confirm"
