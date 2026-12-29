@@ -567,16 +567,18 @@ public class Shootout : MonoBehaviour
     {
         Vector3 b = g.ball.position;
         float z;
+        // It puts the ball where a player puts it - at the corner, inside the same clamp the
+        // player's drag is held to - so that what it converts is what a player converts
+        // against the same keeper, and not a number of its own. Its aim is never given
+        // anything the player is refused, and the keeper who faces it is the keeper who
+        // faces him: same read, same error, same drawn reach.
         if (Random.value < 0.90f)
         {
-            // A placed penalty, out where a dive has to go for it. The share and the range
-            // are set so its conversion stays near a third now that the keeper's dive is
-            // longer than it was: 27 percent in the sim, against 10 with the old spread.
-            z = (Random.value < 0.5f ? -1f : 1f) * Random.Range(2.0f, AimHalf);
+            z = (Random.value < 0.5f ? -1f : 1f) * Random.Range(2.9f, 3.0f);
         }
         else
         {
-            z = Random.Range(-0.9f, 0.9f);
+            z = (Random.value < 0.5f ? -1f : 1f) * Random.Range(0.4f, 1.4f);
         }
         Vector3 target = new Vector3(-GameBootstrap.GoalLineX - 0.4f, 0.45f, z);
         Vector3 dir = (target - b).normalized;
