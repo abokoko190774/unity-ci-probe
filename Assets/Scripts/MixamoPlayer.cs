@@ -83,6 +83,10 @@ public class MixamoPlayer : MonoBehaviour
     // curves and the fault is in the asset rather than in the playback.
     float locoPhase;
     float boneLog = 0.2f;
+    Transform[] swingBones;
+    Quaternion[] swingRest;
+    Transform[] armBones;
+    Quaternion[] armRest;
     // One bone, watched directly. A playable time that advances while the pose does
     // not is a clip with no motion; a bone that moves is a body that moves, whatever
     // the numbers say. This is the fact the player actually reported.
@@ -159,7 +163,41 @@ public class MixamoPlayer : MonoBehaviour
         anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         BuildGraph();
         if (anim != null && anim.isHuman)
+        {
             probeBone = anim.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            // The clips carry about nineteen degrees of thigh swing, which is a shuffle. A
+            // jog swings thirty-five to forty. The rest pose of each limb is recorded here
+            // so the swing can be widened by scaling the deviation from it, rather than by
+            // authoring anything: legs double, arms by 1.6, which keeps the arms opposite
+            // the legs and roughly half their amplitude.
+            swingBones = new Transform[]
+            {
+                anim.GetBoneTransform(HumanBodyBones.RightUpperLeg),
+                anim.GetBoneTransform(HumanBodyBones.LeftUpperLeg),
+                anim.GetBoneTransform(HumanBodyBones.RightLowerLeg),
+                anim.GetBoneTransform(HumanBodyBones.LeftLowerLeg)
+            };
+            swingRest = new Quaternion[swingBones.Length];
+            for (int i = 0; i < swingBones.Length; i++)
+                swingRest[i] = swingBones[i] != null ? swingBones[i].localRotation : Quaternion.identity;
+            armBones = new Transform[]
+            {
+                anim.GetBoneTransform(HumanBodyBones.RightUpperArm),
+                anim.GetBoneTransform(HumanBodyBones.LeftUpperArm)
+            };
+            armRest = new Quaternion[armBones.Length];
+            for (int i = 0; i < armBones.Length; i++)
+                armRest[i] = armBones[i] != null ? armBones[i].localRotation : Quaternion.identity;
+        }
+    }
+
+    // Scale a limb's deviation from its rest pose. Quaternion.Slerp from identity to the
+    // delta is the delta's angle multiplied by the factor, which is exactly a wider swing.
+    static void Widen(Transform b, Quaternion rest, float k)
+    {
+        if (b == null) return;
+        Quaternion delta = Quaternion.Inverse(rest) * b.localRotation;
+        b.localRotation = rest * Quaternion.Slerp(Quaternion.identity, delta, k);
     }
 
     // A soft dark blob under the feet. The realtime shadow is configured, but a
@@ -392,6 +430,13 @@ public class MixamoPlayer : MonoBehaviour
             locoPhase += dt * rate;
             if (locoPhase > clips[want].length) locoPhase -= clips[want].length;
             clips[want].SampleAnimation(modelRoot, locoPhase);
+            // Widen the swing after the clip has been applied, so the clip stays the source
+            // of the pose and this only amplifies it.
+            float k = want == 2 ? 2.2f : 2.0f;
+            if (swingBones != null)
+                for (int i = 0; i < swingBones.Length; i++) Widen(swingBones[i], swingRest[i], k);
+            if (armBones != null)
+                for (int i = 0; i < armBones.Length; i++) Widen(armBones[i], armRest[i], 1.6f);
         }
         boneLog -= dt;
         if (boneLog <= 0f && probeBone != null)

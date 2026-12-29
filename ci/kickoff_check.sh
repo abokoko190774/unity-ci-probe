@@ -142,6 +142,12 @@ echo "KICKOFF_T0 $(last_of 'CLUMP t=')"
 sleep 10
 shot "kickoff_t10"
 echo "KICKOFF_T10 $(last_of 'CLUMP t=')"
+# Two frames of the same running man a fraction of a second apart. A screencap takes about
+# a third of a second on this emulator, which is a third of a jog cycle, so consecutive
+# captures land on different leg positions if the legs are moving at all.
+shot "run_a"
+shot "run_b"
+shot "run_c"
 sleep 20
 shot "kickoff_t30"
 echo "KICKOFF_T30 $(last_of 'CLUMP t=')"
