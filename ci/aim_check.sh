@@ -173,10 +173,21 @@ start_stream
 launch ""
 
 echo "== into the shootout"
+# The mode menu's rects are logged when the menu draws, which is after the boot, not with
+# it. Tapping a rect before its line exists is NO_RECT and the run ends with nothing
+# measured: that is what the first attempt at this run did.
 tap $((SW / 2)) $((SH / 2))
-sleep 2
+wait_rect() {
+  local id=$1 i=0
+  while [ "$i" -lt 120 ]; do
+    if grep -q "MENU_RECT.* id=$id " "$LCF" 2>/dev/null; then return 0; fi
+    sleep 0.5; i=$((i + 1))
+  done
+  return 1
+}
+wait_rect shootout || { echo "NO_MODES_MENU"; echo "AIM_CHECK_FAILED"; exit 1; }
+echo "MODES_MENU_DRAWN"
 tap_rect shootout
-sleep 2
 wait_aim 1 || { echo "AIM_NEVER_ASKED"; echo "AIM_CHECK_FAILED"; exit 1; }
 echo "SHOOTOUT_AT_AIM=1"
 shot "1_aim"
