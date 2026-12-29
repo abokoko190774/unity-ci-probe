@@ -1658,7 +1658,11 @@ public class Hud : MonoBehaviour
             // miss all read in the same place instead of landing on the keeper.
             ArabicLine(new Rect(0f, h * 0.235f, w, h * 0.18f), Word(s.Line), Px(76f, h), new Color(1f, 0.88f, 0.22f), TextAnchor.MiddleCenter, true);
         else if (!string.IsNullOrEmpty(s.Sub))
-            Tracked(new Rect(0f, h * 0.196f, w, h * 0.05f), SubText(s.Sub), Px(17f, h),
+            // Anchored to the goal, not to the score panel. At 0.196h the instruction sat
+            // in the dead band under the panel with nothing under it, and read as a caption
+            // floating in the dark; here it sits on the crossbar line, where the player is
+            // already looking, and at the same height the result word lands on.
+            Tracked(new Rect(0f, h * 0.305f, w, h * 0.05f), SubText(s.Sub), Px(17f, h),
                     new Color(0.86f, 0.91f, 0.97f), Px(1.8f, h), TextAnchor.MiddleCenter, false);
 
         DrawJoystick(w, h);
