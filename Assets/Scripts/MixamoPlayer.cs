@@ -83,6 +83,10 @@ public class MixamoPlayer : MonoBehaviour
     // curves and the fault is in the asset rather than in the playback.
     float locoPhase;
     float boneLog = 0.2f;
+    float runPhase;
+    float runAmp;
+    bool running;
+    bool swingWasOn;
     Transform[] swingBones;
     Quaternion[] swingRest;
     Transform[] armBones;
@@ -191,13 +195,40 @@ public class MixamoPlayer : MonoBehaviour
         }
     }
 
-    // Scale a limb's deviation from its rest pose. Quaternion.Slerp from identity to the
-    // delta is the delta's angle multiplied by the factor, which is exactly a wider swing.
-    static void Widen(Transform b, Quaternion rest, float k)
+    // A stride, put on top of the clip's pose rather than instead of it.
+    //
+    // Two things were wrong in turn. The graph played the clip with its time advancing but
+    // the pose never changed - the right thigh read one value on seventeen of nineteen
+    // samples - so the men slid. Sampling the clip straight onto the model did move the
+    // bones, but it applies the clip in the clip's own space, and the men came out lying
+    // down: a moving skeleton in a broken pose is worse than a still one in a good pose.
+    // So the graph keeps the pose and this swings the limbs on top of it, which is the crude
+    // two-frame run the owner asked for - legs alternating, arms opposite - rather than a
+    // locomotion blend tree.
+    void Swing()
     {
-        if (b == null) return;
-        Quaternion delta = Quaternion.Inverse(rest) * b.localRotation;
-        b.localRotation = rest * Quaternion.Slerp(Quaternion.identity, delta, k);
+        if (swingBones == null || armBones == null) return;
+        if (!running)
+        {
+            if (swingWasOn)
+            {
+                for (int i = 0; i < swingBones.Length; i++) if (swingBones[i] != null) swingBones[i].localRotation = swingRest[i];
+                for (int i = 0; i < armBones.Length; i++) if (armBones[i] != null) armBones[i].localRotation = armRest[i];
+                swingWasOn = false;
+            }
+            return;
+        }
+        swingWasOn = true;
+        float s = Mathf.Sin(runPhase);
+        float a = runAmp;
+        // Thighs opposite each other, the knee folding under on the forward swing and
+        // extending behind on the back one, arms opposite the legs at a bit over half.
+        if (swingBones[0] != null) swingBones[0].localRotation = swingRest[0] * Quaternion.AngleAxis(a * s, Vector3.right);
+        if (swingBones[1] != null) swingBones[1].localRotation = swingRest[1] * Quaternion.AngleAxis(-a * s, Vector3.right);
+        if (swingBones[2] != null) swingBones[2].localRotation = swingRest[2] * Quaternion.AngleAxis(-Mathf.Max(0f, s) * a * 1.1f, Vector3.right);
+        if (swingBones[3] != null) swingBones[3].localRotation = swingRest[3] * Quaternion.AngleAxis(-Mathf.Max(0f, -s) * a * 1.1f, Vector3.right);
+        if (armBones[0] != null) armBones[0].localRotation = armRest[0] * Quaternion.AngleAxis(-a * 0.6f * s, Vector3.right);
+        if (armBones[1] != null) armBones[1].localRotation = armRest[1] * Quaternion.AngleAxis(a * 0.6f * s, Vector3.right);
     }
 
     // A soft dark blob under the feet. The realtime shadow is configured, but a
@@ -357,6 +388,9 @@ public class MixamoPlayer : MonoBehaviour
     void LateUpdate()
     {
         if (modelRoot == null) return;
+        // After the graph has written the pose for this frame, and before the dive pose,
+        // which is a pose on the root rather than on the limbs.
+        Swing();
         float a = Mathf.Clamp01(diveAmount);
         if (a <= 0.001f)
         {
@@ -422,21 +456,15 @@ public class MixamoPlayer : MonoBehaviour
                 plays[want].SetSpeed(Mathf.Clamp(speed / nominal, 0.65f, 1.5f));
             }
         }
-        // Sample the locomotion clip straight onto the model. The graph keeps the one-shot
-        // actions (kick, jump, victory) because those are short and have always worked.
-        if (want <= 2 && modelRoot != null && clips[want] != null && clips[want].length > 0.05f)
+        // The clip's own time, for the procedural swing below: the graph holds the pose and
+        // this decides how far through a stride he is.
+        if (pc != null)
         {
-            float rate = want == 2 ? 1.55f : 1.0f;
-            locoPhase += dt * rate;
-            if (locoPhase > clips[want].length) locoPhase -= clips[want].length;
-            clips[want].SampleAnimation(modelRoot, locoPhase);
-            // Widen the swing after the clip has been applied, so the clip stays the source
-            // of the pose and this only amplifies it.
-            float k = want == 2 ? 2.2f : 2.0f;
-            if (swingBones != null)
-                for (int i = 0; i < swingBones.Length; i++) Widen(swingBones[i], swingRest[i], k);
-            if (armBones != null)
-                for (int i = 0; i < armBones.Length; i++) Widen(armBones[i], armRest[i], 1.6f);
+            float sp = pc.PlanarSpeed();
+            if (sp > 0.7f) runPhase += dt * Mathf.Lerp(6.5f, 11f, Mathf.InverseLerp(0.7f, 7.5f, sp));
+            else runPhase = 0f;
+            runAmp = Mathf.Lerp(15f, 24f, Mathf.InverseLerp(0.7f, 7.5f, sp));
+            running = sp > 0.7f;
         }
         boneLog -= dt;
         if (boneLog <= 0f && probeBone != null)
@@ -452,10 +480,7 @@ public class MixamoPlayer : MonoBehaviour
             if (!plays[i].IsValid()) continue;
             float target = i == want ? 1f : 0f;
             weight[i] = Mathf.MoveTowards(weight[i], target, dt * (action >= 0 ? 10f : 6f));
-            // Locomotion comes from the sampled clip, so the graph carries no weight there:
-            // two sources writing the same bones is how a run cycle gets averaged into a
-            // shuffle.
-            mixer.SetInputWeight(i, i <= 2 ? 0f : weight[i]);
+            mixer.SetInputWeight(i, weight[i]);
         }
 
         // The diagnostic. One man, once a second: what clip he is on, what time that
