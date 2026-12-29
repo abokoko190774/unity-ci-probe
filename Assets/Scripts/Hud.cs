@@ -1438,7 +1438,7 @@ public class Hud : MonoBehaviour
 
     void DrawStartScreen(GameBootstrap g, float w, float h)
     {
-        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.62f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.45f));
 
         Rect card = MenuCardRect(w, h);
         CardBody(card);
@@ -1539,7 +1539,7 @@ public class Hud : MonoBehaviour
             loggedPauseMenu = true;
             Debug.Log("PAUSE_MENU items=resume,restart,settings,newgame,exit");
         }
-        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.72f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.55f));
 
         // The confirmation replaces the pause menu rather than sitting on top of it.
         // Drawn over the pause card at 0.80 dim, the five pause buttons showed through
@@ -1577,10 +1577,11 @@ public class Hud : MonoBehaviour
             float chipY = chipRow.y;
             Rect you = new Rect(card.x + card.width * 0.10f, chipY, chipH * 1.5f, chipH);
             Rect cpu = new Rect(card.x + card.width * 0.90f - chipH * 1.5f, chipY, chipH * 1.5f, chipH);
-            Ui.Nine(Ui.PillRed, you, Ui.PillBorder, Ui.PillPad);
-            Ui.Nine(Ui.PillDark, cpu, Ui.PillBorder, Ui.PillPad);
-            ArabicLine(you, Word("YOU"), Px(17f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
-            ArabicLine(cpu, Word("CPU"), Px(17f, h), Ui.GoldDim(0.80f), TextAnchor.MiddleCenter, true);
+            // Plain labels, the way the result screen draws the same two words. The pills
+            // made you red and the opponent dark for a reason the player never sees, and
+            // the two screens disagreed about words that mean the same thing.
+            ArabicLine(you, Word("YOU"), Px(21f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+            ArabicLine(cpu, Word("CPU"), Px(21f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
             Shadow(new Rect(card.x, chipY, card.width, chipH), g.playerScore + "  -  " + g.opponentScore,
                    Px(40f, h), Ui.Cream, TextAnchor.MiddleCenter, true);
 
@@ -1656,7 +1657,7 @@ public class Hud : MonoBehaviour
 
     void DrawFullTime(GameBootstrap g, float w, float h)
     {
-        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.72f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.55f));
 
         Rect card = FullTimeCardRect(w, h);
         CardBody(card);
@@ -1734,7 +1735,7 @@ public class Hud : MonoBehaviour
 
     void DrawModeMenu(GameBootstrap g, float w, float h)
     {
-        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.80f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.72f));
 
         // The same card geometry the start screen uses: an earlier version drew a
         // wider card here and left a vertical seam where the nine-slice's border
@@ -1785,7 +1786,7 @@ public class Hud : MonoBehaviour
             Debug.Log("TOURNAMENT_SCREEN rounds=" + Progress.Rounds + " round=" + Progress.Round +
                       " best=" + Progress.BestRound);
         }
-        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.84f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.78f));
 
         Rect card = MenuCardRect(w, h);
         CardBody(card);
@@ -1834,7 +1835,7 @@ public class Hud : MonoBehaviour
 
     void DrawSettings(float w, float h)
     {
-        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.84f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.78f));
 
         Rect card = MenuCardRect(w, h);
         CardBody(card);
