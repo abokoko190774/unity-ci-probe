@@ -63,14 +63,35 @@ public class RunCam : MonoBehaviour
         // Let the lens settle on him first: a camera that has just jumped across the pitch
         // frames the first capture with the man half out of shot.
         yield return new WaitForSeconds(0.7f);
-        for (int i = 0; i < 3; i++)
+        // Hold the burst until he is running, and throw the burst away if he stops in the
+        // middle of it. The kickoff sends every man to a slot and stops him there, and one
+        // run caught exactly that: one running frame and two of the same man standing
+        // still, which cannot show a stride.
+        for (int attempt = 0; attempt < 8; attempt++)
         {
-            yield return new WaitForEndOfFrame();
-            Shoot(i);
-            if (i < 2) yield return new WaitForSeconds(0.1f);
+            if (Rb.GetVelocity(target.GetComponent<Rigidbody>()).magnitude < 3f)
+            {
+                yield return new WaitForSeconds(0.25f);
+                continue;
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                yield return new WaitForEndOfFrame();
+                Shoot(i);
+                if (i < 2) yield return new WaitForSeconds(0.1f);
+            }
+            float end = Rb.GetVelocity(target.GetComponent<Rigidbody>()).magnitude;
+            if (end >= 3f)
+            {
+                Done = true;
+                Debug.Log("RUNCAM_DONE frames=" + shots + " attempt=" + attempt + " dir=" + dir);
+                yield break;
+            }
+            Debug.Log("RUNCAM_BURST_LOST speed_end=" + end.ToString("F2") + " attempt=" + attempt);
+            shots = 0;
         }
         Done = true;
-        Debug.Log("RUNCAM_DONE frames=" + shots + " dir=" + dir);
+        Debug.Log("RUNCAM_NO_BURST dir=" + dir);
     }
 
     void Shoot(int i)
