@@ -1407,8 +1407,12 @@ public class Hud : MonoBehaviour
         // and four plates across the middle of the frame, and the only thing
         // saying which man was yours was the ring under his feet. The plate is
         // the team marker now: if a man is named, he is yours.
+        // Only the man you are. Naming the whole team put three or four gold words on the
+        // grass at once, and over a dark pitch at match size they read as text drawn on the
+        // surface rather than as labels on men - the owner circled them in a frame and he
+        // was right. One name, on the player whose name you actually need, and the pitch
+        // carries no type.
         if (g.active != null) LabelPlayer(g.active, cam, w, h, taken, true);
-        LabelTeam(g.home, cam, w, h, taken);
     }
 
     void LabelTeam(PlayerController[] team, Camera cam, float w, float h, List<Rect> taken)

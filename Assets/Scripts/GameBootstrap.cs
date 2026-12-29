@@ -68,6 +68,7 @@ public class GameBootstrap : MonoBehaviour
     public static Material RingMat;
     PhysicsMaterial ballPhys, groundPhys, netPhys, wallPhys;
 
+    float clumpTimer;
     float diagTimer;
     float speedsTimer;
     bool restLogged;
@@ -2425,8 +2426,50 @@ public class GameBootstrap : MonoBehaviour
         return new Color(rs[m], gs[m], bs[m]);
     }
 
+    // How spread out each team is, as a number rather than an opinion. A queue beside the
+    // ball is a small number and a shape is a large one, so this is the measurement that
+    // says whether the clump was a formation that never spread or men converging on one
+    // target: it is the same number at kickoff either way, and what it does at ten seconds
+    // and at thirty is the difference.
+    float Spread(PlayerController[] team)
+    {
+        float best = 0f;
+        for (int i = 0; i < team.Length; i++)
+        {
+            if (team[i] == null || IsKeeperSlot(i)) continue;
+            for (int j = i + 1; j < team.Length; j++)
+            {
+                if (team[j] == null || IsKeeperSlot(j)) continue;
+                float d = Flat(team[i].transform.position - team[j].transform.position);
+                if (d > best) best = d;
+            }
+        }
+        return best;
+    }
+
+    int NearBall(PlayerController[] team)
+    {
+        int n = 0;
+        for (int i = 0; i < team.Length; i++)
+        {
+            if (team[i] == null || IsKeeperSlot(i)) continue;
+            if (Flat(team[i].transform.position - ball.position) < 3f) n++;
+        }
+        return n;
+    }
+
     void Diag(float dt)
     {
+        clumpTimer -= dt;
+        if (clumpTimer <= 0f)
+        {
+            clumpTimer = 1f;
+            if (home != null && away != null && ball != null)
+                Debug.Log("CLUMP t=" + Time.time.ToString("F1") +
+                          " homeSpread=" + Spread(home).ToString("F1") +
+                          " awaySpread=" + Spread(away).ToString("F1") +
+                          " homeNearBall=" + NearBall(home) + " awayNearBall=" + NearBall(away));
+        }
         diagTimer -= dt;
         if (diagTimer > 0f) return;
         diagTimer = 0.2f;

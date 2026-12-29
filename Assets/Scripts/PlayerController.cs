@@ -164,9 +164,13 @@ public class PlayerController : MonoBehaviour
                 }
                 else
                 {
-                    // Support run: push up ahead of the ball on the far side.
-                    target = Mathf.Clamp(game.ball.position.x - 4.5f, -GameBootstrap.GoalLineX + 1f, GameBootstrap.GoalLineX - 1f);
-                    tz = game.ball.position.z > 0f ? -4.2f : 4.2f;
+                    // Hold the shape. This used to send every non-chaser to the same two
+                    // points - the ball's x minus 4.5, and a lane 4.2 the far side of the
+                    // ball - so six men shared two targets and the team drew itself as a
+                    // queue beside the ball. Each slot already owns a depth and a lane;
+                    // this is the branch that was not using them.
+                    target = ai ? game.AwaySlotX(slot) : game.HomeSlotX(slot);
+                    tz = LaneTargetZ(false);
                 }
                 float dx = target - transform.position.x;
                 if (Mathf.Abs(dx) > 0.25f) vx = Mathf.Sign(dx) * AiPace;
@@ -239,8 +243,10 @@ public class PlayerController : MonoBehaviour
                 }
                 else
                 {
-                    target = Mathf.Clamp(game.ball.position.x + 4.5f, -GameBootstrap.GoalLineX + 1f, GameBootstrap.GoalLineX - 1f);
-                    tz = game.ball.position.z > 0f ? -4.2f : 4.2f;
+                    // The same shape for the men who are not the human's: his team mates
+                    // hold their own lanes instead of stacking behind the ball.
+                    target = game.HomeSlotX(slot);
+                    tz = LaneTargetZ(false);
                 }
                 float dx = target - transform.position.x;
                 if (Mathf.Abs(dx) > 0.35f) vx = Mathf.Sign(dx) * AiPace * 0.9f;
