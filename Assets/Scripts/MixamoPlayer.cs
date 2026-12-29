@@ -182,8 +182,13 @@ public class MixamoPlayer : MonoBehaviour
         if (anim != null && anim.isHuman)
         {
             probeBone = anim.GetBoneTransform(HumanBodyBones.RightUpperLeg);
-            toeR = anim.GetBoneTransform(HumanBodyBones.RightToe);
-            toeL = anim.GetBoneTransform(HumanBodyBones.LeftToe);
+            // The lowest point on the body is the toe, and this editor's HumanBodyBones has
+            // no toe member: it is taken off the foot, which does exist, so the check for a
+            // foot under the turf has a bone to read either way.
+            Transform footR = anim.GetBoneTransform(HumanBodyBones.RightFoot);
+            Transform footL = anim.GetBoneTransform(HumanBodyBones.LeftFoot);
+            toeR = footR != null && footR.childCount > 0 ? footR.GetChild(0) : footR;
+            toeL = footL != null && footL.childCount > 0 ? footL.GetChild(0) : footL;
             headBone = anim.GetBoneTransform(HumanBodyBones.Head);
             hipsBone = anim.GetBoneTransform(HumanBodyBones.Hips);
             // The clips carry about nineteen degrees of thigh swing, which is a shuffle. A
