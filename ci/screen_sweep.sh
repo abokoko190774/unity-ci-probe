@@ -178,11 +178,15 @@ taprw confirmno back_from_confirm "MENU_RECT where=pause " 25
 # the device, started here and stopped at the end so the sweep is not in it and there is no
 # dead air between the flows.
 echo "=== flows recorded ==="
-adb shell rm -f /sdcard/flows.mp4 || true
-adb shell screenrecord --time-limit 150 --bit-rate 6000000 --size 1280x720 /sdcard/flows.mp4 &
-sleep 2
+# The recorder starts once the menu is up, not with the app: the first attempt started it
+# before the launch and the first half of the video was the launcher and a black screen,
+# which is exactly the dead air a person will not sit through. Smaller size because this
+# emulator renders at about fifteen frames a second and a 720p capture came out at three.
 launch ""
 tapw $((SW / 2)) $((SH / 2)) flow_modes "MENU_RECT where=modes " 25
+adb shell rm -f /sdcard/flows.mp4 || true
+adb shell screenrecord --time-limit 150 --bit-rate 4000000 --size 640x360 /sdcard/flows.mp4 &
+sleep 2
 taprw msettings flow_settings "MENU_RECT where=settings " 25
 sleep 1
 tap_rect vol3
