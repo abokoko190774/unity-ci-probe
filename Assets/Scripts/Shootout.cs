@@ -600,7 +600,11 @@ public class Shootout : MonoBehaviour
         // Distance still to travel, not "how far past the line the ball starts":
         // the sign was inverted here, so on their penalties our keeper read the
         // shot backwards and dived away from it.
-        float t = (GameBootstrap.GoalLineX - Mathf.Abs(b.x)) / Mathf.Max(0.1f, Mathf.Abs(dir.x * ShotSpeed));
+        // Where it passes OUR keeper, not where it would cross the goal line. He stands at
+        // 11.9 and the line is at 20, so a target computed at the line sends him eight
+        // metres past the ball: on the device he reached 2.87 at a shot that passed him at
+        // about 1.26 and it went in, which read as a keeper who could not save anything.
+        float t = (Mathf.Abs(keeper.position.x) - Mathf.Abs(b.x)) / Mathf.Max(0.1f, Mathf.Abs(dir.x * ShotSpeed));
         float shotLine = b.z + dir.z * ShotSpeed * t;
         // The same keeper, with the same imperfect read and the same spread of dive, or
         // their penalties are the only ones that can be missed.
