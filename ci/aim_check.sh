@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+# A driver whose only job is to answer one question: when a finger drags to a corner,
+# does the ball go where the finger went, and does the keeper move toward it?
+#
+# It is the behaviour twin of screen_sweep.sh. The sweep walks screens; this walks one
+# behaviour and writes a marker for each thing it claims, so a green line here means the
+# drag was measured, not that the code that should do it looks right.
+#
+# Every number below is read out of the app's own log, and every wait counts lines that
+# appeared after the baseline, never "does the file contain X": the log is cumulative
+# across relaunches and the previous process's lines would answer yes.
+set -uo pipefail
+
+PKG=com.abokoko.footballtrial
+mkdir -p frames
+RUNLOG=frames/aim.log
+: > "$RUNLOG"
+exec > >(tee -a "$RUNLOG") 2>&1
+APK=$(ls apk/*.apk 2>/dev/null | head -1)
+echo "== apk: $APK"
+adb devices
+adb wait-for-device
+
+adb shell settings put system accelerometer_rotation 0 || true
+adb shell settings put system user_rotation 1 || true
+adb shell wm size 1280x720 || true
+adb shell wm density 320 || true
+adb shell input keyevent KEYCODE_WAKEUP || true
+adb shell wm dismiss-keyguard || true
+adb shell settings put global window_animation_scale 0 || true
+adb shell settings put global transition_animation_scale 0 || true
+adb shell settings put global animator_duration_scale 0 || true
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put secure immersive_mode_confirmations confirmed || true
+
+LCF=frames/logcat_live.txt
+: > "$LCF"
+start_stream() {
+  : > "$LCF"
+  adb logcat -v time 2>/dev/null | while IFS= read -r __line; do printf '%s\n' "$__line" >> "$LCF"; done &
+  LOGCAT_STREAM=$!
+  sleep 1
+}
+
+SW=1280
+SH=720
+P_X=$((SW - SH * 51 / 720));  P_Y=$((SH * 51 / 720))
+
+tap() { adb shell input swipe "$1" "$2" "$1" "$2" 110; }
+count_of() { grep -c "$1" "$LCF" 2>/dev/null || true; }
+last_of() { grep "$1" "$LCF" 2>/dev/null | tail -1; }
+
+# The player's own gesture: from the middle of the pitch, toward a corner, released.
+# dx and dy are percent of the screen, so drag_aim 26 9 is right and high.
+drag_aim() { adb shell input swipe $((SW * 50 / 100)) $((SH * 58 / 100)) $((SW * (50 + $1) / 100)) $((SH * (58 - $2) / 100)) 450; }
+
+shot() { adb exec-out screencap -p > "frames/aim_$1.png" 2>/dev/null; }
+
+tap_rect() {
+  local id=$1 line x y w h
+  line=$(grep "MENU_RECT" "$LCF" 2>/dev/null | grep " id=$id " | tail -1)
+  if [ -z "$line" ]; then echo "NO_RECT $id"; return 1; fi
+  x=$(printf '%s' "$line" | sed -n 's/.* x=\([0-9]*\).*/\1/p')
+  y=$(printf '%s' "$line" | sed -n 's/.* y=\([0-9]*\).*/\1/p')
+  w=$(printf '%s' "$line" | sed -n 's/.* w=\([0-9]*\).*/\1/p')
+  h=$(printf '%s' "$line" | sed -n 's/.* h=\([0-9]*\).*/\1/p')
+  echo "TAP_RECT $id $((x + w / 2)),$((y + h / 2))"
+  tap $((x + w / 2)) $((y + h / 2))
+}
+
+focus_pkg() { adb shell dumpsys window 2>/dev/null | grep -m1 "mCurrentFocus" | grep -q "$PKG"; }
+launch() {
+  local extra="$1"
+  adb shell am force-stop "$PKG" || true
+  sleep 2
+  BOOT_BASE=$(count_of "GAME_BOOT")
+  if [ -n "$extra" ]; then
+    adb shell am start -n "$ACT" --ez "$extra" true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+  else
+    adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  fi
+  local i=0
+  while [ "$i" -lt 60 ]; do
+    if [ "$(count_of "GAME_BOOT")" -gt "$BOOT_BASE" ]; then echo "BOOTED after ${i}s"; break; fi
+    sleep 1; i=$((i + 1))
+  done
+  if [ "$(count_of "GAME_BOOT")" -le "$BOOT_BASE" ]; then echo "BOOT_FAILED"; fi
+  if focus_pkg; then echo "FOCUS_OK launch"; else echo "FOCUS_LOST launch"; fi
+}
+
+# Wait for the nth player aim, counting from the top of the file.
+wait_aim() {
+  local n=$1 i=0
+  while [ "$i" -lt 120 ]; do
+    if [ "$(count_of "SHOOTOUT_AIM turn=player")" -ge "$n" ]; then return 0; fi
+    sleep 0.5; i=$((i + 1))
+  done
+  return 1
+}
+
+# Wait for a marker that appeared after base. Prints nothing; the caller reads the line.
+wait_new() {
+  local pat=$1 secs=$2 base=$3 i=0
+  while [ "$i" -lt $((secs * 4)) ]; do
+    if [ "$(count_of "$pat")" -gt "$base" ]; then return 0; fi
+    sleep 0.25; i=$((i + 1))
+  done
+  return 1
+}
+
+# One corner: drag, strike, and read what the game says happened.
+# take <label> <dx> <dy>
+take() {
+  local label=$1 dx=$2 dy=$3
+  local s0 r0 k0 line aim kt res goal wide ball dz
+  s0=$(count_of "SHOOTOUT_SHOT aim=")
+  r0=$(count_of "SHOOTOUT_RESULT by=player")
+  k0=$(count_of "KEEPER_FINAL")
+  shot "${label}_aim_before"
+  drag_aim "$dx" "$dy"
+  if ! wait_new "SHOOTOUT_SHOT aim=" 15 "$s0"; then echo "AIM_${label}_NO_SHOT"; return 1; fi
+  line=$(last_of "SHOOTOUT_SHOT aim=")
+  echo "AIM_${label}_SHOT_LINE $line"
+  aim=$(printf '%s' "$line" | sed -n 's/.*aim=\([-0-9.]*\).*/\1/p')
+  kt=$(printf '%s' "$line" | sed -n 's/.*keeperTarget=\([-0-9.]*\).*/\1/p')
+  shot "${label}_strike"
+  shot "${label}_flight"
+  wait_new "SHOOTOUT_RESULT by=player" 20 "$r0" || echo "AIM_${label}_NO_RESULT"
+  res=$(last_of "SHOOTOUT_RESULT by=player")
+  echo "AIM_${label}_RESULT_LINE $res"
+  goal=$(printf '%s' "$res" | sed -n 's/.*goal=\([01]\).*/\1/p')
+  wide=$(printf '%s' "$res" | sed -n 's/.*wide=\([A-Za-z]*\).*/\1/p')
+  ball=$(printf '%s' "$res" | sed -n 's/.*ball=(\([-0-9.,]*\)).*/\1/p')
+  dz=$(last_of "KEEPER_FINAL" | sed -n 's/.*dz=\([-0-9.]*\).*/\1/p')
+  shot "${label}_result"
+  echo "AIM_${label} aim=$aim keeperTarget=$kt keeperFinalDz=$dz goal=$goal wide=$wide ball=$ball"
+  # The side the finger went to, in screen terms: a drag right is dx>0.
+  local want_side=0
+  [ "$dx" -gt 0 ] && want_side=-1 || want_side=1
+  # aim is the side the game aimed at; keeper and ball must agree with it, not with the finger.
+  local as=$(awk -v a="$aim" 'BEGIN{ if (a+0 > 0.0) print 1; else if (a+0 < 0.0) print -1; else print 0 }')
+  local bs
+  bs=$(awk -v b="$ball" 'BEGIN{ split(b,p,","); v=p[3]+0; if (v>0) print 1; else if (v<0) print -1; else print 0 }')
+  local ks=$(awk -v d="$dz" 'BEGIN{ if (d+0 > 0.0) print 1; else if (d+0 < 0.0) print -1; else print 0 }')
+  echo "AIM_${label}_SIDES finger=$want_side aim=$as keeper=$ks ball=$bs"
+  assert "${label}_aim_off_middle" "$(awk -v a="$aim" 'BEGIN{ v=a<0?-a:a; print (v>=2.5)?1:0 }')" "|aim|=$aim"
+  assert "${label}_finger_matches_aim" "$(awk -v w="$want_side" -v a="$as" 'BEGIN{ print (w==a)?1:0 }')" "finger=$want_side aim=$as"
+  assert "${label}_keeper_moves_with_aim" "$(awk -v a="$as" -v k="$ks" -v d="$dz" 'BEGIN{ v=d<0?-d:d; print (a==k && v>=1.5)?1:0 }')" "aim=$as keeper=$ks dz=$dz"
+  assert "${label}_ball_on_aimed_side" "$(awk -v a="$as" -v b="$bs" 'BEGIN{ print (a==b)?1:0 }')" "aim=$as ball=$bs"
+  assert "${label}_goal" "$([ "$goal" = "1" ] && echo 1 || echo 0)" "goal=$goal wide=$wide ball=$ball"
+}
+
+FAILS=0
+assert() {
+  local name=$1 ok=$2 detail=$3
+  if [ "$ok" = "1" ]; then
+    echo "AIM_ASSERT $name PASS ($detail)"
+    echo "AIM_ASSERT $name PASS ($detail)" >> frames/aim.txt
+  else
+    echo "AIM_ASSERT $name FAIL ($detail)"
+    echo "AIM_ASSERT $name FAIL ($detail)" >> frames/aim.txt
+    FAILS=$((FAILS + 1))
+  fi
+}
+: > frames/aim.txt
+
+echo "== install"
+adb install -r -g "$APK" || { echo "INSTALL_FAILED"; exit 1; }
+ACT=$(adb shell cmd package resolve-activity --brief "$PKG" | tail -1 | tr -d '\r')
+echo "ACT=$ACT"
+
+start_stream
+launch ""
+
+echo "== into the shootout"
+tap $((SW / 2)) $((SH / 2))
+sleep 2
+tap_rect shootout
+sleep 2
+wait_aim 1 || { echo "AIM_NEVER_ASKED"; echo "AIM_CHECK_FAILED"; exit 1; }
+echo "SHOOTOUT_AT_AIM=1"
+shot "1_aim"
+
+echo "== penalty 1: drag right and high"
+take right 26 9
+
+echo "== penalty 2: drag left and high"
+wait_aim 2 || echo "AIM_2_MISSING"
+take left -26 9
+
+echo "== the pause card: does resuming fire a penalty nobody took?"
+wait_aim 3 || echo "AIM_3_MISSING"
+s0=$(count_of "SHOOTOUT_SHOT aim=")
+shot "3_before_pause"
+tap_rect pause
+sleep 1
+shot "3_paused"
+tap_rect resume
+sleep 3
+s1=$(count_of "SHOOTOUT_SHOT aim=")
+PAUSE_RESUME_SHOT=$((s1 - s0))
+echo "PAUSE_RESUME_SHOT=$PAUSE_RESUME_SHOT (shots taken after a pause and a resume with no drag)"
+shot "3_after_resume"
+assert "pause_resume_takes_no_penalty" "$([ "$PAUSE_RESUME_SHOT" -eq 0 ] && echo 1 || echo 0)" "shots=$PAUSE_RESUME_SHOT"
+
+echo "AIM_CHECKS_FAILED=$FAILS"
+if [ "$FAILS" -ne 0 ]; then
+  echo "AIM_CHECK_FAILED"
+  exit 1
+fi
+echo "AIM_CHECK_PASSED"
