@@ -606,6 +606,11 @@ public class Shootout : MonoBehaviour
     public void Tick(float dt)
     {
         if (!Running) return;
+        // The drag lives only while the aim is live. Any state that is not the aim drops it,
+        // so a finger held across a shot and its result cannot come up as a shot on the next
+        // penalty. The pause is the other boundary and is handled in SetPaused, because the
+        // game stops ticking the shootout entirely while it is frozen.
+        if (state != "aim") ClearDrag();
         EnsureKeeperLight();
         PlaceKeeperLight();
         switch (state)
