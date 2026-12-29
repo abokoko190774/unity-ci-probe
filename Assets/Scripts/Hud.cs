@@ -1064,7 +1064,13 @@ public class Hud : MonoBehaviour
         {
             DrawShootoutHud(g, w, h);
             DrawPauseButton(w, h);
-            if (g.paused) DrawPauseScreen(w, h);
+            // A paused shootout can show two things, not one. SETTINGS set screen =
+            // "settings" and this branch drew the pause card anyway, so the tap looked dead;
+            // and because the input handler checks screen == "settings" first, every tap
+            // after it went to SettingsTap. RESUME and EXIT were dead with it, the way out
+            // was to kill the app, and the sweep found it in a build already in his hands.
+            if (g.paused && screen == "settings") DrawSettings(w, h);
+            else if (g.paused) DrawPauseScreen(w, h);
             return;
         }
 

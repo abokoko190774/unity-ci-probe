@@ -58,9 +58,12 @@ count_of() { grep -c "$1" "$LCF" 2>/dev/null || true; }
 
 # Wait for a NEW occurrence of a line, then photograph it. The old wait answered from the
 # previous process's lines; this one cannot.
+# want <name> <pattern> <secs> [base]. A base taken by the caller is how a marker that can
+# appear within the tap's own frame is counted: the tournament's MATCH_START arrives before
+# this function could read the file, so the baseline has to be taken before the tap.
 want() {
-  local name=$1 pat=$2 secs=${3:-20} base i=0
-  base=$(count_of "$pat")
+  local name=$1 pat=$2 secs=${3:-20} base=${4:-} i=0
+  [ -z "$base" ] && base=$(count_of "$pat")
   while [ "$i" -lt $((secs * 4)) ]; do
     if [ "$(count_of "$pat")" -gt "$base" ]; then
       sleep 0.7
@@ -166,8 +169,9 @@ want modes_for_round2 "MENU_RECT where=modes " 25
 tap_rect tournament
 want tournament_round2 "MENU_RECT where=tournament " 30
 cat "$LCF" | grep -o "TOURNAMENT_SCREEN rounds=[0-9]* round=[0-9]* best=[0-9]*" | tail -1
+M0=$(count_of "MATCH_START")
 tap_rect tplay
-want match_for_confirm "MATCH_START" 40
+want match_for_confirm "MATCH_START" 40 "$M0"
 tap "$P_X" "$P_Y"
 want pause_for_confirm "MENU_RECT where=pause " 40
 tap_rect newgame
