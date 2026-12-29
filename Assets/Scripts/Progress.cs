@@ -30,6 +30,11 @@ public static class Progress
 
     public static bool TournamentInProgress { get { return Round >= 1 && Round <= Rounds; } }
 
+    // Test hook, the same shape as the intent extras in GameBootstrap: the ladder draws a
+    // different screen once a round is behind you and that screen had never been
+    // photographed. Only the round2 extra reaches this, and without it nothing changes.
+    public static void ForceRoundForTest(int r) { Round = Mathf.Clamp(r, 0, Rounds); }
+
     public static void Load()
     {
         BestRound = PlayerPrefs.GetInt(KBestRound, 0);

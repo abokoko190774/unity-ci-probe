@@ -551,7 +551,7 @@ public class Hud : MonoBehaviour
         // Test hook, the same shape as quickfulltime: the ladder draws a different screen
         // once a round is behind you and nobody had photographed it. Without the extra
         // nothing changes.
-        if (GameBootstrap.IntentFlag("round2")) Progress.Round = 1;
+        if (GameBootstrap.IntentFlag("round2")) Progress.ForceRoundForTest(1);
         Ui.Load(this);
     }
 
