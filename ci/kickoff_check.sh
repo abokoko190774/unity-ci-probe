@@ -137,17 +137,16 @@ echo "MATCH_STARTED=$([ "$(count_of "MATCH_START")" -gt "$M0" ] && echo 1 || ech
 
 # The three ages he asked for. The frame is the picture; the CLUMP line beside it is the
 # number, because a still cannot say whether the shape is growing.
+# Three consecutive captures of men in open play. Ten seconds in is where a goal banner
+# lands - the first attempt at this photographed a celebration and showed no players at all.
 shot "kickoff_t0"
+shot "run_a"
+shot "run_b"
+shot "run_c"
 echo "KICKOFF_T0 $(last_of 'CLUMP t=')"
 sleep 10
 shot "kickoff_t10"
 echo "KICKOFF_T10 $(last_of 'CLUMP t=')"
-# Two frames of the same running man a fraction of a second apart. A screencap takes about
-# a third of a second on this emulator, which is a third of a jog cycle, so consecutive
-# captures land on different leg positions if the legs are moving at all.
-shot "run_a"
-shot "run_b"
-shot "run_c"
 sleep 20
 shot "kickoff_t30"
 echo "KICKOFF_T30 $(last_of 'CLUMP t=')"
