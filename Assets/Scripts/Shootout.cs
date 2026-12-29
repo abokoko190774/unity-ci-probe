@@ -30,12 +30,17 @@ public class Shootout : MonoBehaviour
     // has to be finished inside that. Reach, not goal width, is what makes a
     // penalty a decision: the middle is his, the corners are not.
     const float KeeperDiveTime = 0.22f;
-    const float KeeperReach = 1.9f;    // how far a dive gets him, either way
     // The keeper reads the reticle, not the ball. He commits to where the aim was this long
     // before the strike, so a drag he has had time to watch is a drag he has read, and a
     // flick at the last moment beats him. Without this he tracked the ball's exact line and
     // a penalty was decided by arithmetic: aim past 1.9 and score, aim short and be saved.
-    const float KeeperRead = 0.15f;
+    const float KeeperRead = 0.10f;
+    // He reads a moving reticle imperfectly, and his dive is not the same length twice.
+    // The two numbers are what stop the mode being arithmetic: they are the difference
+    // between a corner that is saved a third of the time and one that is never saved.
+    const float KeeperReadError = 0.20f;
+    const float KeeperReachMin = 2.1f;
+    const float KeeperReachMax = 2.9f;
     const int AimHistN = 96;
     const float AimHalf = 3.2f;        // near the post on a 7.32 m goal
     const float FlightTimeout = 3f;
@@ -86,6 +91,7 @@ public class Shootout : MonoBehaviour
     float[] aimHistT = new float[AimHistN];
     int aimHistHead;
     float keeperReadZ;
+    float keeperReach;
     int dragFinger = -1;
     float baseFov = 50f;
     readonly System.Collections.Generic.List<PlayerController> held = new System.Collections.Generic.List<PlayerController>();
@@ -533,8 +539,9 @@ public class Shootout : MonoBehaviour
         // He commits to what he has watched, not to what he cannot see yet. A drag that has
         // been sitting on a corner for a moment is a drag he has read; a flick in the last
         // tenth of a second is one he has not, and he goes the other way.
-        keeperReadZ = ReadAim(KeeperRead);
-        keeperTargetZ = Mathf.Clamp(Mathf.Clamp(keeperReadZ, keeperFromZ - KeeperReach, keeperFromZ + KeeperReach),
+        keeperReadZ = ReadAim(KeeperRead) + Random.Range(-KeeperReadError, KeeperReadError);
+        keeperReach = Random.Range(KeeperReachMin, KeeperReachMax);
+        keeperTargetZ = Mathf.Clamp(Mathf.Clamp(keeperReadZ, keeperFromZ - keeperReach, keeperFromZ + keeperReach),
                                     -GameBootstrap.GoalHalfWidth + 0.25f,
                                     GameBootstrap.GoalHalfWidth - 0.25f);
         flightTimer = FlightTimeout;
@@ -546,6 +553,7 @@ public class Shootout : MonoBehaviour
         if (aimBar != null) aimBar.SetActive(false);
         if (Sfx.I != null) Sfx.I.Kick(ShotSpeed);
         Debug.Log("SHOOTOUT_SHOT aim=" + AimZ.ToString("F2") + " read=" + keeperReadZ.ToString("F2") +
+                  " reach=" + keeperReach.ToString("F2") +
                   " keeperZ0=" + keeperFromZ.ToString("F2") +
                   " keeperTarget=" + keeperTargetZ.ToString("F2") + " speed=" + ShotSpeed +
                   " dir=" + GameBootstrap.Fmt(dir));
@@ -559,14 +567,16 @@ public class Shootout : MonoBehaviour
     {
         Vector3 b = g.ball.position;
         float z;
-        if (Random.value < 0.55f)
+        if (Random.value < 0.90f)
         {
-            // a placed penalty, near a post
-            z = (Random.value < 0.5f ? -1f : 1f) * Random.Range(0.96f, AimHalf);
+            // A placed penalty, out where a dive has to go for it. The share and the range
+            // are set so its conversion stays near a third now that the keeper's dive is
+            // longer than it was: 27 percent in the sim, against 10 with the old spread.
+            z = (Random.value < 0.5f ? -1f : 1f) * Random.Range(2.0f, AimHalf);
         }
         else
         {
-            z = Random.Range(-0.85f, 0.85f);
+            z = Random.Range(-0.9f, 0.9f);
         }
         Vector3 target = new Vector3(-GameBootstrap.GoalLineX - 0.4f, 0.45f, z);
         Vector3 dir = (target - b).normalized;
@@ -580,7 +590,11 @@ public class Shootout : MonoBehaviour
         // shot backwards and dived away from it.
         float t = (GameBootstrap.GoalLineX - Mathf.Abs(b.x)) / Mathf.Max(0.1f, Mathf.Abs(dir.x * ShotSpeed));
         float shotLine = b.z + dir.z * ShotSpeed * t;
-        keeperTargetZ = Mathf.Clamp(Mathf.Clamp(shotLine, keeperFromZ - KeeperReach, keeperFromZ + KeeperReach),
+        // The same keeper, with the same imperfect read and the same spread of dive, or
+        // their penalties are the only ones that can be missed.
+        keeperReadZ = shotLine + Random.Range(-KeeperReadError, KeeperReadError);
+        keeperReach = Random.Range(KeeperReachMin, KeeperReachMax);
+        keeperTargetZ = Mathf.Clamp(Mathf.Clamp(keeperReadZ, keeperFromZ - keeperReach, keeperFromZ + keeperReach),
                                     -GameBootstrap.GoalHalfWidth + 0.25f,
                                     GameBootstrap.GoalHalfWidth - 0.25f);
         flightTimer = FlightTimeout;
