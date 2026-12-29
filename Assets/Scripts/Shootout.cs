@@ -467,7 +467,13 @@ public class Shootout : MonoBehaviour
         // overshoots on the glass is a metre at the goal, and a penalty that
         // goes wide because the drag was generous is the mode failing rather
         // than him missing.
-        float zLimit = GameBootstrap.GoalHalfWidth - GameBootstrap.BallRadius - 0.04f;
+        // Daylight, not a graze. This was the ball's radius plus four centimetres, so a
+        // hard drag aimed at the inside edge of the post and the ball hit it: measured on
+        // the binary in his hands, the right corner logged aim=-3.41 and the ball ended at
+        // z=+6.88, out, while the same gesture on the left went in. Same shot, opposite
+        // outcome, decided by which side of the post the ball clipped. The clamp now stops
+        // well short of the post, so a corner drag is a corner and not a post.
+        float zLimit = GameBootstrap.GoalHalfWidth - GameBootstrap.BallRadius - 0.45f;
         AimZ = Mathf.Clamp(hit.z, -zLimit, zLimit);
         AimY = Mathf.Clamp(hit.y, GameBootstrap.BallRadius + 0.06f,
                                   GameBootstrap.GoalHeight - GameBootstrap.BallRadius);

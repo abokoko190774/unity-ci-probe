@@ -203,13 +203,16 @@ echo "== the pause card: does resuming fire a penalty nobody took?"
 wait_aim 3 || echo "AIM_3_MISSING"
 s0=$(count_of "SHOOTOUT_SHOT aim=")
 shot "3_before_pause"
-tap_rect pause
+tap "$P_X" "$P_Y"
 sleep 1
 shot "3_paused"
 tap_rect resume
 sleep 3
 s1=$(count_of "SHOOTOUT_SHOT aim=")
 PAUSE_RESUME_SHOT=$((s1 - s0))
+# A pass here is worthless if the pause never opened: NO_RECT on the pause card's buttons
+# is how the first attempt at this assertion passed for the wrong reason.
+if grep -q "NO_RECT resume" "$LCF" 2>/dev/null; then PAUSE_RESUME_SHOT=-1; echo "PAUSE_CARD_NEVER_OPENED"; fi
 echo "PAUSE_RESUME_SHOT=$PAUSE_RESUME_SHOT (shots taken after a pause and a resume with no drag)"
 shot "3_after_resume"
 assert "pause_resume_takes_no_penalty" "$([ "$PAUSE_RESUME_SHOT" -eq 0 ] && echo 1 || echo 0)" "shots=$PAUSE_RESUME_SHOT"
