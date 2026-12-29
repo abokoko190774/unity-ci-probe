@@ -80,6 +80,19 @@ want() {
   return 1
 }
 
+# Every one of these takes the baseline before the tap. A marker that arrives within the
+# same frame as the tap would otherwise be counted by the baseline that is read afterwards,
+# and the screen would be reported missing on a game that did exactly the right thing: that
+# is how "resumed" read missing on a shootout that resumed in 13 milliseconds.
+tapw() {
+  local x=$1 y=$2 name=$3 pat=$4 secs=${5:-25} b
+  b=$(count_of "$pat"); tap "$x" "$y"; want "$name" "$pat" "$secs" "$b"
+}
+taprw() {
+  local id=$1 name=$2 pat=$3 secs=${4:-25} b
+  b=$(count_of "$pat"); tap_rect "$id"; want "$name" "$pat" "$secs" "$b"
+}
+
 tap_rect() {
   local id=$1 line x y w h
   line=$(grep "MENU_RECT" "$LCF" 2>/dev/null | grep " id=$id " | tail -1)
@@ -128,56 +141,35 @@ launch ""
 
 # ---- session one: the front end, the ladder, the shootout, the pause card ----
 want start          "MENU_RECT where=start " 40
-tap $((SW / 2)) $((SH / 2))
-want modes          "MENU_RECT where=modes " 25
-tap_rect msettings
-want settings_main  "MENU_RECT where=settings " 25
-tap_rect sback
-want back_to_start  "MENU_RECT where=start " 25
-tap $((SW / 2)) $((SH / 2))
-want modes_again    "MENU_RECT where=modes " 25
-tap_rect tournament
-want tournament     "MENU_RECT where=tournament " 25
-tap_rect tback
-want back_to_modes  "MENU_RECT where=modes " 25
-tap_rect shootout
-want shootout_aim   "SHOOTOUT_START" 40
-tap "$P_X" "$P_Y"
-want pause          "MENU_RECT where=pause " 40
-tap_rect psettings
-want settings_pause "MENU_RECT where=settings " 25
-tap_rect sback
-want back_to_pause  "MENU_RECT where=pause " 25
-tap_rect resume
-want resumed        "MATCH_PAUSE paused=False" 25
+tapw $((SW / 2)) $((SH / 2)) modes "MENU_RECT where=modes " 25
+taprw msettings settings_main "MENU_RECT where=settings " 25
+taprw sback back_to_start "MENU_RECT where=start " 25
+tapw $((SW / 2)) $((SH / 2)) modes_again "MENU_RECT where=modes " 25
+taprw tournament tournament "MENU_RECT where=tournament " 25
+taprw tback back_to_modes "MENU_RECT where=modes " 25
+taprw shootout shootout_aim "SHOOTOUT_START" 40
+tapw "$P_X" "$P_Y" pause "MENU_RECT where=pause " 40
+taprw psettings settings_pause "MENU_RECT where=settings " 25
+taprw sback back_to_pause "MENU_RECT where=pause " 25
+taprw resume resumed "MATCH_PAUSE paused=False" 25
 
 # ---- session two: the result panel and what is behind PLAY AGAIN ----
 launch "quickfulltime"
-tap $((SW / 2)) $((SH / 2))
-want modes_for_fulltime "MENU_RECT where=modes " 25
-tap_rect quick
-want fulltime       "MENU_RECT where=fulltime " 60
-tap_rect playagain
-want play_again     "MATCH_START" 40
+tapw $((SW / 2)) $((SH / 2)) modes_for_fulltime "MENU_RECT where=modes " 25
+taprw quick fulltime "MENU_RECT where=fulltime " 60
+taprw playagain play_again "MATCH_START" 40
 
 # ---- session three: the ladder at round two and the abandon dialog ----
 # round2 is a test extra of the same shape as quickfulltime: it opens the ladder with a
 # round already behind you, which is a different screen.
 launch "round2"
-tap $((SW / 2)) $((SH / 2))
-want modes_for_round2 "MENU_RECT where=modes " 25
-tap_rect tournament
-want tournament_round2 "MENU_RECT where=tournament " 30
+tapw $((SW / 2)) $((SH / 2)) modes_for_round2 "MENU_RECT where=modes " 25
+taprw tournament tournament_round2 "MENU_RECT where=tournament " 30
 cat "$LCF" | grep -o "TOURNAMENT_SCREEN rounds=[0-9]* round=[0-9]* best=[0-9]*" | tail -1
-M0=$(count_of "MATCH_START")
-tap_rect tplay
-want match_for_confirm "MATCH_START" 40 "$M0"
-tap "$P_X" "$P_Y"
-want pause_for_confirm "MENU_RECT where=pause " 40
-tap_rect newgame
-want confirm        "MENU_RECT where=confirm" 25
-tap_rect confirmno
-want back_from_confirm "MENU_RECT where=pause " 25
+taprw tplay match_for_confirm "MATCH_START" 40
+tapw "$P_X" "$P_Y" pause_for_confirm "MENU_RECT where=pause " 40
+taprw newgame confirm "MENU_RECT where=confirm" 25
+taprw confirmno back_from_confirm "MENU_RECT where=pause " 25
 
 echo "=== SCREENS ==="
 EXPECTED="start modes settings_main back_to_start modes_again tournament back_to_modes shootout_aim pause settings_pause back_to_pause resumed modes_for_fulltime fulltime play_again modes_for_round2 tournament_round2 match_for_confirm pause_for_confirm confirm back_from_confirm"
