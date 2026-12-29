@@ -402,8 +402,14 @@ public class Shootout : MonoBehaviour
         Vector2 joy = Controls.Joy;
         if (joy.magnitude > 0.25f)
         {
-            AimZ = Mathf.Clamp(-joy.x, -1f, 1f) * AimHalf;
-            AimY = Mathf.Clamp(1.1f + joy.y * 0.9f, 0.25f, GameBootstrap.GoalHeight - 0.2f);
+            // Controls.Joy is world (x, z): x runs along the pitch, y runs across it. This
+            // used x for the lateral aim and y for the height, so the stick was crossed -
+            // push across and the reticle climbed, push along and it went sideways. Lateral
+            // from y, height from x, and the sign matches the drag's, which is the mapping
+            // his thumb has already learned: a push to the right and a drag to the right
+            // both put the ball on the same side.
+            AimZ = Mathf.Clamp(joy.y, -1f, 1f) * AimHalf;
+            AimY = Mathf.Clamp(1.1f + joy.x * 0.9f, 0.25f, GameBootstrap.GoalHeight - 0.2f);
         }
 
         int n = Input.touchCount;

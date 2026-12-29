@@ -76,6 +76,13 @@ public class MixamoPlayer : MonoBehaviour
     // glide across the pitch in one pose, which is a fault that still frames cannot
     // show and this line can.
     float animLog = 1.0f;
+    // Direct sampling: the graph's time advances but the pose does not - twenty seconds of
+    // jogging with the right upper leg reading the same value on seventeen of nineteen
+    // samples. Sampling the clip onto the model is the shortest path from a clip to a moving
+    // skeleton, and it is also the test: if the leg still does not move, the clip has no
+    // curves and the fault is in the asset rather than in the playback.
+    float locoPhase;
+    float boneLog = 0.2f;
     // One bone, watched directly. A playable time that advances while the pose does
     // not is a clip with no motion; a bone that moves is a body that moves, whatever
     // the numbers say. This is the fact the player actually reported.
@@ -328,8 +335,13 @@ public class MixamoPlayer : MonoBehaviour
         diveWasOn = true;
         // A roll about the world X axis tips the top of him toward +Z, which is the way he
         // is travelling, whatever end he is facing.
-        modelRoot.transform.rotation = Quaternion.AngleAxis(diveSide * 64f * a, Vector3.right) * restWorldRot;
-        modelRoot.transform.localPosition = modelRestLocalPos + new Vector3(0f, -0.34f * a, 0f);
+        // A dive is a lean plus a little drop, not a sink. The drop was 34 cm, which put his
+        // feet under the turf the moment he went the right way - he was always diving at the
+        // wrong place, so nobody had seen it. Ten centimetres keeps the lowest point above
+        // the ground and the lean is what says "off his feet", so the lean carries more of
+        // it now than the drop does.
+        modelRoot.transform.rotation = Quaternion.AngleAxis(diveSide * 74f * a, Vector3.right) * restWorldRot;
+        modelRoot.transform.localPosition = modelRestLocalPos + new Vector3(0f, -0.10f * a, 0f);
         if (anim != null && anim.isHuman)
         {
             Transform armR = anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
@@ -372,12 +384,33 @@ public class MixamoPlayer : MonoBehaviour
                 plays[want].SetSpeed(Mathf.Clamp(speed / nominal, 0.65f, 1.5f));
             }
         }
+        // Sample the locomotion clip straight onto the model. The graph keeps the one-shot
+        // actions (kick, jump, victory) because those are short and have always worked.
+        if (want <= 2 && modelRoot != null && clips[want] != null && clips[want].length > 0.05f)
+        {
+            float rate = want == 2 ? 1.55f : 1.0f;
+            locoPhase += dt * rate;
+            if (locoPhase > clips[want].length) locoPhase -= clips[want].length;
+            clips[want].SampleAnimation(modelRoot, locoPhase);
+        }
+        boneLog -= dt;
+        if (boneLog <= 0f && probeBone != null)
+        {
+            boneLog = 0.1f;
+            Vector3 lb = probeBone.localEulerAngles;
+            Debug.Log("MIXAMO_BONE want=" + want + " phase=" + locoPhase.ToString("F3") +
+                      " legX=" + lb.x.ToString("F1") + " legY=" + lb.y.ToString("F1") +
+                      " legZ=" + lb.z.ToString("F1"));
+        }
         for (int i = 0; i < 6; i++)
         {
             if (!plays[i].IsValid()) continue;
             float target = i == want ? 1f : 0f;
             weight[i] = Mathf.MoveTowards(weight[i], target, dt * (action >= 0 ? 10f : 6f));
-            mixer.SetInputWeight(i, weight[i]);
+            // Locomotion comes from the sampled clip, so the graph carries no weight there:
+            // two sources writing the same bones is how a run cycle gets averaged into a
+            // shuffle.
+            mixer.SetInputWeight(i, i <= 2 ? 0f : weight[i]);
         }
 
         // The diagnostic. One man, once a second: what clip he is on, what time that
