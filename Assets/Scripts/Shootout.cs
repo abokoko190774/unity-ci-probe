@@ -31,6 +31,12 @@ public class Shootout : MonoBehaviour
     // penalty a decision: the middle is his, the corners are not.
     const float KeeperDiveTime = 0.22f;
     const float KeeperReach = 1.9f;    // how far a dive gets him, either way
+    // The keeper reads the reticle, not the ball. He commits to where the aim was this long
+    // before the strike, so a drag he has had time to watch is a drag he has read, and a
+    // flick at the last moment beats him. Without this he tracked the ball's exact line and
+    // a penalty was decided by arithmetic: aim past 1.9 and score, aim short and be saved.
+    const float KeeperRead = 0.15f;
+    const int AimHistN = 96;
     const float AimHalf = 3.2f;        // near the post on a 7.32 m goal
     const float FlightTimeout = 3f;
     const float ResultHold = 1.4f;
@@ -75,6 +81,11 @@ public class Shootout : MonoBehaviour
     Material aimMat;
     bool dragging;
     Vector2 dragStart;
+    // Where the reticle has been, so the keeper can be made to commit late.
+    float[] aimHistZ = new float[AimHistN];
+    float[] aimHistT = new float[AimHistN];
+    int aimHistHead;
+    float keeperReadZ;
     int dragFinger = -1;
     float baseFov = 50f;
     readonly System.Collections.Generic.List<PlayerController> held = new System.Collections.Generic.List<PlayerController>();
@@ -234,6 +245,7 @@ public class Shootout : MonoBehaviour
         {
             state = "aim";
             AimZ = 0f;
+            ResetAimHistory();
             Line = "";
             Sub = "drag where you want it";
             Debug.Log("SHOOTOUT_AIM turn=player taken=" + PlayerTaken + " you=" + PlayerGoals + " cpu=" + CpuGoals +
@@ -425,6 +437,34 @@ public class Shootout : MonoBehaviour
             float x = sign * (GameBootstrap.GoalLineX - 1.5f);
             aimBar.transform.position = new Vector3(x, AimY, AimZ);
         }
+        RecordAim();
+    }
+
+    void ResetAimHistory()
+    {
+        for (int i = 0; i < AimHistN; i++) { aimHistZ[i] = AimZ; aimHistT[i] = Time.time; }
+        aimHistHead = 0;
+    }
+
+    void RecordAim()
+    {
+        aimHistZ[aimHistHead] = AimZ;
+        aimHistT[aimHistHead] = Time.time;
+        aimHistHead = (aimHistHead + 1) % AimHistN;
+    }
+
+    // The reticle as the keeper last saw it, delay seconds before now.
+    float ReadAim(float delay)
+    {
+        float want = Time.time - delay;
+        float best = AimZ;
+        float bestT = -1f;
+        for (int i = 0; i < AimHistN; i++)
+        {
+            float t = aimHistT[i];
+            if (t <= want && t > bestT) { bestT = t; best = aimHistZ[i]; }
+        }
+        return best;
     }
 
     // The touch that presses the pause plate begins a drag and the pause freezes the game
@@ -490,9 +530,11 @@ public class Shootout : MonoBehaviour
 
         keeperFromZ = keeper.position.z;
         keeperTimer = KeeperReaction;
-        float t = (GameBootstrap.GoalLineX - b.x) / Mathf.Max(0.1f, Mathf.Abs(dir.x * ShotSpeed));
-        float shotLine = b.z + dir.z * ShotSpeed * t;
-        keeperTargetZ = Mathf.Clamp(Mathf.Clamp(shotLine, keeperFromZ - KeeperReach, keeperFromZ + KeeperReach),
+        // He commits to what he has watched, not to what he cannot see yet. A drag that has
+        // been sitting on a corner for a moment is a drag he has read; a flick in the last
+        // tenth of a second is one he has not, and he goes the other way.
+        keeperReadZ = ReadAim(KeeperRead);
+        keeperTargetZ = Mathf.Clamp(Mathf.Clamp(keeperReadZ, keeperFromZ - KeeperReach, keeperFromZ + KeeperReach),
                                     -GameBootstrap.GoalHalfWidth + 0.25f,
                                     GameBootstrap.GoalHalfWidth - 0.25f);
         flightTimer = FlightTimeout;
@@ -503,7 +545,8 @@ public class Shootout : MonoBehaviour
         Sub = "";
         if (aimBar != null) aimBar.SetActive(false);
         if (Sfx.I != null) Sfx.I.Kick(ShotSpeed);
-        Debug.Log("SHOOTOUT_SHOT aim=" + AimZ.ToString("F2") + " keeperZ0=" + keeperFromZ.ToString("F2") +
+        Debug.Log("SHOOTOUT_SHOT aim=" + AimZ.ToString("F2") + " read=" + keeperReadZ.ToString("F2") +
+                  " keeperZ0=" + keeperFromZ.ToString("F2") +
                   " keeperTarget=" + keeperTargetZ.ToString("F2") + " speed=" + ShotSpeed +
                   " dir=" + GameBootstrap.Fmt(dir));
     }

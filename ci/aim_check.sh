@@ -52,7 +52,7 @@ last_of() { grep "$1" "$LCF" 2>/dev/null | tail -1; }
 
 # The player's own gesture: from the middle of the pitch, toward a corner, released.
 # dx and dy are percent of the screen, so drag_aim 26 9 is right and high.
-drag_aim() { adb shell input swipe $((SW * 50 / 100)) $((SH * 58 / 100)) $((SW * (50 + $1) / 100)) $((SH * (58 - $2) / 100)) 450; }
+drag_aim() { adb shell input swipe $((SW * 50 / 100)) $((SH * 58 / 100)) $((SW * (50 + $1) / 100)) $((SH * (58 - $2) / 100)) ${3:-450}; }
 
 shot() { adb exec-out screencap -p > "frames/aim_$1.png" 2>/dev/null; }
 
@@ -117,7 +117,7 @@ take() {
   r0=$(count_of "SHOOTOUT_RESULT by=player")
   k0=$(count_of "KEEPER_FINAL")
   shot "${label}_aim_before"
-  drag_aim "$dx" "$dy"
+  drag_aim "$dx" "$dy" "${4:-450}"
   if ! wait_new "SHOOTOUT_SHOT aim=" 15 "$s0"; then echo "AIM_${label}_NO_SHOT"; return 1; fi
   line=$(last_of "SHOOTOUT_SHOT aim=")
   echo "AIM_${label}_SHOT_LINE $line"
@@ -134,6 +134,10 @@ take() {
   dz=$(last_of "KEEPER_FINAL" | sed -n 's/.*dz=\([-0-9.]*\).*/\1/p')
   shot "${label}_result"
   echo "AIM_${label} aim=$aim keeperTarget=$kt keeperFinalDz=$dz goal=$goal wide=$wide ball=$ball"
+  case "$label" in
+    early) EARLY_DZ=$dz ;;
+    late)  LATE_DZ=$dz ;;
+  esac
   # The side the finger went to, in screen terms: a drag right is dx>0.
   local want_side=0
   [ "$dx" -gt 0 ] && want_side=-1 || want_side=1
@@ -199,8 +203,22 @@ echo "== penalty 2: drag left and high"
 wait_aim 2 || echo "AIM_2_MISSING"
 take left -26 9
 
-echo "== the pause card: does resuming fire a penalty nobody took?"
+echo "== the keeper: does he read a drag he watched, and miss one he did not?"
+# A slow drag holds the reticle on the corner for the last part of a second, so the keeper
+# should have read it and gone that way. A quick flick is over before he has seen it, so he
+# should commit to where the reticle started. Both are the same corner from the same finger,
+# and the difference between them is the whole of the skill in the mode.
 wait_aim 3 || echo "AIM_3_MISSING"
+echo "-- slow drag, watched: he should read it"
+take early 26 9 2000
+echo "-- quick flick, unseen: he should be wrong"
+wait_aim 4 || echo "AIM_4_MISSING"
+take late 26 9 150
+assert "early_is_read" "$(awk -v d="$EARLY_DZ" 'BEGIN{ v=d<0?-d:d; print (v>=1.5)?1:0 }')" "keeperDz=$EARLY_DZ"
+assert "late_is_not_read" "$(awk -v d="$LATE_DZ" 'BEGIN{ v=d<0?-d:d; print (v<=1.0)?1:0 }')" "keeperDz=$LATE_DZ"
+
+echo "== the pause card: does resuming fire a penalty nobody took?"
+wait_aim 5 || echo "AIM_5_MISSING"
 s0=$(count_of "SHOOTOUT_SHOT aim=")
 shot "3_before_pause"
 tap "$P_X" "$P_Y"
