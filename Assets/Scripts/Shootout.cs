@@ -39,12 +39,8 @@ public class Shootout : MonoBehaviour
     // The two numbers are what stop the mode being arithmetic: they are the difference
     // between a corner that is saved a third of the time and one that is never saved.
     const float KeeperReadError = 0.20f;
-    // Measured on the device rather than assumed: our keeper reached 1.23 at a ball that
-    // passed at 1.17 and it still went in, so his body stops far less than the half metre
-    // the simulation had given him, and 2.1 to 2.9 never gets near a corner at 3.00. The
-    // draw is centred higher so a corner is on his fingertips about half the time.
-    const float KeeperReachMin = 2.45f;
-    const float KeeperReachMax = 3.05f;
+    const float KeeperReachMin = 2.1f;
+    const float KeeperReachMax = 2.9f;
     const int AimHistN = 96;
     const float AimHalf = 3.2f;        // near the post on a 7.32 m goal
     const float FlightTimeout = 3f;
