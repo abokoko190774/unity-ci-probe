@@ -94,6 +94,10 @@ public class MixamoPlayer : MonoBehaviour
     // straight who has his head out past his hips is falling over, and at match distance
     // that is indistinguishable from a wide stride.
     Transform headBone, hipsBone;
+    Transform handR, lowerArmR;
+    // The arc the thigh actually travels in a second, measured, not the amplitude that was
+    // asked for. The clip contributes some of it and the swing the rest.
+    float legXmin = 999f, legXmax = -999f;
     float postureLog;
     bool swingWasOn;
     Transform[] swingBones;
@@ -191,6 +195,8 @@ public class MixamoPlayer : MonoBehaviour
             toeL = footL != null && footL.childCount > 0 ? footL.GetChild(0) : footL;
             headBone = anim.GetBoneTransform(HumanBodyBones.Head);
             hipsBone = anim.GetBoneTransform(HumanBodyBones.Hips);
+            handR = anim.GetBoneTransform(HumanBodyBones.RightHand);
+            lowerArmR = anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
             // The clips carry about nineteen degrees of thigh swing, which is a shuffle. A
             // jog swings thirty-five to forty. The rest pose of each limb is recorded here
             // so the swing can be widened by scaling the deviation from it, rather than by
@@ -230,25 +236,9 @@ public class MixamoPlayer : MonoBehaviour
     void Swing()
     {
         if (swingBones == null || armBones == null) return;
-        if (!running)
-        {
-            if (swingWasOn)
-            {
-                for (int i = 0; i < swingBones.Length; i++) if (swingBones[i] != null) swingBones[i].localRotation = swingRest[i];
-                for (int i = 0; i < armBones.Length; i++) if (armBones[i] != null) armBones[i].localRotation = armRest[i];
-                swingWasOn = false;
-            }
-            runThighR = runThighL = runKneeR = runKneeL = 0f;
-            return;
-        }
-        swingWasOn = true;
+        if (!running) return;
         float s = Mathf.Sin(runPhase);
         float a = runAmp;
-        // Two legs scissoring on locked knees is a lunge, not a run: at the extreme of the
-        // swing both knees were nearly straight, and the owner read the result as a split.
-        // The thigh arc is forty degrees at full pace, and the knee now folds through the
-        // swing - most at mid-swing, nearly straight at the push - so the leg reaching
-        // forward is bent and the leg behind is not a straight line drawn back.
         float kAmp = a * 1.5f;
         float flexR = kAmp * (0.5f + 0.5f * Mathf.Cos(runPhase - 0.3f));
         float flexL = kAmp * (0.5f + 0.5f * Mathf.Cos(runPhase + Mathf.PI - 0.3f));
@@ -256,12 +246,35 @@ public class MixamoPlayer : MonoBehaviour
         runThighL = -a * s;
         runKneeR = -flexR;
         runKneeL = -flexL;
-        if (swingBones[0] != null) swingBones[0].localRotation = swingRest[0] * Quaternion.AngleAxis(runThighR, Vector3.right);
-        if (swingBones[1] != null) swingBones[1].localRotation = swingRest[1] * Quaternion.AngleAxis(runThighL, Vector3.right);
-        if (swingBones[2] != null) swingBones[2].localRotation = swingRest[2] * Quaternion.AngleAxis(runKneeR, Vector3.right);
-        if (swingBones[3] != null) swingBones[3].localRotation = swingRest[3] * Quaternion.AngleAxis(runKneeL, Vector3.right);
-        if (armBones[0] != null) armBones[0].localRotation = armRest[0] * Quaternion.AngleAxis(-a * 0.6f * s, Vector3.right);
-        if (armBones[1] != null) armBones[1].localRotation = armRest[1] * Quaternion.AngleAxis(a * 0.6f * s, Vector3.right);
+        // On top of the pose the clip wrote THIS frame. It used to go on top of a rest pose
+        // captured once in Load, before the graph had ever written a clip onto the
+        // skeleton, and that rest pose is the bind pose: a T-pose. So the arms were pinned
+        // straight out sideways at shoulder height with locked elbows, which is the
+        // scarecrow the owner saw, and the legs were pinned straight down with no hip
+        // flexion at all. Reading the bone here cannot go stale.
+        Bend(swingBones[0], runThighR);
+        Bend(swingBones[1], runThighL);
+        Bend(swingBones[2], runKneeR);
+        Bend(swingBones[3], runKneeL);
+        // The arms turn about the man's own lateral axis, not the bone's local X. Local X
+        // on a Mixamo upper arm is not the sagittal axis, so a swing about it goes up and
+        // down at his side instead of fore and aft. This axis is horizontal and square to
+        // his facing, so the arm swings the way an arm swings whatever the bone's frame is.
+        Vector3 lateral = modelRoot != null ? modelRoot.transform.right : Vector3.right;
+        BendWorld(armBones[0], -a * 0.8f * s, lateral);
+        BendWorld(armBones[1], a * 0.8f * s, lateral);
+    }
+
+    static void Bend(Transform b, float deg)
+    {
+        if (b == null) return;
+        b.localRotation = b.localRotation * Quaternion.AngleAxis(deg, Vector3.right);
+    }
+
+    static void BendWorld(Transform b, float deg, Vector3 axis)
+    {
+        if (b == null) return;
+        b.rotation = Quaternion.AngleAxis(deg, axis) * b.rotation;
     }
 
     // One frame of the swing, as the numbers the swing used plus where the toes are. A
@@ -275,12 +288,37 @@ public class MixamoPlayer : MonoBehaviour
                " amp=" + runAmp.ToString("F1") +
                " thighR=" + runThighR.ToString("F0") + " thighL=" + runThighL.ToString("F0") +
                " kneeR=" + runKneeR.ToString("F0") + " kneeL=" + runKneeL.ToString("F0") +
-               " toeR_y=" + fr + " toeL_y=" + fl + LeanSample();
+               " toeR_y=" + fr + " toeL_y=" + fl + LeanSample() + ArmSample();
     }
 
     // How far off vertical the line from his hips to his head is, split into the way he is
     // travelling and across it. Five to ten degrees forward is a runner; forty is a man
     // falling over, and a still frame cannot tell them apart at forty pixels.
+    // What the arms are doing, as numbers. handFwd is how far the right hand is ahead of his
+    // hips along the way he is going, handSide across it, and elbow is the angle at the
+    // elbow: 180 is a straight arm, 90 a right angle. A runner's arms swing in handFwd and
+    // his elbow is bent; a scarecrow has a large handSide and an elbow near 180.
+    string ArmSample()
+    {
+        if (handR == null || hipsBone == null) return " hand=na";
+        Vector3 dir = pc != null ? pc.VelocityDir() : Vector3.zero;
+        if (dir.sqrMagnitude < 0.01f)
+            dir = modelRoot != null ? modelRoot.transform.forward : Vector3.forward;
+        Vector3 d = handR.position - hipsBone.position;
+        Vector3 flat = new Vector3(d.x, 0f, d.z);
+        float fwd = Vector3.Dot(flat, dir);
+        float side = Vector3.Dot(flat, new Vector3(-dir.z, 0f, dir.x));
+        string elbow = " elbow=na";
+        if (lowerArmR != null)
+        {
+            Vector3 toShoulder = lowerArmR.position - (armBones != null && armBones[0] != null ? armBones[0].position : lowerArmR.position);
+            Vector3 toHand = handR.position - lowerArmR.position;
+            elbow = " elbow=" + Vector3.Angle(-toShoulder, toHand).ToString("F0");
+        }
+        return " handFwd=" + fwd.ToString("F2") + " handSide=" + side.ToString("F2") +
+               " handY=" + (handR.position.y - hipsBone.position.y).ToString("F2") + elbow;
+    }
+
     string LeanSample()
     {
         if (headBone == null || hipsBone == null) return " lean=na";
@@ -528,9 +566,12 @@ public class MixamoPlayer : MonoBehaviour
             float sp = pc.PlanarSpeed();
             if (sp > 0.7f) runPhase += dt * Mathf.Lerp(6.5f, 11f, Mathf.InverseLerp(0.7f, 7.5f, sp));
             else runPhase = 0f;
-            // Forty degrees of thigh arc at top pace. The clip alone carries nineteen, which
-            // is a shuffle; fifty was past a jog and read as a lunge.
-            runAmp = Mathf.Lerp(14f, 20f, Mathf.InverseLerp(0.7f, 7.5f, sp));
+            // A small swing on top of the clip, not instead of it. Until this build the
+            // swing was the only thing moving the legs, because the base pose was the bind
+            // pose and the clip's own motion was being thrown away; now the clip carries
+            // its own stride and this only widens it. legArc in the posture line is the
+            // measured total, which is what decides whether it is wide enough.
+            runAmp = Mathf.Lerp(5f, 9f, Mathf.InverseLerp(0.7f, 7.5f, sp));
             running = sp > 0.7f;
         }
         boneLog -= dt;
@@ -538,13 +579,23 @@ public class MixamoPlayer : MonoBehaviour
         // frame: where his head is against his hips. The wide frame is judged by eye for
         // whether anyone is on the ground; this is the same question as a number for all
         // of them, which is the only way a still cannot lie about it.
+        if (probeBone != null)
+        {
+            float x = Mathf.DeltaAngle(0f, probeBone.localEulerAngles.x);
+            if (x < legXmin) legXmin = x;
+            if (x > legXmax) legXmax = x;
+        }
         postureLog -= dt;
         if (postureLog <= 0f)
         {
             postureLog = 1.0f;
+            float arc = legXmax > -900f ? legXmax - legXmin : 0f;
+            legXmin = 999f;
+            legXmax = -999f;
             Debug.Log("PLAYER_UPRIGHT who=" + gameObject.name +
                       " speed=" + (pc != null ? pc.PlanarSpeed().ToString("F2") : "na") +
-                      LeanSample());
+                      " legArc=" + arc.ToString("F0") +
+                      LeanSample() + ArmSample());
         }
         if (boneLog <= 0f && probeBone != null)
         {
