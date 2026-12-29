@@ -98,6 +98,32 @@ wait_aim() {
   return 1
 }
 
+# The shootout is five each and it is decided as soon as it cannot be caught, so a keeper
+# who saves now ends it in four kicks - before this driver has taken its five cases. Start
+# another one rather than measuring the menu.
+reenter_shootout() {
+  local i=0
+  echo "REENTER shootout"
+  tap $((SW / 2)) $((SH / 2))
+  if ! wait_rect quick 40; then echo "REENTER_NO_MENU"; return 1; fi
+  tap_rect shootout
+  while [ "$i" -lt 120 ]; do
+    if [ "$(count_of "SHOOTOUT_AIM turn=player")" -gt "$1" ]; then echo "REENTER_OK"; return 0; fi
+    sleep 0.5; i=$((i + 1))
+  done
+  echo "REENTER_FAILED"
+  return 1
+}
+
+# Wait for the next player aim, starting another shootout if this one has finished.
+next_aim() {
+  local n=$1 before
+  before=$(count_of "SHOOTOUT_AIM turn=player")
+  if wait_aim "$n"; then return 0; fi
+  reenter_shootout "$before" || return 1
+  return 0
+}
+
 # Wait for a marker that appeared after base. Prints nothing; the caller reads the line.
 wait_new() {
   local pat=$1 secs=$2 base=$3 i=0
@@ -180,6 +206,10 @@ take() {
   assert "${label}_goal" "$([ "$goal" = "1" ] && echo 1 || echo 0)" "goal=$goal wide=$wide ball=$ball"
 }
 
+EARLY_DZ=-
+LATE_DZ=-
+HUMAN_DZ=-
+HUMAN_GOAL=-
 FAILS=0
 assert() {
   local name=$1 ok=$2 detail=$3
@@ -226,7 +256,7 @@ echo "== penalty 1: a normal drag (450 ms) right and high - the speed a player a
 take right 26 9
 
 echo "== penalty 2: a normal drag (450 ms) left and high"
-wait_aim 2 || echo "AIM_2_MISSING"
+next_aim 2 || echo "AIM_2_MISSING"
 take left -26 9
 
 echo "== the keeper: does he read a drag he watched, and miss one he did not?"
@@ -234,20 +264,26 @@ echo "== the keeper: does he read a drag he watched, and miss one he did not?"
 # should have read it and gone that way. A quick flick is over before he has seen it, so he
 # should commit to where the reticle started. Both are the same corner from the same finger,
 # and the difference between them is the whole of the skill in the mode.
-wait_aim 3 || echo "AIM_3_MISSING"
+next_aim 3 || echo "AIM_3_MISSING"
 echo "-- slow drag, watched: he should read it"
 take early 26 9 2000
 echo "-- a person's drag: arrive, hold 120 ms, release - the case the table is judged on"
-wait_aim 4 || echo "AIM_4_MISSING"
+next_aim 4 || echo "AIM_4_MISSING"
 take human 26 9 0.12 hold
 echo "-- quick flick, unseen: he should be wrong"
-wait_aim 5 || echo "AIM_5_MISSING"
+next_aim 5 || echo "AIM_5_MISSING"
 take late 26 9 150
-assert "early_is_read" "$(awk -v d="$EARLY_DZ" 'BEGIN{ v=d<0?-d:d; print (v>=1.5)?1:0 }')" "keeperDz=$EARLY_DZ"
-assert "late_is_not_read" "$(awk -v d="$LATE_DZ" 'BEGIN{ v=d<0?-d:d; print (v<=1.0)?1:0 }')" "keeperDz=$LATE_DZ"
+# A case that never ran must not pass: "-" is not a measurement, and a late case that was
+# never taken would otherwise satisfy "within 1.0 of where he started" by reading as zero.
+if [ "$EARLY_DZ" = "-" ]; then echo "AIM_ASSERT early_is_read NOT_MEASURED"; FAILS=$((FAILS + 1)); else
+  assert "early_is_read" "$(awk -v d="$EARLY_DZ" 'BEGIN{ v=d<0?-d:d; print (v>=1.5)?1:0 }')" "keeperDz=$EARLY_DZ"
+fi
+if [ "$LATE_DZ" = "-" ]; then echo "AIM_ASSERT late_is_not_read NOT_MEASURED"; FAILS=$((FAILS + 1)); else
+  assert "late_is_not_read" "$(awk -v d="$LATE_DZ" 'BEGIN{ v=d<0?-d:d; print (v<=1.0)?1:0 }')" "keeperDz=$LATE_DZ"
+fi
 
 echo "== the pause card: does resuming fire a penalty nobody took?"
-wait_aim 6 || echo "AIM_6_MISSING"
+next_aim 6 || echo "AIM_6_MISSING"
 s0=$(count_of "SHOOTOUT_SHOT aim=")
 shot "3_before_pause"
 tap "$P_X" "$P_Y"
