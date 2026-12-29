@@ -85,6 +85,9 @@ public class MixamoPlayer : MonoBehaviour
     float boneLog = 0.2f;
     float runPhase;
     float runAmp;
+    // The arms carry their own amplitude. Tying them to the thigh swing put five degrees
+    // on them, which moved the hand four centimetres through a whole stride.
+    float armAmp;
     bool running;
     // What the swing actually applied this frame, and where his toes ended up. Read by the
     // CI lens so the picture and the number beside it are the same frame.
@@ -261,8 +264,8 @@ public class MixamoPlayer : MonoBehaviour
         // down at his side instead of fore and aft. This axis is horizontal and square to
         // his facing, so the arm swings the way an arm swings whatever the bone's frame is.
         Vector3 lateral = modelRoot != null ? modelRoot.transform.right : Vector3.right;
-        BendWorld(armBones[0], -a * 0.8f * s, lateral);
-        BendWorld(armBones[1], a * 0.8f * s, lateral);
+        BendWorld(armBones[0], -armAmp * s, lateral);
+        BendWorld(armBones[1], armAmp * s, lateral);
     }
 
     static void Bend(Transform b, float deg)
@@ -571,7 +574,13 @@ public class MixamoPlayer : MonoBehaviour
             // pose and the clip's own motion was being thrown away; now the clip carries
             // its own stride and this only widens it. legArc in the posture line is the
             // measured total, which is what decides whether it is wide enough.
-            runAmp = Mathf.Lerp(5f, 9f, Mathf.InverseLerp(0.7f, 7.5f, sp));
+            // Measured on the last build: the clip plus a five to nine degree swing gave a
+            // thigh arc of twenty-six to thirty-one degrees, and the hand moved four
+            // centimetres through a stride. The arc wants to be thirty-five to forty and an
+            // arm wants to travel most of half a metre, so both go up and both are printed.
+            float pace = Mathf.InverseLerp(0.7f, 7.5f, sp);
+            runAmp = Mathf.Lerp(9f, 14f, pace);
+            armAmp = Mathf.Lerp(24f, 32f, pace);
             running = sp > 0.7f;
         }
         boneLog -= dt;
