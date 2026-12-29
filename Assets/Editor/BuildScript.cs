@@ -55,7 +55,15 @@ public static class BuildScript
         Debug.Log("VERSION code=" + versionCode + " name=" + PlayerSettings.bundleVersion);
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.X86_64;
-        PlayerSettings.stripEngineCode = false;
+        // The file has to fit through a chat upload to his phone, and a 33 MB arm64 APK
+        // does not: Telegram takes 50 MB but the hand-off to the person who posts it does
+        // not take more than 20. These are the three size levers - strip the engine
+        // modules this game never calls, strip managed code that is never reached, and ask
+        // IL2CPP to optimise for size rather than speed. None of them changes a rule, a
+        // pose or a pixel; the smoke run on the emulator decides whether they stay.
+        PlayerSettings.stripEngineCode = true;
+        PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.High);
+        PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 });
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
