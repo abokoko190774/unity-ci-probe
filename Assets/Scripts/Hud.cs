@@ -1734,7 +1734,7 @@ public class Hud : MonoBehaviour
 
     void DrawModeMenu(GameBootstrap g, float w, float h)
     {
-        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.86f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.80f));
 
         // The same card geometry the start screen uses: an earlier version drew a
         // wider card here and left a vertical seam where the nine-slice's border

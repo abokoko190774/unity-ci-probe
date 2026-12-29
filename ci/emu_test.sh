@@ -236,6 +236,29 @@ waitlog() {
   return 1
 }
 
+# A screenshot taken on a fixed sleep loses the race whenever the game takes longer
+# than that sleep to draw the screen. Three frames in the 23:58 run came out
+# byte-identical to the kickoff frame because the pause card drew 0.7s after the shot,
+# so the run had no picture of the pause card or of the settings screen at all.
+# shot_after waits for a line the game writes AFTER the tap, then photographs.
+shot_after() {
+  local pat=$1 file=$2 secs=${3:-12} n0 now i=0
+  n0=$(grep -c "$pat" "$LCF" 2>/dev/null || true); n0=${n0:-0}
+  while [ "$i" -lt $((secs * 4)) ]; do
+    now=$(grep -c "$pat" "$LCF" 2>/dev/null || true); now=${now:-0}
+    if [ "$now" -gt "$n0" ]; then
+      sleep 1
+      adb exec-out screencap -p > "$file"
+      echo "SHOT_AFTER $pat -> $file"
+      return 0
+    fi
+    sleep 0.25; i=$((i + 1))
+  done
+  adb exec-out screencap -p > "$file"
+  echo "SHOT_TIMEOUT $pat -> $file"
+  return 1
+}
+
 # Menu controls are tapped at the centre of the rect the game logged, not at a
 # fraction of the screen remembered from an earlier build. The old fractions were
 # right for one layout: when the menu rows were restacked the run tapped empty card
@@ -375,19 +398,16 @@ adb shell rm -f /sdcard/turn.mp4 >/dev/null 2>&1 || true
 # and whether BACK returns to the pause menu rather than to the main menu.
 echo "== pause to settings"
 adb shell input tap "$P_X" "$P_Y"
-sleep 1
-adb exec-out screencap -p > frames/13_pause_before_settings.png
+shot_after "MENU_RECT where=pause " frames/13_pause_before_settings.png
 # Aimed from the rects in Hud.cs, not guessed. PauseSettingsRect is
 # (w/2 - 0.22h, 0.675h, 0.21h, 0.09h), so its centre is (w/2 - 0.115h, 0.72h); BackRect
 # is (w/2 - bw/2, 0.83h, bw, 0.09h), centre (w/2, 0.875h). The first attempt guessed and
 # landed on the pause card and then on EXIT, which quit the app and took the rest of the
 # run's pause and skill sections down with it.
 tap_rect psettings
-sleep 1
-adb exec-out screencap -p > frames/14_settings_from_pause.png
+shot_after "MENU_RECT where=settings " frames/14_settings_from_pause.png
 tap_rect sback
-sleep 1
-adb exec-out screencap -p > frames/15_back_from_settings.png
+shot_after "MENU_RECT where=pause " frames/15_back_from_settings.png
 adb shell input tap "$P_X" "$P_Y"
 sleep 1
 
@@ -413,8 +433,7 @@ cat "$LCF" | grep -oE "vol=[0-9.]+ crowd=[A-Za-z]+ music=[A-Za-z]+" | tail -1
 
 echo "== pause screen"
 tap "$P_X" "$P_Y"
-sleep 1
-adb exec-out screencap -p > frames/02b_pause.png
+shot_after "MATCH_PAUSE paused=True" frames/02b_pause.png
 waitlog "MATCH_PAUSE paused=True" 10 && echo "PAUSE_SHOWN" || echo "PAUSE_FAILED"
 cat "$LCF" | grep -o "PAUSE_MENU items=[a-z,]*" | tail -1
 tap_rect resume
@@ -860,8 +879,7 @@ sleep 1
 tap "$P_X" "$P_Y"
 sleep 1
 tap_rect newgame
-sleep 1
-adb exec-out screencap -p > frames/18_confirm.png
+shot_after "MENU_RECT where=confirm" frames/18_confirm.png
 cat "$LCF" | grep -q "MENU_RECT where=confirm" && echo "CONFIRM_SHOWN" || echo "CONFIRM_NOT_SHOWN"
 tap_rect confirmno
 sleep 1
