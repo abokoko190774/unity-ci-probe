@@ -579,8 +579,8 @@ public class MixamoPlayer : MonoBehaviour
             // centimetres through a stride. The arc wants to be thirty-five to forty and an
             // arm wants to travel most of half a metre, so both go up and both are printed.
             float pace = Mathf.InverseLerp(0.7f, 7.5f, sp);
-            runAmp = Mathf.Lerp(9f, 14f, pace);
-            armAmp = Mathf.Lerp(24f, 32f, pace);
+            runAmp = Mathf.Lerp(14f, 18f, pace);
+            armAmp = Mathf.Lerp(32f, 40f, pace);
             running = sp > 0.7f;
         }
         boneLog -= dt;

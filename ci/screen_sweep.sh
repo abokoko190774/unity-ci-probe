@@ -54,6 +54,7 @@ tap() { adb shell input swipe "$1" "$2" "$1" "$2" 110; }
 
 # grep -c prints 0 and exits 1 when there is no match, so this must not add another 0:
 # "0\n0" breaks every arithmetic test that follows.
+last_of() { grep "$1" "$LCF" 2>/dev/null | tail -1; }
 count_of() { grep -c "$1" "$LCF" 2>/dev/null || true; }
 
 # Wait for a NEW occurrence of a line, then photograph it. The old wait answered from the
