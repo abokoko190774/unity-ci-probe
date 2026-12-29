@@ -83,6 +83,15 @@ public class MixamoPlayer : MonoBehaviour
     GameObject modelRoot;
     Vector3 lastProbePos;
     Renderer[] renderers;
+    // The shootout dive. The graph writes every bone before LateUpdate, so a pose set there
+    // is the last word on the frame; set in Update it would be overwritten before the
+    // picture is drawn. Nothing here touches the body or the collider: the save is still
+    // the collider, and this is only how the man looks getting there.
+    [System.NonSerialized] public float diveAmount;
+    [System.NonSerialized] public float diveSide;
+    Vector3 modelRestLocalPos;
+    Quaternion restWorldRot;
+    bool diveWasOn;
 
     public void Init(PlayerController controller, bool away, bool face, int roster)
     {
@@ -118,6 +127,7 @@ public class MixamoPlayer : MonoBehaviour
         model.transform.localScale = Vector3.one * scale;
         float feetWorldY = transform.position.y + (b.min.y - transform.position.y) * scale;
         model.transform.localPosition = new Vector3(0f, -feetWorldY, 0f);
+        modelRestLocalPos = model.transform.localPosition;
         Debug.Log("MODEL_FIT height=" + height.ToString("F2") + " scale=" + scale.ToString("F2") +
                   " feet=" + feetWorldY.ToString("F2"));
 
@@ -294,6 +304,41 @@ public class MixamoPlayer : MonoBehaviour
         if (plays[0].IsValid()) { mixer.SetInputWeight(0, 1f); weight[0] = 1f; }
         graph.Play();
         Debug.Log("MIXAMO_GRAPH playing=" + graph.IsPlaying() + " clips=" + graph.GetOutputCount());
+    }
+
+    // The dive, as a pose on the model root and the two upper arms. He leans over the side
+    // he is going, drops off his feet and throws his arms out; the body still only slides,
+    // so no shot can be saved or missed differently because of anything here.
+    void LateUpdate()
+    {
+        if (modelRoot == null) return;
+        float a = Mathf.Clamp01(diveAmount);
+        if (a <= 0.001f)
+        {
+            if (diveWasOn)
+            {
+                modelRoot.transform.localPosition = modelRestLocalPos;
+                diveWasOn = false;
+            }
+            // Not diving: track the rest facing so a change of end between shots is not
+            // baked into the next dive.
+            restWorldRot = modelRoot.transform.rotation;
+            return;
+        }
+        diveWasOn = true;
+        // A roll about the world X axis tips the top of him toward +Z, which is the way he
+        // is travelling, whatever end he is facing.
+        modelRoot.transform.rotation = Quaternion.AngleAxis(diveSide * 64f * a, Vector3.right) * restWorldRot;
+        modelRoot.transform.localPosition = modelRestLocalPos + new Vector3(0f, -0.34f * a, 0f);
+        if (anim != null && anim.isHuman)
+        {
+            Transform armR = anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            Transform armL = anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            // Additive on top of the clip: the graph rewrites the bone every frame, so this
+            // is a delta for this frame only and never compounds.
+            if (armR != null) armR.rotation = Quaternion.AngleAxis(-diveSide * 70f * a, Vector3.right) * armR.rotation;
+            if (armL != null) armL.rotation = Quaternion.AngleAxis(-diveSide * 70f * a, Vector3.right) * armL.rotation;
+        }
     }
 
     void Update()

@@ -641,6 +641,10 @@ cat "$LCF" | grep "SHOOTOUT_SHOT aim=" | tail -1 > frames/aim_drag_right.txt
 cat frames/aim_drag_right.txt
 ALIVE2=$(cat "$LCF" | grep -c "DIAG t=")
 adb exec-out screencap -p > frames/23_shootout_corner_strike.png
+# A second capture straight after the first: the screencap itself takes about a third of
+# a second, which lands inside the dive, and a dive that is only described in a log line is
+# a dive nobody has seen.
+adb exec-out screencap -p > frames/23c_keeper_dive.png
 sleep 0.4
 ALIVE3=$(cat "$LCF" | grep -c "DIAG t=")
 echo "ALIVE_AFTER_IMPACT_2=$((ALIVE3 - ALIVE2))"

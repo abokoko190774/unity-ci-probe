@@ -65,6 +65,9 @@ public class Shootout : MonoBehaviour
     float divePrevZ;
     Transform keeper;
     Transform shooter;
+    MixamoPlayer keeperVis;
+    float divePose;
+    float diveSidePose;
     Rigidbody keeperBody;
     GameObject aimBar;
     Transform keeperLight;
@@ -211,6 +214,9 @@ public class Shootout : MonoBehaviour
         keeper = playerTurn ? g.away[GameBootstrap.KeeperSlot].transform : g.home[GameBootstrap.KeeperSlot].transform;
         shooter = playerTurn ? g.home[0].transform : g.away[0].transform;
         keeperBody = keeper.GetComponent<Rigidbody>();
+        keeperVis = keeper.GetComponent<MixamoPlayer>();
+        divePose = 0f;
+        diveSidePose = 0f;
         Place(keeper, sign * KeeperX, 0f);
         Place(shooter, spot - sign * ShooterGap, -3.2f);
 
@@ -575,6 +581,11 @@ public class Shootout : MonoBehaviour
         {
             keeperBody.position = new Vector3(keeperBody.position.x, keeperBody.position.y, wanted);
         }
+        // The pose that turns the slide into a dive: full lean by the time the ball is due,
+        // held while it is in the air, let go once the result is in.
+        divePose = Mathf.Clamp01((flightElapsed - KeeperReaction) / KeeperDiveTime);
+        float travel = keeperTargetZ - keeperFromZ;
+        diveSidePose = Mathf.Abs(travel) < 0.15f ? 0f : Mathf.Sign(travel);
     }
 
     // ---------- the flow ----------
@@ -617,6 +628,13 @@ public class Shootout : MonoBehaviour
                 timer -= dt;
                 if (timer <= 0f) Finish();
                 break;
+        }
+        if (state != "flight" && state != "cpu_flight")
+            divePose = Mathf.Max(0f, divePose - dt / 1.0f);
+        if (keeperVis != null)
+        {
+            keeperVis.diveAmount = divePose;
+            keeperVis.diveSide = diveSidePose;
         }
     }
 
