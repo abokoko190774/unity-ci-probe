@@ -427,6 +427,19 @@ public class Shootout : MonoBehaviour
         }
     }
 
+    // The touch that presses the pause plate begins a drag and the pause freezes the game
+    // before that touch's Up is ever delivered, so the drag is still open when the player
+    // comes back. The first tap after resuming then ends a drag whose start is the pause
+    // button, which is far past the 3% that separates a tap from a shot, and he loses a
+    // penalty down the middle that he never aimed: the sweep caught one 0.3 s after a
+    // resume, at the default aim. Dropping the drag on the way into the pause means the
+    // tap that resumes can only resume.
+    public void ClearDrag()
+    {
+        dragging = false;
+        dragFinger = -1;
+    }
+
     // The stick and the action plates are the HUD's; a drag that starts on one
     // of them is not an aim. Both live in the bottom half of the screen.
     bool InControlZone(Vector2 p)

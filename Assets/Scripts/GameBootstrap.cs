@@ -1892,6 +1892,11 @@ public class GameBootstrap : MonoBehaviour
     {
         paused = value;
         Time.timeScale = value ? 0f : 1f;
+        // Both directions, from the one place a pause and a resume both pass through. A
+        // touch that is down when the pause lands is never seen to lift - the shootout's
+        // input is not ticked while the game is frozen - so the flag has to be dropped
+        // here or it survives into the first tap after the resume.
+        if (shootout != null) shootout.ClearDrag();
         Debug.Log("MATCH_PAUSE paused=" + value);
     }
 
