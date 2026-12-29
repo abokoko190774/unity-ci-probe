@@ -108,6 +108,21 @@ wait_new() {
   return 1
 }
 
+# A person's drag is not a straight interpolation: the finger arrives at the corner and
+# stays there for a moment before it lifts. adb's swipe cannot express the hold, so the
+# gesture is built from three motionevents. If the device will not take them the caller
+# falls back to a plain swipe and says which one it used.
+drag_hold() {
+  local dx=$1 dy=$2 hold=$3
+  local x1=$((SW * 50 / 100)) y1=$((SH * 58 / 100))
+  local x2=$((SW * (50 + dx) / 100)) y2=$((SH * (58 - dy) / 100))
+  adb shell input motionevent DOWN $x1 $y1
+  adb shell input motionevent MOVE $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+  adb shell input motionevent MOVE $x2 $y2
+  sleep "$hold"
+  adb shell input motionevent UP $x2 $y2
+}
+
 # One corner: drag, strike, and read what the game says happened.
 # take <label> <dx> <dy>
 take() {
@@ -117,7 +132,15 @@ take() {
   r0=$(count_of "SHOOTOUT_RESULT by=player")
   k0=$(count_of "KEEPER_FINAL")
   shot "${label}_aim_before"
-  drag_aim "$dx" "$dy" "${4:-450}"
+  if [ "${5:-}" = "hold" ]; then
+    drag_hold "$dx" "$dy" "${4:-0.12}"
+    if ! wait_new "SHOOTOUT_SHOT aim=" 6 "$s0"; then
+      echo "HUMAN_RELEASE_FALLBACK the device did not take motionevents, using a straight swipe"
+      drag_aim "$dx" "$dy" 450
+    fi
+  else
+    drag_aim "$dx" "$dy" "${4:-450}"
+  fi
   if ! wait_new "SHOOTOUT_SHOT aim=" 15 "$s0"; then echo "AIM_${label}_NO_SHOT"; return 1; fi
   line=$(last_of "SHOOTOUT_SHOT aim=")
   echo "AIM_${label}_SHOT_LINE $line"
@@ -136,6 +159,7 @@ take() {
   echo "AIM_${label} aim=$aim keeperTarget=$kt keeperFinalDz=$dz goal=$goal wide=$wide ball=$ball"
   case "$label" in
     early) EARLY_DZ=$dz ;;
+    human) HUMAN_DZ=$dz; HUMAN_GOAL=$goal ;;
     late)  LATE_DZ=$dz ;;
   esac
   # The side the finger went to, in screen terms: a drag right is dx>0.
@@ -149,7 +173,9 @@ take() {
   echo "AIM_${label}_SIDES finger=$want_side aim=$as keeper=$ks ball=$bs"
   assert "${label}_aim_off_middle" "$(awk -v a="$aim" 'BEGIN{ v=a<0?-a:a; print (v>=2.5)?1:0 }')" "|aim|=$aim"
   assert "${label}_finger_matches_aim" "$(awk -v w="$want_side" -v a="$as" 'BEGIN{ print (w==a)?1:0 }')" "finger=$want_side aim=$as"
-  assert "${label}_keeper_moves_with_aim" "$(awk -v a="$as" -v k="$ks" -v d="$dz" 'BEGIN{ v=d<0?-d:d; print (a==k && v>=1.5)?1:0 }')" "aim=$as keeper=$ks dz=$dz"
+  if [ "$label" != "late" ]; then
+    assert "${label}_keeper_moves_with_aim" "$(awk -v a="$as" -v k="$ks" -v d="$dz" 'BEGIN{ v=d<0?-d:d; print (a==k && v>=1.5)?1:0 }')" "aim=$as keeper=$ks dz=$dz"
+  fi
   assert "${label}_ball_on_aimed_side" "$(awk -v a="$as" -v b="$bs" 'BEGIN{ print (a==b)?1:0 }')" "aim=$as ball=$bs"
   assert "${label}_goal" "$([ "$goal" = "1" ] && echo 1 || echo 0)" "goal=$goal wide=$wide ball=$ball"
 }
@@ -211,14 +237,17 @@ echo "== the keeper: does he read a drag he watched, and miss one he did not?"
 wait_aim 3 || echo "AIM_3_MISSING"
 echo "-- slow drag, watched: he should read it"
 take early 26 9 2000
-echo "-- quick flick, unseen: he should be wrong"
+echo "-- a person's drag: arrive, hold 120 ms, release - the case the table is judged on"
 wait_aim 4 || echo "AIM_4_MISSING"
+take human 26 9 0.12 hold
+echo "-- quick flick, unseen: he should be wrong"
+wait_aim 5 || echo "AIM_5_MISSING"
 take late 26 9 150
 assert "early_is_read" "$(awk -v d="$EARLY_DZ" 'BEGIN{ v=d<0?-d:d; print (v>=1.5)?1:0 }')" "keeperDz=$EARLY_DZ"
 assert "late_is_not_read" "$(awk -v d="$LATE_DZ" 'BEGIN{ v=d<0?-d:d; print (v<=1.0)?1:0 }')" "keeperDz=$LATE_DZ"
 
 echo "== the pause card: does resuming fire a penalty nobody took?"
-wait_aim 5 || echo "AIM_5_MISSING"
+wait_aim 6 || echo "AIM_6_MISSING"
 s0=$(count_of "SHOOTOUT_SHOT aim=")
 shot "3_before_pause"
 tap "$P_X" "$P_Y"
