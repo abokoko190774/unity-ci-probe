@@ -1841,7 +1841,7 @@ public class Hud : MonoBehaviour
         CardBody(card);
         Ui.Nine(Ui.Card, card, Ui.CardBorder, Ui.CardPad);
 
-        Shadow(SettingsHeadingRect(w, h), "SETTINGS", Px(44f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
+        ArabicLine(SettingsHeadingRect(w, h), Word("SETTINGS"), Px(44f, h), Ui.Gold, TextAnchor.MiddleCenter, true);
 
         LogRects("settings", w, h,
                  new string[] { "sback", "vol0", "vol1", "vol2", "vol3", "mus0", "mus1", "mus2", "mus3" },

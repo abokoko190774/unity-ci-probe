@@ -116,6 +116,10 @@ adb logcat -c || true
 # called a four-minute hang when it had booted. A stream does not lag.
 LCF=frames/logcat_live.txt
 : > "$LCF"
+# grep -q on a pipe fails under pipefail: grep exits on the first match, cat takes
+# SIGPIPE, and the pipeline returns 141, so a line that is in the log reads as missing.
+# That is how the abandon confirmation was reported missing on a run that photographed it.
+hasq() { grep -q "$1" "$LCF" 2>/dev/null; }
 # A plain redirect buffers four kilobytes at a time, which is what put the file
 # eighty seconds behind the app and made three checks fail on evidence that had
 # happened but not been written yet. One read at a time, appended at once, and
@@ -165,7 +169,7 @@ done
 echo "COLD_BOOT_S=${BOOT_S:-none} COLD_MENU_S=${MENU_S:-none} COLD_FRAME_S=${FRAME_S:-none}"
 
 for i in $(seq 1 60); do
-  if cat "$LCF" | grep -q "GAME_BOOT"; then echo "BOOTED after $((i * 2))s"; break; fi
+  if hasq "GAME_BOOT"; then echo "BOOTED after $((i * 2))s"; break; fi
   if [ $((i % 3)) -eq 0 ] && adb shell dumpsys window 2>/dev/null | grep -q "ImmersiveModeConfirmation"; then
     echo "== dismissing immersive mode confirmation"
     adb shell input tap 854 402 || true
@@ -176,14 +180,14 @@ done
 # focus, logs nothing, and the whole play section is then a photograph of a
 # screen that never started. One relaunch, recorded, before the run is called
 # dead - if the app is actually broken the retry fails too and the run stays red.
-if ! cat "$LCF" | grep -q "GAME_BOOT"; then
+if ! hasq "GAME_BOOT"; then
   echo "BOOT_RETRY the first launch logged nothing"
   adb shell am force-stop "$PKG" || true
   sleep 3
   restart_stream
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
   for i in $(seq 1 60); do
-    if cat "$LCF" | grep -q "GAME_BOOT"; then echo "BOOTED_ON_RETRY after $((i * 2))s"; break; fi
+    if hasq "GAME_BOOT"; then echo "BOOTED_ON_RETRY after $((i * 2))s"; break; fi
     sleep 2
   done
 fi
@@ -192,7 +196,7 @@ cat "$LCF" | grep -E "GAME_BOOT|BALL_READY" || echo "NO_BOOT_LOG"
 # Wait for the first simulated frame (DIAG is logged from Update every 0.5 s).
 FRAMES=0
 for i in $(seq 1 60); do
-  if cat "$LCF" | grep -q "DIAG t="; then FRAMES=1; echo "FIRST_FRAME after $((i * 2))s"; break; fi
+  if hasq "DIAG t="; then FRAMES=1; echo "FIRST_FRAME after $((i * 2))s"; break; fi
   sleep 2
 done
 [ "$FRAMES" -eq 0 ] && echo "NO_FIRST_FRAME"
@@ -289,7 +293,7 @@ grep -q "MATCH_START" <(cat "$LCF") && echo "MATCH_ALREADY_STARTED" || echo "STA
 tap $((SW / 2)) $((SH / 2))
 sleep 1
 adb exec-out screencap -p > frames/00b_modes.png
-cat "$LCF" | grep -q "PROGRESS_LOADED" && echo "PROGRESS_READ" || echo "PROGRESS_NOT_READ"
+hasq "PROGRESS_LOADED" && echo "PROGRESS_READ" || echo "PROGRESS_NOT_READ"
 
 # The tournament has to explain itself, so the run photographs the screen that
 # does the explaining and asserts it drew: a mode nobody understands is a broken
@@ -418,7 +422,7 @@ echo "== socks A/B"
 adb shell input keyevent 52
 sleep 0.8
 adb exec-out screencap -p > frames/01b_kickoff_socks.png
-cat "$LCF" | grep -q "SOCKS_STATE on=True" && echo "SOCKS_ON_SHOWN" || echo "SOCKS_TOGGLE_FAILED"
+hasq "SOCKS_STATE on=True" && echo "SOCKS_ON_SHOWN" || echo "SOCKS_TOGGLE_FAILED"
 cat "$LCF" | grep -oE "SOCKS_SIZE [rl] tube=[0-9.,]+" | head -2
 adb shell input keyevent 52
 sleep 0.5
@@ -444,7 +448,7 @@ echo "== skill button"
 tap "$SK_X" "$SK_Y"
 sleep 1
 adb exec-out screencap -p > frames/02_skill.png
-cat "$LCF" | grep -q "SKILL dash" && echo "SKILL_SHOWN" || echo "SKILL_FAILED"
+hasq "SKILL dash" && echo "SKILL_SHOWN" || echo "SKILL_FAILED"
 
 # A short clip of the player running, so the motion itself can be judged and not
 # just a still. Best effort: some emulator images have no working encoder.
@@ -508,7 +512,7 @@ for i in $(seq 1 70); do
     sleep 0.3
     adb exec-out screencap -p > "frames/03_shot_${i}_2.png"
     adb exec-out screencap -p > "frames/03_shot_${i}_3.png"
-    if cat "$LCF" | grep -q "GOAL scorer=player lastTouch=player"; then
+    if hasq "GOAL scorer=player lastTouch=player"; then
       PLAYER_GOAL=1
       echo "PLAYER_GOAL_ON_STEP=$i"
       adb exec-out screencap -p > frames/04_goal.png
@@ -545,7 +549,7 @@ for i in $(seq 1 70); do
     sleep 0.1
   fi
 done
-if cat "$LCF" | grep -q "GOAL scorer=player"; then SCORED=1; fi
+if hasq "GOAL scorer=player"; then SCORED=1; fi
 GOALS_AFTER=$(cat "$LCF" | grep -c "GOAL scorer=")
 GOALS_IN_WINDOW=$((GOALS_AFTER - GOALS_BEFORE))
 kill $WATCHER 2>/dev/null || true
@@ -569,7 +573,7 @@ adb logcat -c || true
 T2=$(date +%s)
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 for i in $(seq 1 60); do
-  cat "$LCF" | grep -q "DIAG t=" && break
+  hasq "DIAG t=" && break
   sleep 1
 done
 echo "SECOND_LAUNCH_FRAME_S=$(( $(date +%s) - T2 ))"
@@ -582,10 +586,10 @@ sleep 2
 # minutes. Reading it once here failed a shootout that had already started and
 # was already in the file two seconds later, so wait for the marker instead of
 # taking one look at it.
-for i in $(seq 1 30); do cat "$LCF" | grep -q "MODE_START mode=shootout" && break; sleep 1; done
+for i in $(seq 1 30); do hasq "MODE_START mode=shootout" && break; sleep 1; done
 waitlog "MODE_START mode=shootout" 12 && echo "SHOOTOUT_MODE_ENTERED" || echo "SHOOTOUT_MODE_NOT_ENTERED"
-for i in $(seq 1 30); do cat "$LCF" | grep -q "SHOOTOUT_START" && break; sleep 1; done
-cat "$LCF" | grep -q "SHOOTOUT_START" && echo "SHOOTOUT_STARTED" || echo "SHOOTOUT_DID_NOT_START"
+for i in $(seq 1 30); do hasq "SHOOTOUT_START" && break; sleep 1; done
+hasq "SHOOTOUT_START" && echo "SHOOTOUT_STARTED" || echo "SHOOTOUT_DID_NOT_START"
 adb exec-out screencap -p > frames/20_shootout_aim.png
 
 so_aim() {
@@ -636,14 +640,14 @@ adb exec-out screencap -p > frames/24_shootout_corner_result.png
 # seventh.
 n=3
 while [ "$n" -le 16 ]; do
-  cat "$LCF" | grep -q "SHOOTOUT_END" && break
+  hasq "SHOOTOUT_END" && break
   so_aim "$n" || break
   if [ $((n % 2)) -eq 1 ]; then drag_aim -26 8; else drag_aim 26 8; fi
   sleep 2.5
   n=$((n + 1))
 done
 for i in $(seq 1 60); do
-  cat "$LCF" | grep -q "SHOOTOUT_END" && break
+  hasq "SHOOTOUT_END" && break
   sleep 2
 done
 adb exec-out screencap -p > frames/25_shootout_end.png
@@ -682,7 +686,7 @@ echo "activity: $ACT"
 adb logcat -c || true
 adb shell am start -n "$ACT" --ez wedgetest true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 for i in $(seq 1 20); do
-  if cat "$LCF" | grep -q "WEDGE_TEST_START"; then echo "WEDGE_STARTED after $((i * 2))s"; break; fi
+  if hasq "WEDGE_TEST_START"; then echo "WEDGE_STARTED after $((i * 2))s"; break; fi
   sleep 2
 done
 sleep 1
@@ -701,37 +705,37 @@ sleep 2
 adb logcat -c || true
 adb shell am start -n "$ACT" --ez cornertest true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 for i in $(seq 1 20); do
-  if cat "$LCF" | grep -q "CORNER_TEST_START"; then echo "CORNER_STARTED after $((i * 2))s"; break; fi
+  if hasq "CORNER_TEST_START"; then echo "CORNER_STARTED after $((i * 2))s"; break; fi
   sleep 2
 done
 sleep 1
 adb exec-out screencap -p > frames/09_corner_mid.png
 for i in $(seq 1 10); do
-  if cat "$LCF" | grep -q "CORNER_TEST_RESULT"; then break; fi
+  if hasq "CORNER_TEST_RESULT"; then break; fi
   sleep 1
 done
 # Wait for the first close angle rather than capturing the moment the result is
 # logged: the pressers step back in between, and a frame taken during that is a
 # picture of two players walking away.
 for i in $(seq 1 8); do
-  if cat "$LCF" | grep -q "CORNER_CLOSEUP view=A_inside"; then break; fi
+  if hasq "CORNER_CLOSEUP view=A_inside"; then break; fi
   sleep 1
 done
 adb exec-out screencap -p > frames/10_corner_end.png
 # The test holds two close angles on the pocket after the result, so the frames
 # show the ball resting against the net rather than only approaching it.
 for i in $(seq 1 8); do
-  if cat "$LCF" | grep -q "CORNER_CLOSEUP view=B_outside"; then break; fi
+  if hasq "CORNER_CLOSEUP view=B_outside"; then break; fi
   sleep 1
 done
 adb exec-out screencap -p > frames/11_corner_close.png
 for i in $(seq 1 8); do
-  if cat "$LCF" | grep -q "CORNER_CLOSEUP view=C_topdown"; then break; fi
+  if hasq "CORNER_CLOSEUP view=C_topdown"; then break; fi
   sleep 1
 done
 adb exec-out screencap -p > frames/12_corner_top.png
 for i in $(seq 1 6); do
-  if cat "$LCF" | grep -q "CORNER_TEST_DONE"; then break; fi
+  if hasq "CORNER_TEST_DONE"; then break; fi
   sleep 1
 done
 cat "$LCF" | grep -E "CORNER_" > frames/corner.txt || true
@@ -750,7 +754,7 @@ robot_run() {
   adb logcat -c || true
   adb shell am start -n "$ACT" "$@" || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
   for i in $(seq 1 15); do
-    if cat "$LCF" | grep -q "ROBOT_START"; then echo "ROBOT_STARTED $tag after $((i * 2))s"; break; fi
+    if hasq "ROBOT_START"; then echo "ROBOT_STARTED $tag after $((i * 2))s"; break; fi
     sleep 2
   done
   sleep 160
@@ -810,7 +814,7 @@ echo "== brown floor comparison"
 adb shell am force-stop "$PKG" || true
 sleep 2
 adb shell am start -n "$ACT" --ez brownfloor true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-for i in $(seq 1 60); do cat "$LCF" | grep -q "DIAG t=" && break; sleep 1; done
+for i in $(seq 1 60); do hasq "DIAG t=" && break; sleep 1; done
 ensure_focus brown_floor
 tap $((SW / 2)) $((SH / 2))
 sleep 1
@@ -829,7 +833,7 @@ for H in LineHalf CourtPanel CentreRing Court floor; do
   adb shell am force-stop "$PKG" || true
   sleep 2
   adb shell am start -n "$ACT" --es hide "$H" >/dev/null 2>&1 || true
-  for i in $(seq 1 40); do cat "$LCF" | grep -q "HIDE prefix=$H" && break; sleep 1; done
+  for i in $(seq 1 40); do hasq "HIDE prefix=$H" && break; sleep 1; done
   # The app boots to the menu, so the pitch has to be entered before it can be
   # photographed: the first attempt took five pictures of the start screen.
   sleep 2
@@ -867,20 +871,20 @@ echo "== abandon confirmation"
 adb shell am force-stop "$PKG" || true
 sleep 2
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-for i in $(seq 1 60); do cat "$LCF" | grep -q "DIAG t=" && break; sleep 1; done
+for i in $(seq 1 60); do hasq "DIAG t=" && break; sleep 1; done
 ensure_focus confirm_dialog
 tap $((SW / 2)) $((SH / 2))
 sleep 1
 tap_rect tournament
 sleep 1
 tap_rect tplay
-for i in $(seq 1 30); do cat "$LCF" | grep -q "MATCH_START" && break; sleep 1; done
+for i in $(seq 1 30); do hasq "MATCH_START" && break; sleep 1; done
 sleep 1
 tap "$P_X" "$P_Y"
 sleep 1
 tap_rect newgame
 shot_after "MENU_RECT where=confirm" frames/18_confirm.png
-cat "$LCF" | grep -q "MENU_RECT where=confirm" && echo "CONFIRM_SHOWN" || echo "CONFIRM_NOT_SHOWN"
+hasq "MENU_RECT where=confirm" && echo "CONFIRM_SHOWN" || echo "CONFIRM_NOT_SHOWN"
 tap_rect confirmno
 sleep 1
 adb exec-out screencap -p > frames/19_confirm_back.png
@@ -894,12 +898,12 @@ adb shell am force-stop "$PKG" || true
 echo "== full time panel"
 sleep 2
 adb shell am start -n "$ACT" --ez quickfulltime true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-for i in $(seq 1 60); do cat "$LCF" | grep -q "DIAG t=" && break; sleep 1; done
+for i in $(seq 1 60); do hasq "DIAG t=" && break; sleep 1; done
 ensure_focus fulltime_panel
 tap $((SW / 2)) $((SH / 2))
 sleep 1
 tap_rect quick
-for i in $(seq 1 40); do cat "$LCF" | grep -q 'phase=fulltime' && break; sleep 1; done
+for i in $(seq 1 40); do hasq 'phase=fulltime' && break; sleep 1; done
 sleep 2
 adb exec-out screencap -p > frames/16_fulltime.png
 echo "FULLTIME_PANEL seen=$(cat "$LCF" | grep -c 'phase=fulltime')"
