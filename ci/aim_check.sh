@@ -196,10 +196,10 @@ wait_aim 1 || { echo "AIM_NEVER_ASKED"; echo "AIM_CHECK_FAILED"; exit 1; }
 echo "SHOOTOUT_AT_AIM=1"
 shot "1_aim"
 
-echo "== penalty 1: drag right and high"
+echo "== penalty 1: a normal drag (450 ms) right and high - the speed a player actually uses"
 take right 26 9
 
-echo "== penalty 2: drag left and high"
+echo "== penalty 2: a normal drag (450 ms) left and high"
 wait_aim 2 || echo "AIM_2_MISSING"
 take left -26 9
 
@@ -234,6 +234,12 @@ if grep -q "NO_RECT resume" "$LCF" 2>/dev/null; then PAUSE_RESUME_SHOT=-1; echo 
 echo "PAUSE_RESUME_SHOT=$PAUSE_RESUME_SHOT (shots taken after a pause and a resume with no drag)"
 shot "3_after_resume"
 assert "pause_resume_takes_no_penalty" "$([ "$PAUSE_RESUME_SHOT" -eq 0 ] && echo 1 || echo 0)" "shots=$PAUSE_RESUME_SHOT"
+
+# The CPU's conversion, counted from this run rather than asserted from the source: it is
+# the other half of whether the mode can be lost, and a number beats "unchanged".
+CPUS=$(grep -c "SHOOTOUT_RESULT by=cpu" "$LCF" 2>/dev/null || true)
+CPUG=$(grep "SHOOTOUT_RESULT by=cpu" "$LCF" 2>/dev/null | grep -c "goal=1" || true)
+echo "CPU_CONVERSION goals=$CPUG of $CPUS"
 
 echo "AIM_CHECKS_FAILED=$FAILS"
 if [ "$FAILS" -ne 0 ]; then
