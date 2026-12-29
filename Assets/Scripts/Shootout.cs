@@ -141,6 +141,9 @@ public class Shootout : MonoBehaviour
         if (!Running) return;
         Running = false;
         state = "off";
+        // Hand the body back the way it was found, or a keeper left kinematic walks
+        // through the next match.
+        if (keeperBody != null) keeperBody.isKinematic = false;
         SetKeeperBodies(false);
         ReleaseAll();
         if (aimBar != null) aimBar.SetActive(false);
@@ -231,6 +234,13 @@ public class Shootout : MonoBehaviour
         keeper = playerTurn ? g.away[GameBootstrap.KeeperSlot].transform : g.home[GameBootstrap.KeeperSlot].transform;
         shooter = playerTurn ? g.home[0].transform : g.away[0].transform;
         keeperBody = keeper.GetComponent<Rigidbody>();
+        // Kinematic and moved with MovePosition, not teleported. A position assignment is a
+        // jump: the ball's continuous test is run against where he was at the start of the
+        // step, so a ball that should have hit his chest passes him - measured on the
+        // device, he was 0.06 m from the ball's line with a 0.50 m contact width and it
+        // went in. MovePosition gives the solver a path to sweep, so contact is decided by
+        // the physics rather than by whether a frame happened to land on him.
+        if (keeperBody != null) keeperBody.isKinematic = true;
         keeperVis = keeper.GetComponent<MixamoPlayer>();
         divePose = 0f;
         diveSidePose = 0f;
@@ -657,7 +667,7 @@ public class Shootout : MonoBehaviour
         }
         if (Mathf.Abs(wanted - z) > 0.0005f)
         {
-            keeperBody.position = new Vector3(keeperBody.position.x, keeperBody.position.y, wanted);
+            keeperBody.MovePosition(new Vector3(keeperBody.position.x, keeperBody.position.y, wanted));
         }
         // The pose that turns the slide into a dive: full lean by the time the ball is due,
         // held while it is in the air, let go once the result is in.
