@@ -90,6 +90,11 @@ public class MixamoPlayer : MonoBehaviour
     // CI lens so the picture and the number beside it are the same frame.
     float runThighR, runThighL, runKneeR, runKneeL;
     Transform toeR, toeL;
+    // Head and hips, so the lean is a number and not an impression. A man running
+    // straight who has his head out past his hips is falling over, and at match distance
+    // that is indistinguishable from a wide stride.
+    Transform headBone, hipsBone;
+    float postureLog;
     bool swingWasOn;
     Transform[] swingBones;
     Quaternion[] swingRest;
@@ -169,12 +174,18 @@ public class MixamoPlayer : MonoBehaviour
         if (anim == null) anim = model.AddComponent<Animator>();
         anim.applyRootMotion = false;
         anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        // Staggered, so fourteen men do not all write their line on the same frame. Set
+        // before the human check below, so a rig that is not human still logs a posture
+        // line once a second instead of one per frame.
+        postureLog = 1.2f + (Mathf.Abs(rosterIndex) % 14) * 0.07f;
         BuildGraph();
         if (anim != null && anim.isHuman)
         {
             probeBone = anim.GetBoneTransform(HumanBodyBones.RightUpperLeg);
             toeR = anim.GetBoneTransform(HumanBodyBones.RightToe);
             toeL = anim.GetBoneTransform(HumanBodyBones.LeftToe);
+            headBone = anim.GetBoneTransform(HumanBodyBones.Head);
+            hipsBone = anim.GetBoneTransform(HumanBodyBones.Hips);
             // The clips carry about nineteen degrees of thigh swing, which is a shuffle. A
             // jog swings thirty-five to forty. The rest pose of each limb is recorded here
             // so the swing can be widened by scaling the deviation from it, rather than by
@@ -259,7 +270,25 @@ public class MixamoPlayer : MonoBehaviour
                " amp=" + runAmp.ToString("F1") +
                " thighR=" + runThighR.ToString("F0") + " thighL=" + runThighL.ToString("F0") +
                " kneeR=" + runKneeR.ToString("F0") + " kneeL=" + runKneeL.ToString("F0") +
-               " toeR_y=" + fr + " toeL_y=" + fl;
+               " toeR_y=" + fr + " toeL_y=" + fl + LeanSample();
+    }
+
+    // How far off vertical the line from his hips to his head is, split into the way he is
+    // travelling and across it. Five to ten degrees forward is a runner; forty is a man
+    // falling over, and a still frame cannot tell them apart at forty pixels.
+    string LeanSample()
+    {
+        if (headBone == null || hipsBone == null) return " lean=na";
+        Vector3 up = headBone.position - hipsBone.position;
+        string head = " head_y=" + headBone.position.y.ToString("F2") +
+                      " hips_y=" + hipsBone.position.y.ToString("F2");
+        Vector3 dir = pc != null ? pc.VelocityDir() : Vector3.zero;
+        if (dir.sqrMagnitude < 0.01f) return " lean=standing" + head;
+        Vector3 flat = new Vector3(up.x, 0f, up.z);
+        float fwd = Vector3.Dot(flat, dir);
+        float side = Vector3.Dot(flat, new Vector3(-dir.z, 0f, dir.x));
+        return " leanFwd=" + (Mathf.Atan2(fwd, up.y) * Mathf.Rad2Deg).ToString("F0") +
+               " leanSide=" + (Mathf.Atan2(side, up.y) * Mathf.Rad2Deg).ToString("F0") + head;
     }
 
     // A soft dark blob under the feet. The realtime shadow is configured, but a
@@ -500,6 +529,18 @@ public class MixamoPlayer : MonoBehaviour
             running = sp > 0.7f;
         }
         boneLog -= dt;
+        // Every man, once a second, staggered so fourteen of them do not land on the same
+        // frame: where his head is against his hips. The wide frame is judged by eye for
+        // whether anyone is on the ground; this is the same question as a number for all
+        // of them, which is the only way a still cannot lie about it.
+        postureLog -= dt;
+        if (postureLog <= 0f)
+        {
+            postureLog = 1.0f;
+            Debug.Log("PLAYER_UPRIGHT who=" + gameObject.name +
+                      " speed=" + (pc != null ? pc.PlanarSpeed().ToString("F2") : "na") +
+                      LeanSample());
+        }
         if (boneLog <= 0f && probeBone != null)
         {
             boneLog = 0.1f;

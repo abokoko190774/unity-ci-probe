@@ -144,6 +144,16 @@ grep "RUNCAM_" "$LCF" || true
 shot "wide_after"
 echo "WIDE $(last_of 'CLUMP t=')"
 
+# Every man's posture as a number, so "nobody is on the ground" is not only an opinion
+# about a forty pixel figure. A man running straight whose head is more than twenty-five
+# degrees out past his hips is falling over, whatever the picture looks like.
+echo "== posture"
+grep "PLAYER_UPRIGHT" "$LCF" | tail -40
+POSTURE=$(grep -c "PLAYER_UPRIGHT" "$LCF" 2>/dev/null || echo 0)
+LEANBAD=$(grep "PLAYER_UPRIGHT" "$LCF" 2>/dev/null | sed -n 's/.*leanFwd=\(-\{0,1\}[0-9]*\).*/\1/p' | awk '$1 > 25 || $1 < -25' | wc -l)
+LEANMAX=$(grep "PLAYER_UPRIGHT" "$LCF" 2>/dev/null | sed -n 's/.*leanFwd=\(-\{0,1\}[0-9]*\).*/\1/p' | awk '{v=$1<0?-$1:$1; if(v>m)m=v} END{print m+0}')
+echo "POSTURE_LINES=$POSTURE POSTURE_LEAN_OVER_25=$LEANBAD POSTURE_LEAN_MAX=$LEANMAX"
+
 pull_frame run_0.png
 pull_frame run_1.png
 pull_frame run_2.png
