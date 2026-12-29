@@ -131,6 +131,12 @@ public class Shootout : MonoBehaviour
         // how a scripted mover is supposed to work, and the ball still bounces
         // off it, so a save is still the ball stopping on him.
         SetKeeperBodies(true);
+        // Both keepers are switched once, here, before the first attempt. Switching the body
+        // inside an attempt put the switch in the same physics step as the first dive, and
+        // the first dive was swallowed: measured, the first penalty of the shootout had the
+        // keeper move 0.02 m where the other four moved 2.4 to 2.7. The first penalty is the
+        // one a player watches closest, so it is the worst one to lose.
+        KeepersKinematic(true);
         EnsureAimBar();
         NextAttempt(true);
         Debug.Log("SHOOTOUT_START rounds=" + Rounds + " aimHalf=" + AimHalf);
@@ -143,7 +149,7 @@ public class Shootout : MonoBehaviour
         state = "off";
         // Hand the body back the way it was found, or a keeper left kinematic walks
         // through the next match.
-        if (keeperBody != null) keeperBody.isKinematic = false;
+        KeepersKinematic(false);
         SetKeeperBodies(false);
         ReleaseAll();
         if (aimBar != null) aimBar.SetActive(false);
@@ -170,6 +176,20 @@ public class Shootout : MonoBehaviour
             if (g.away[i] == null) continue;
             g.away[i].enabled = false;
             held.Add(g.away[i]);
+        }
+    }
+
+    // The keeper slots of both teams, so the switch never lands inside an attempt.
+    void KeepersKinematic(bool on)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            PlayerController[] team = i == 0 ? g.home : g.away;
+            if (team == null || team.Length <= GameBootstrap.KeeperSlot) continue;
+            PlayerController k = team[GameBootstrap.KeeperSlot];
+            if (k == null) continue;
+            Rigidbody rb = k.GetComponent<Rigidbody>();
+            if (rb != null) rb.isKinematic = on;
         }
     }
 
