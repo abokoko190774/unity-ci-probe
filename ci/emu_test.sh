@@ -303,7 +303,7 @@ hasq "PROGRESS_LOADED" && echo "PROGRESS_READ" || echo "PROGRESS_NOT_READ"
 # the front-end entry had never been photographed at all. Back from here returns to the
 # start screen, so the centre tap opens the mode menu again.
 tap_rect msettings
-shot_after "MENU_RECT where=settings " frames/00e_settings_main.png
+shot_after "MENU_RECT where=settings " frames/00e_settings_main.png 25
 tap_rect sback
 sleep 1
 adb exec-out screencap -p > frames/00f_back_to_start.png
@@ -424,7 +424,7 @@ shot_after "MENU_RECT where=pause " frames/13_pause_before_settings.png
 # landed on the pause card and then on EXIT, which quit the app and took the rest of the
 # run's pause and skill sections down with it.
 tap_rect psettings
-shot_after "MENU_RECT where=settings " frames/14_settings_from_pause.png
+shot_after "MENU_RECT where=settings " frames/14_settings_from_pause.png 25
 tap_rect sback
 shot_after "MENU_RECT where=pause " frames/15_back_from_settings.png
 adb shell input tap "$P_X" "$P_Y"
@@ -452,7 +452,7 @@ cat "$LCF" | grep -oE "vol=[0-9.]+ crowd=[A-Za-z]+ music=[A-Za-z]+" | tail -1
 
 echo "== pause screen"
 tap "$P_X" "$P_Y"
-shot_after "MATCH_PAUSE paused=True" frames/02b_pause.png
+shot_after "MATCH_PAUSE paused=True" frames/02b_pause.png 30
 waitlog "MATCH_PAUSE paused=True" 10 && echo "PAUSE_SHOWN" || echo "PAUSE_FAILED"
 cat "$LCF" | grep -o "PAUSE_MENU items=[a-z,]*" | tail -1
 tap_rect resume
@@ -586,6 +586,7 @@ adb shell am force-stop "$PKG" || true
 sleep 2
 adb logcat -c || true
 T2=$(date +%s)
+BOOT_BASE=$(grep -c "GAME_BOOT" "$LCF" 2>/dev/null || echo 0)
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 for i in $(seq 1 60); do
   hasq "DIAG t=" && break
@@ -833,7 +834,7 @@ echo "== brown floor comparison"
 adb shell am force-stop "$PKG" || true
 sleep 2
 adb shell am start -n "$ACT" --ez brownfloor true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-for i in $(seq 1 60); do hasq "DIAG t=" && break; sleep 1; done
+for i in $(seq 1 60); do [ "$(grep -c "GAME_BOOT" "$LCF" 2>/dev/null || echo 0)" -gt "${BOOT_BASE:-0}" ] && break; sleep 1; done
 ensure_focus brown_floor
 tap $((SW / 2)) $((SH / 2))
 sleep 1
@@ -892,21 +893,23 @@ echo "== tournament round two"
 # game at round two, and it changes nothing without it.
 adb shell am force-stop "$PKG" || true
 sleep 2
+BOOT_BASE=$(grep -c "GAME_BOOT" "$LCF" 2>/dev/null || echo 0)
 adb shell am start -n "$ACT" --ez round2 true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-for i in $(seq 1 60); do hasq "DIAG t=" && break; sleep 1; done
+for i in $(seq 1 60); do [ "$(grep -c "GAME_BOOT" "$LCF" 2>/dev/null || echo 0)" -gt "${BOOT_BASE:-0}" ] && break; sleep 1; done
 ensure_focus tournament_round2
 tap $((SW / 2)) $((SH / 2))
 sleep 1
 tap_rect tournament
-shot_after "MENU_RECT where=tournament " frames/00g_tournament_round2.png
+shot_after "MENU_RECT where=tournament " frames/00g_tournament_round2.png 25
 cat "$LCF" | grep -o "TOURNAMENT_SCREEN rounds=[0-9]* round=[0-9]* best=[0-9]*" | tail -1
 adb shell am force-stop "$PKG" || true
 
 echo "== abandon confirmation"
 adb shell am force-stop "$PKG" || true
 sleep 2
+BOOT_BASE=$(grep -c "GAME_BOOT" "$LCF" 2>/dev/null || echo 0)
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-for i in $(seq 1 60); do hasq "DIAG t=" && break; sleep 1; done
+for i in $(seq 1 60); do [ "$(grep -c "GAME_BOOT" "$LCF" 2>/dev/null || echo 0)" -gt "${BOOT_BASE:-0}" ] && break; sleep 1; done
 ensure_focus confirm_dialog
 tap $((SW / 2)) $((SH / 2))
 sleep 1
@@ -918,7 +921,7 @@ sleep 1
 tap "$P_X" "$P_Y"
 sleep 1
 tap_rect newgame
-shot_after "MENU_RECT where=confirm" frames/18_confirm.png
+shot_after "MENU_RECT where=confirm" frames/18_confirm.png 25
 hasq "MENU_RECT where=confirm" && echo "CONFIRM_SHOWN" || echo "CONFIRM_NOT_SHOWN"
 tap_rect confirmno
 sleep 1
@@ -932,8 +935,9 @@ adb shell am force-stop "$PKG" || true
 # screen rather than dimmed behind it.
 echo "== full time panel"
 sleep 2
+BOOT_BASE=$(grep -c "GAME_BOOT" "$LCF" 2>/dev/null || echo 0)
 adb shell am start -n "$ACT" --ez quickfulltime true || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-for i in $(seq 1 60); do hasq "DIAG t=" && break; sleep 1; done
+for i in $(seq 1 60); do [ "$(grep -c "GAME_BOOT" "$LCF" 2>/dev/null || echo 0)" -gt "${BOOT_BASE:-0}" ] && break; sleep 1; done
 ensure_focus fulltime_panel
 tap $((SW / 2)) $((SH / 2))
 sleep 1
