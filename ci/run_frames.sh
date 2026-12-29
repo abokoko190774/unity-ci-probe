@@ -36,6 +36,14 @@ adb shell settings put secure immersive_mode_confirmations confirmed || true
 
 LCF=frames/logcat_live.txt
 : > "$LCF"
+# The logcat stream is a background pipeline that holds the step's stdout open. The last
+# lens run printed RUNFRAMES_PASSED and then sat there for forty minutes until the job
+# timed out, with a 77 MB logcat beside it: the script was done and the pipe was not.
+cleanup() {
+  if [ -n "${LOGCAT_STREAM:-}" ]; then kill "$LOGCAT_STREAM" 2>/dev/null || true; fi
+}
+trap cleanup EXIT
+
 start_stream() {
   : > "$LCF"
   adb logcat -v time 2>/dev/null | while IFS= read -r __line; do printf '%s\n' "$__line" >> "$LCF"; done &
@@ -97,15 +105,21 @@ wait_rect() {
 pull_frame() {
   local name=$1
   rm -f "frames/$name"
-  adb exec-out run-as "$PKG" cat "files/runframes/$name" > "frames/$name" 2>/dev/null
-  if [ ! -s "frames/$name" ]; then
-    adb pull "/sdcard/Android/data/$PKG/files/runframes/$name" "frames/$name" >/dev/null 2>&1
+  # The app's own external files directory is where the build writes the frames. adb can
+  # read it and run-as cannot, because the shipped package is not debuggable - the last run
+  # proved it: run-as wrote "package not debuggable" into the file, the size test then
+  # passed on 58 bytes of complaint, and the pull it was meant to fall back to never ran.
+  # The test is the PNG header now, not the byte count.
+  adb pull "/storage/emulated/0/Android/data/$PKG/files/runframes/$name" "frames/$name" 2>&1 | sed 's/^/PULL /'
+  if ! head -c 4 "frames/$name" 2>/dev/null | grep -q PNG; then
+    adb exec-out run-as "$PKG" cat "files/runframes/$name" > "frames/$name" 2>/dev/null
   fi
-  if [ -s "frames/$name" ]; then
+  if head -c 4 "frames/$name" 2>/dev/null | grep -q PNG; then
     echo "FRAME_OK $name $(stat -c %s "frames/$name") bytes"
   else
+    rm -f "frames/$name"
     echo "FRAME_MISSING $name"
-    echo "FRAME_PATHS $(adb shell ls -l "/sdcard/Android/data/$PKG/files/runframes/" 2>&1 | tr '\r\n' '  ')"
+    echo "FRAME_PATHS $(adb shell ls -l "/storage/emulated/0/Android/data/$PKG/files/runframes/" 2>&1 | tr '\r\n' '  ')"
   fi
 }
 
