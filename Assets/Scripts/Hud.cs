@@ -1438,7 +1438,7 @@ public class Hud : MonoBehaviour
 
     void DrawStartScreen(GameBootstrap g, float w, float h)
     {
-        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.45f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.62f));
 
         Rect card = MenuCardRect(w, h);
         CardBody(card);
@@ -1539,7 +1539,7 @@ public class Hud : MonoBehaviour
             loggedPauseMenu = true;
             Debug.Log("PAUSE_MENU items=resume,restart,settings,newgame,exit");
         }
-        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.55f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.72f));
 
         // The confirmation replaces the pause menu rather than sitting on top of it.
         // Drawn over the pause card at 0.80 dim, the five pause buttons showed through
@@ -1656,7 +1656,7 @@ public class Hud : MonoBehaviour
 
     void DrawFullTime(GameBootstrap g, float w, float h)
     {
-        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.55f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.72f));
 
         Rect card = FullTimeCardRect(w, h);
         CardBody(card);
@@ -1734,7 +1734,7 @@ public class Hud : MonoBehaviour
 
     void DrawModeMenu(GameBootstrap g, float w, float h)
     {
-        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.72f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.86f));
 
         // The same card geometry the start screen uses: an earlier version drew a
         // wider card here and left a vertical seam where the nine-slice's border
@@ -1785,7 +1785,7 @@ public class Hud : MonoBehaviour
             Debug.Log("TOURNAMENT_SCREEN rounds=" + Progress.Rounds + " round=" + Progress.Round +
                       " best=" + Progress.BestRound);
         }
-        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.78f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.84f));
 
         Rect card = MenuCardRect(w, h);
         CardBody(card);
@@ -1834,7 +1834,7 @@ public class Hud : MonoBehaviour
 
     void DrawSettings(float w, float h)
     {
-        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.78f));
+        MenuBackdrop(w, h, new Color(0.02f, 0.04f, 0.07f, 0.84f));
 
         Rect card = MenuCardRect(w, h);
         CardBody(card);
