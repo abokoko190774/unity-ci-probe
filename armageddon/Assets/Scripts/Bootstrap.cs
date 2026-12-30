@@ -388,12 +388,17 @@ public class WalkTest : MonoBehaviour
         if (done) return;
         if (!started)
         {
-            if (Time.time < GameState.playStart + 1f) return;
+            // Not before the menu closes: GameState.playStart is zero until PLAY,
+            // so the first version of this test drove the stick while the menu
+            // was still up, TouchPlayer ignored it, and the test reported zero
+            // metres for a player who was never being asked to walk.
+            if (MenuUI.IsOpen) return;
+            if (Time.time < GameState.playStart + 0.5f) return;
             started = true;
             startPos = tp.transform.position;
             t0 = Time.time;
         }
-        if (Time.time - t0 < 3f)
+        if (Time.time - t0 < 6f)
         {
             tp.SetMove(new Vector2(0f, 1f));
             return;

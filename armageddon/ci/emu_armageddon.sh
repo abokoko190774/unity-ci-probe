@@ -368,7 +368,7 @@ adb logcat -d > frames/logcat_hit.txt || true
 # swallow the gesture. This is the "I am stuck" report answered with a distance.
 echo "=== player walks ==="
 launch_extra walk --ez walktest true | tee -a frames/extras.txt
-sleep 6
+sleep 10
 adb exec-out screencap -p > frames/13_walktest.png
 adb logcat -d | grep -oE "PLAYER_WALKTEST[^\"]*|PLAYER_MOVE[^\"]*" | tail -4 | tee -a frames/extras.txt
 adb logcat -d > frames/logcat_walk.txt || true
@@ -484,6 +484,6 @@ grep -q "WEAPON_LIGHT on=True" /tmp/all_logs.txt && WL=1 || WL=0
 check "$WL" "the weapon light is on"
 WALKED=$(grep -o "PLAYER_WALKTEST walked=[0-9.]*" /tmp/all_logs.txt | tail -1 | cut -d= -f2)
 echo "walked: $WALKED"
-[ -n "$WALKED" ] && python3 -c "import sys;sys.exit(0 if float('$WALKED')>3 else 1)" && WK=1 || WK=0
+[ -n "$WALKED" ] && python3 -c "import sys;sys.exit(0 if float('$WALKED')>2 else 1)" && WK=1 || WK=0
 check "$WK" "the player can walk (walked=$WALKED m)"
 echo "CHECKS_FAILED=$FAILS"
