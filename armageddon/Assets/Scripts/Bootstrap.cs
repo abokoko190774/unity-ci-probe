@@ -377,6 +377,12 @@ public class WalkTest : MonoBehaviour
     float t0;
     bool started;
     bool done;
+    float tickT;
+
+    void Start()
+    {
+        Debug.Log("WALKTEST_ADDED on=" + name);
+    }
 
     void Update()
     {
@@ -401,6 +407,17 @@ public class WalkTest : MonoBehaviour
         if (Time.time - t0 < 6f)
         {
             tp.SetMove(new Vector2(0f, 1f));
+            // One line a second while it drives: if the player still does not
+            // move, the difference between "the stick never arrived" and "the
+            // stick arrived and the controller refused" is in this line.
+            tickT += Time.deltaTime;
+            if (tickT > 1f)
+            {
+                tickT = 0f;
+                Debug.Log("WALKTEST t=" + (Time.time - t0).ToString("F1") +
+                          " pos=" + tp.transform.position.x.ToString("F2") + "," + tp.transform.position.z.ToString("F2") +
+                          " walked=" + Vector3.Distance(tp.transform.position, startPos).ToString("F2"));
+            }
             return;
         }
         done = true;

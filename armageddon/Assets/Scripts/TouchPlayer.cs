@@ -14,6 +14,7 @@ public class TouchPlayer : MonoBehaviour
     CharacterController cc;
     Vector3 startPos;
     float moveLogT;
+    float moveProbeT;
     float yaw, pitch, vy;
     bool firing;
     int lookFinger = -1;
@@ -142,6 +143,15 @@ public class TouchPlayer : MonoBehaviour
         // CharacterController sweep can tunnel through a wall; 20 cm steps stop
         // that without changing the feel at 30-60 fps.
         Vector3 motion = (dir * sp + Vector3.up * vy) * dt;
+        moveProbeT += dt;
+        if (moveProbeT > 1f && (hasStickInput || moveInput.sqrMagnitude > 0.01f))
+        {
+            moveProbeT = 0f;
+            Debug.Log("MOVE_PROBE in=" + moveInput.x.ToString("F2") + "," + moveInput.y.ToString("F2") +
+                      " has=" + hasStickInput + " sp=" + sp.ToString("F1") +
+                      " grounded=" + cc.isGrounded + " motion=" + motion.magnitude.ToString("F2") +
+                      " pos=" + transform.position.x.ToString("F2") + "," + transform.position.z.ToString("F2"));
+        }
         int steps = Mathf.Clamp(Mathf.CeilToInt(motion.magnitude / 0.2f), 1, 6);
         for (int s = 0; s < steps; s++) cc.Move(motion / steps);
         if (steps > lastSteps) lastSteps = steps;
