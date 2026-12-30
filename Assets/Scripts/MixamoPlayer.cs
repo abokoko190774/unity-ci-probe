@@ -84,6 +84,10 @@ public class MixamoPlayer : MonoBehaviour
     float locoPhase;
     float boneLog = 0.2f;
     float runPhase;
+    // The lens reads this to take its frames at known points in the stride rather
+    // than wherever a fixed timer happens to land.
+    public float Phase { get { return runPhase; } }
+    public bool IsRunning { get { return running; } }
     float runAmp;
     // The arms carry their own amplitude. Tying them to the thigh swing put five degrees
     // on them, which moved the hand four centimetres through a whole stride.

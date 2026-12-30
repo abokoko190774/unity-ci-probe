@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Three frames of one running man, a tenth of a second apart, from a lens beside him.
+# Four frames of one running man, one at each quarter of the stride, from a lens beside him.
 #
 # The owner asked for two frames of one running man a tenth of a second apart, close up and
 # side on, because that is the only picture that settles whether the legs hold a running arc
@@ -171,8 +171,9 @@ echo "POSTURE_LINES=$POSTURE POSTURE_LEAN_OVER_25=$LEANBAD POSTURE_LEAN_MAX=$LEA
 pull_frame run_0.png
 pull_frame run_1.png
 pull_frame run_2.png
+pull_frame run_3.png
 
 FRAMES=$(grep -c "RUNCAM_FRAME" "$LCF" 2>/dev/null || echo 0)
-OK=$(ls frames/run_0.png frames/run_1.png frames/run_2.png 2>/dev/null | wc -l)
+OK=$(ls frames/run_0.png frames/run_1.png frames/run_2.png frames/run_3.png 2>/dev/null | wc -l)
 echo "RUNFRAMES_LOGGED=$FRAMES RUNFRAMES_PULLED=$OK"
 if [ "$OK" -eq 3 ]; then echo "RUNFRAMES_PASSED"; else echo "RUNFRAMES_FAILED"; exit 1; fi

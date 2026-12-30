@@ -74,20 +74,41 @@ public class RunCam : MonoBehaviour
                 yield return new WaitForSeconds(0.25f);
                 continue;
             }
-            for (int i = 0; i < 3; i++)
+            // Four frames, one at each quarter of the stride, locked to the phase.
+            // The old burst took three frames a fixed tenth of a second apart, and
+            // it always caught the same place in the cycle: the frames were about a
+            // third of a second apart, the phase runs at roughly nine radians a
+            // second, so consecutive frames landed about pi apart and every burst
+            // started near a multiple of pi - the one moment in the stride where
+            // this build's additive swing is zero and the picture is the raw clip.
+            // Two runs of the old lens caught frames at phase 3.02 and 6.04, and at
+            // 18.84 and 21.86, every one of them within a twentieth of a radian of
+            // a half turn. Locking the capture to the phase is the only way the
+            // picture can show the arms and the shoulders at all.
+            float start = man != null ? man.Phase : 0f;
+            int want = 0;
+            int guard = 0;
+            while (want < 4 && guard++ < 900)
             {
-                yield return new WaitForEndOfFrame();
-                Shoot(i);
-                if (i < 2) yield return new WaitForSeconds(0.1f);
+                if (Rb.GetVelocity(target.GetComponent<Rigidbody>()).magnitude < 3f) break;
+                float p = Mathf.Repeat((man != null ? man.Phase : 0f) - start, Mathf.PI * 2f);
+                if (p >= want * Mathf.PI * 0.5f)
+                {
+                    yield return new WaitForEndOfFrame();
+                    Shoot(want);
+                    want++;
+                    continue;
+                }
+                yield return null;
             }
             float end = Rb.GetVelocity(target.GetComponent<Rigidbody>()).magnitude;
-            if (end >= 3f)
+            if (end >= 3f && want >= 4)
             {
                 Done = true;
                 Debug.Log("RUNCAM_DONE frames=" + shots + " attempt=" + attempt + " dir=" + dir);
                 yield break;
             }
-            Debug.Log("RUNCAM_BURST_LOST speed_end=" + end.ToString("F2") + " attempt=" + attempt);
+            Debug.Log("RUNCAM_BURST_LOST speed_end=" + end.ToString("F2") + " want=" + want + " attempt=" + attempt);
             shots = 0;
         }
         Done = true;
