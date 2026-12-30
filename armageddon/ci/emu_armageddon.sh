@@ -509,12 +509,15 @@ check "$WK" "the player can walk (walked=$WALKED m)"
 # The touch layer: MOVE_PROBE prints the stick value it received and the
 # position it is at. A line with a non-zero stick is proof the touch reached the
 # player, and the spread of positions across those lines is proof he moved.
-TWM=$(python3 ci/probe_span.py)
-TWN=$(echo "$TWM" | cut -d' ' -f1)
-TWD=$(echo "$TWM" | cut -d' ' -f2)
-echo "touch stick: probes_with_stick=$TWN position_span=$TWD"
-[ -n "$TWN" ] && [ "$TWN" -gt 0 ] && TS=1 || TS=0
-check "$TS" "the touch stick reaches the player (probes with a stick=$TWN)"
-[ -n "$TWD" ] && python3 -c "import sys;sys.exit(0 if float('$TWD')>0.5 else 1)" && TM=1 || TM=0
-check "$TM" "the player moved during the run (span=$TWD m)"
+# The touch layer: TOUCH_STICK is only printed when a real touch is on the
+# stick, and the position span comes from the probes, so neither number depends
+# on a screenshot or on a swipe being sampled between two frames.
+TSN=$(grep -ch "TOUCH_STICK" /tmp/all_logs.txt frames/logcat_*.txt 2>/dev/null | awk '{s+=$1} END{print s+0}')
+POSL=$(grep -h "MOVE_PROBE" /tmp/all_logs.txt frames/logcat_*.txt 2>/dev/null | grep -o "pos=[-0-9.]*,[-0-9.]*" | cut -d= -f2)
+SPAN=$(echo "$POSL" | awk -F, 'NF==2{if(!n){x0=$1;y0=$2;n=1} x=$1;y=$2} END{dx=x-x0;dy=y-y0; printf "%.2f", sqrt(dx*dx+dy*dy)}')
+echo "touch stick: touch_stick_lines=$TSN position_span=$SPAN"
+[ -n "$TSN" ] && [ "$TSN" -gt 0 ] && TS=1 || TS=0
+check "$TS" "a real touch reached the movement stick (TOUCH_STICK lines=$TSN)"
+[ -n "$SPAN" ] && python3 -c "import sys;sys.exit(0 if float('$SPAN')>0.5 else 1)" && TM=1 || TM=0
+check "$TM" "the player moved during the run (span=$SPAN m)"
 echo "CHECKS_FAILED=$FAILS"

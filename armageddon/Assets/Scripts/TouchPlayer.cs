@@ -153,6 +153,9 @@ public class TouchPlayer : MonoBehaviour
         if (moveProbeT > 1f && (hasStickInput || moveInput.sqrMagnitude > 0.01f))
         {
             moveProbeT = 0f;
+            if (Input.touchCount > 0 && moveInput.sqrMagnitude > 0.01f)
+                Debug.Log("TOUCH_STICK in=" + moveInput.x.ToString("F2") + "," + moveInput.y.ToString("F2") +
+                          " touches=" + Input.touchCount);
             Debug.Log("MOVE_PROBE in=" + input.x.ToString("F2") + "," + input.y.ToString("F2") +
                       " stick=" + moveInput.x.ToString("F2") + "," + moveInput.y.ToString("F2") +
                       " touches=" + Input.touchCount +
