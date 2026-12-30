@@ -64,7 +64,12 @@ public class TouchPlayer : MonoBehaviour
 
         float dt = Mathf.Min(Time.deltaTime, 0.1f);   // a long frame must not become a long step
         bool moved = false;
-        hasStickInput = false;
+        // hasStickInput is NOT cleared here any more. TouchUI sets the stick at
+        // the end of its own Update, and which of the two scripts runs first is
+        // not something the game controls: clearing the flag at the top of this
+        // one threw the stick away on every frame where TouchUI ran first, and
+        // the player could not move at all. It is consumed at the bottom of this
+        // Update instead, so a value set before or after is honoured once.
 
         for (int i = 0; i < Input.touchCount; i++)
         {
@@ -104,7 +109,11 @@ public class TouchPlayer : MonoBehaviour
         // every frame by TouchUI and must not be bled away here.
         if (!moved && !hasStickInput && Input.GetKey(KeyCode.W) == false && Input.GetKey(KeyCode.S) == false &&
             Input.GetKey(KeyCode.A) == false && Input.GetKey(KeyCode.D) == false)
-            moveInput = Vector2.Lerp(moveInput, Vector2.zero, Time.deltaTime * 6f);
+        {
+            // Lerp with a factor of deltaTime * 6 clamps to one at one frame per
+            // second, which wipes the stick in a single frame. MoveTowards cannot.
+            moveInput = Vector2.MoveTowards(moveInput, Vector2.zero, 6f * dt);
+        }
         if (Input.GetKeyDown(KeyCode.Space)) Jump();
 
         transform.rotation = Quaternion.Euler(0f, yaw, 0f);
@@ -145,5 +154,9 @@ public class TouchPlayer : MonoBehaviour
         wantsFire = wantsFire || Input.GetMouseButton(0);
 #endif
         if (wantsFire && weapon != null) weapon.TryFire();
+
+        // The stick was consumed this frame; whoever sets it next frame sets it
+        // again. This is what makes the input work in either script order.
+        hasStickInput = false;
     }
 }
