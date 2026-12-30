@@ -26,7 +26,15 @@ adb shell settings put global animator_duration_scale 0 || true
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell settings put secure immersive_mode_confirmations confirmed || true
 
-ACT=$(adb shell cmd package resolve-activity --brief "$PKG" | tail -1 | tr -d '\r')
+# resolve-activity returns "No activity found" on this image, and an am start with
+# that string fails, which silently falls through to monkey - which launches the
+# app without the robot extra and produces no PERF lines at all. The activity is
+# known, so name it and only fall back to resolve-activity.
+ACT="$PKG/com.unity3d.player.UnityPlayerGameActivity"
+resolved=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d '\r')
+case "$resolved" in
+  */*) ACT="$resolved" ;;
+esac
 echo "== activity: $ACT"
 adb install -r "$APK" || adb install "$APK" || true
 adb shell am force-stop "$PKG" || true
