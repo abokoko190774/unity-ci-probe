@@ -121,6 +121,7 @@ public class MixamoPlayer : MonoBehaviour
     GameObject modelRoot;
     Vector3 lastProbePos;
     Renderer[] renderers;
+    SkinnedMeshRenderer kitRoot;
     // The shootout dive. The graph writes every bone before LateUpdate, so a pose set there
     // is the last word on the frame; set in Update it would be overwritten before the
     // picture is drawn. Nothing here touches the body or the collider: the save is still
@@ -231,9 +232,7 @@ public class MixamoPlayer : MonoBehaviour
             armRest = new Quaternion[armBones.Length];
             for (int i = 0; i < armBones.Length; i++)
                 armRest[i] = armBones[i] != null ? armBones[i].localRotation : Quaternion.identity;
-            // Here, not before the animator exists: the first version called this up with
-            // the materials, where anim is still null, and it returned without a word.
-            BuildSocks();
+            BuildBody();
         }
     }
 
@@ -420,49 +419,39 @@ public class MixamoPlayer : MonoBehaviour
         return t;
     }
 
-    // Socks. A footballer's leg is a sock from just under the knee to the ankle, and
-    // this model had a bare shin between the shorts and the boot, which is the thing
-    // that reads as "a man in a shirt" rather than as a player at forty pixels. Two
-    // cylinders, one per shin, parented to the lower-leg bone so they follow the run
-    // with the leg they belong to. Placed and oriented from the bind pose rather than
-    // assuming which way a Mixamo bone points: the sock is laid along the line from the
-    // knee to the ankle and then parented with worldPositionStays, so whatever the bone
-    // does next, the sock goes with it.
-    void BuildSocks()
+    // The body itself. The Mixamo man is a mannequin with kit colours painted on it, and
+    // the owner said so in as many words. This builds a footballer in code - a shirt with
+    // sleeves and a collar, shorts, socks with a turnover, boots, a number on the back, on
+    // a body with a footballer's proportions - and skins it to the same rig, so the run
+    // and the knee fold are untouched. The imported mesh stays in the scene as the rig
+    // that drives it, with its renderers switched off.
+    void BuildBody()
     {
-        if (anim == null || !anim.isHuman) return;
-        Color sock = Roster.Shirt(rosterIndex, isAway);
-        int made = 0;
-        made += Sock(HumanBodyBones.LeftLowerLeg, sock);
-        made += Sock(HumanBodyBones.RightLowerLeg, sock);
-        Debug.Log("MIXAMO_SOCKS made=" + made + " colour=#" + ColorUtility.ToHtmlStringRGB(sock) +
-                  " keeper=" + (rosterIndex < 0));
-    }
+        Footballer.Look look = new Footballer.Look();
+        look.shirt = Roster.Shirt(rosterIndex, isAway);
+        look.shorts = Roster.Shorts(rosterIndex, isAway);
+        look.socks = look.shirt;
+        look.skin = SkinTone();
+        look.hair = HairTone();
+        look.boots = Hex("#14100e");
+        look.trim = Hex("#f2ebdd");
+        // The number has to read on the shirt it sits on, so it is chosen from the shirt's
+        // own brightness rather than fixed.
+        float lum = look.shirt.r * 0.30f + look.shirt.g * 0.59f + look.shirt.b * 0.11f;
+        look.number = lum > 0.55f ? Hex("#1a1a20") : Hex("#f7f3ea");
+        bool keeper = rosterIndex < 0;
+        look.numberValue = keeper ? 1 : Mathf.Abs(rosterIndex) + 1;
+        look.keeper = keeper;
 
-    int Sock(HumanBodyBones which, Color colour)
-    {
-        Transform bone = anim.GetBoneTransform(which);
-        if (bone == null || bone.childCount == 0) return 0;
-        Vector3 a = bone.position;
-        Vector3 dir = bone.GetChild(0).position - a;
-        float len = dir.magnitude;
-        if (len < 0.02f) return 0;
-        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        go.name = "Sock";
-        Collider col = go.GetComponent<Collider>();
-        if (col != null) Destroy(col);
-        go.transform.position = a + dir * 0.5f;
-        go.transform.rotation = Quaternion.FromToRotation(Vector3.up, dir.normalized);
-        go.transform.localScale = new Vector3(len * 0.30f, len * 0.5f, len * 0.30f);
-        MeshRenderer mr = go.GetComponent<MeshRenderer>();
-        if (mr != null)
-        {
-            mr.sharedMaterial = FlatMat(colour);
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-            mr.receiveShadows = true;
-        }
-        go.transform.SetParent(bone, true);
-        return 1;
+        SkinnedMeshRenderer kit = Footballer.Build(modelRoot, anim, look);
+        if (kit == null) { Debug.Log("FOOTBALLER build_failed idx=" + rosterIndex); return; }
+        // The mannequin stops drawing. Its bones still drive the kit.
+        for (int i = 0; i < renderers.Length; i++)
+            if (renderers[i] != null) renderers[i].enabled = false;
+        kitRoot = kit;
+        Debug.Log("FOOTBALLER built idx=" + rosterIndex + " keeper=" + keeper +
+                  " shirt=#" + ColorUtility.ToHtmlStringRGB(look.shirt) +
+                  " number=" + look.numberValue);
     }
 
     Material FlatMat(Color c)
