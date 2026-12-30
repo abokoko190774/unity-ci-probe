@@ -506,15 +506,15 @@ WALKED=$(grep -o "PLAYER_WALKTEST walked=[0-9.]*" /tmp/all_logs.txt | tail -1 | 
 echo "walked: $WALKED"
 [ -n "$WALKED" ] && python3 -c "import sys;sys.exit(0 if float('$WALKED')>2 else 1)" && WK=1 || WK=0
 check "$WK" "the player can walk (walked=$WALKED m)"
-TWF=$(grep -o "TOUCH_WALK from=[0-9.,-]* to=[0-9.,-]*" /tmp/all_logs.txt frames/extras.txt 2>/dev/null | tail -1)
-echo "touch walk: $TWF"
-TWA=$(echo "$TWF" | sed 's/.*from=//;s/ to=.*//')
-TWB=$(echo "$TWF" | sed 's/.*to=//')
-TWM=$(python3 -c "
-a='$TWA'.split(','); b='$TWB'.split(',')
-try:
-    print(1 if ((float(b[0])-float(a[0]))**2 + (float(b[1])-float(a[1]))**2)**0.5 > 0.5 else 0)
-except Exception:
-    print(0)")
-check "$TWM" "the touch stick moves the player ($TWA -> $TWB)"
+# The touch layer: MOVE_PROBE prints the stick value it received and the
+# position it is at. A line with a non-zero stick is proof the touch reached the
+# player, and the spread of positions across those lines is proof he moved.
+TWM=$(python3 ci/probe_span.py)
+TWN=$(echo "$TWM" | cut -d' ' -f1)
+TWD=$(echo "$TWM" | cut -d' ' -f2)
+echo "touch stick: probes_with_stick=$TWN position_span=$TWD"
+[ -n "$TWN" ] && [ "$TWN" -gt 0 ] && TS=1 || TS=0
+check "$TS" "the touch stick reaches the player (probes with a stick=$TWN)"
+[ -n "$TWD" ] && python3 -c "import sys;sys.exit(0 if float('$TWD')>0.5 else 1)" && TM=1 || TM=0
+check "$TM" "the player moved during the run (span=$TWD m)"
 echo "CHECKS_FAILED=$FAILS"

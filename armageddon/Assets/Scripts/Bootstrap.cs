@@ -404,7 +404,7 @@ public class WalkTest : MonoBehaviour
             startPos = tp.transform.position;
             t0 = Time.time;
         }
-        if (Time.time - t0 < 6f)
+        if (Time.time - t0 < 2.5f)
         {
             tp.forcedMove = new Vector2(0f, 1f);
             // One line a second while it drives: if the player still does not
