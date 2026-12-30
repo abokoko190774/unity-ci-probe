@@ -15,9 +15,9 @@ public class GameBootstrap : MonoBehaviour
     // the quad is 2 * 2.26. The texture is drawn to match, which is why the ring lands
     // on the same radius the 28 cubes did.
     public const float RingQuad = 4.52f;
-    public const float FieldHalfLength = 20f;
-    public const float FieldHalfWidth = 14f;
-    public const float GoalLineX = 20f;
+    public const float FieldHalfLength = 40f;
+    public const float FieldHalfWidth = 25f;
+    public const float GoalLineX = 40f;
     // A real goal: 7.32 m between the posts, 2.44 m under the crossbar, the way
     // the comment at the top of this file always claimed. It was built at half
     // that, so a 1.8 m keeper stood 0.6 m taller than the goal he was keeping -
@@ -113,22 +113,22 @@ public class GameBootstrap : MonoBehaviour
     // the first, because slot 0 is the man the human controls and the keeper is
     // never him. The pitch is still the 40 by 28 cage here: this build exists to
     // measure what twenty-two men cost, not to change the pitch.
-    public const int TeamSize = 7;
-    public const int KeeperSlot = 6;
+    public const int TeamSize = 11;
+    public const int KeeperSlot = 10;
 
     // Kickoff positions, x first: one man on the ball, then a line of two, then a
     // bank of four, then three at the back, with the keeper on his line. The pitch
     // is 40 m long, so the banks sit at -9, -13, -17 and the keeper at -18.6.
-    static readonly float[] KickoffHome = { -6f, -9f, -9f, -13f, -13f, -13f, -13f, -17f, -17f, -16f, -18.6f };
-    static readonly float[] KickoffAway = { 6f, 9f, 9f, 13f, 13f, 13f, 13f, 17f, 17f, 16f, 18.6f };
+    static readonly float[] KickoffHome = { -12f, -18f, -18f, -26f, -26f, -26f, -26f, -34f, -34f, -32f, -37.2f };
+    static readonly float[] KickoffAway = { 12f, 18f, 18f, 26f, 26f, 26f, 26f, 34f, 34f, 32f, 37.2f };
     // How far ahead of the ball each outfield slot likes to sit when it is not
     // chasing. The keeper's entry is unused: he holds his line.
-    static readonly float[] HomeSlot = { 0f, -3.5f, -3.5f, -7f, -7f, -7f, -7f, -9f, -9f, -8f, 0f };
-    static readonly float[] AwaySlot = { 0f, 3.5f, 3.5f, 7f, 7f, 7f, 7f, 9f, 9f, 8f, 0f };
+    static readonly float[] HomeSlot = { 0f, -7f, -7f, -14f, -14f, -14f, -14f, -18f, -18f, -16f, 0f };
+    static readonly float[] AwaySlot = { 0f, 7f, 7f, 14f, 14f, 14f, 14f, 18f, 18f, 16f, 0f };
     // Lanes across the width: ten outfield lanes spread over 28 m. The widest sit
     // at 9.6 so a man stays inside a 14 m half-width with room for his body.
-    static readonly float[] HomeLane = { 0f, -4.5f, 4.5f, -9.6f, 9.6f, -2.6f, 2.6f, -8.5f, 8.5f, 0f, 0f };
-    static readonly float[] AwayLane = { 0f, 4.5f, -4.5f, 9.6f, -9.6f, 2.6f, -2.6f, 8.5f, -8.5f, 0f, 0f };
+    static readonly float[] HomeLane = { 0f, -8f, 8f, -17.1f, 17.1f, -4.6f, 4.6f, -15.1f, 15.1f, 0f, 0f };
+    static readonly float[] AwayLane = { 0f, 8f, -8f, 17.1f, -17.1f, 4.6f, -4.6f, 15.1f, -15.1f, 0f, 0f };
 
     void Awake()
     {
@@ -152,7 +152,6 @@ public class GameBootstrap : MonoBehaviour
 
         BuildMaterials();
         BuildPitch();
-        BuildCage();
         BuildGoal(1f);
         BuildGoal(-1f);
         BuildBall();
@@ -450,8 +449,7 @@ public class GameBootstrap : MonoBehaviour
         MakeLine("LineEndA", new Vector3(FieldHalfLength, 0.012f, 0f), new Vector3(0.12f, 0.02f, FieldHalfWidth * 2f));
         MakeLine("LineEndB", new Vector3(-FieldHalfLength, 0.012f, 0f), new Vector3(0.12f, 0.02f, FieldHalfWidth * 2f));
         MakeLine("LineHalf", new Vector3(0f, 0.012f, 0f), new Vector3(0.12f, 0.02f, FieldHalfWidth * 2f));
-        MakeLine("LineBoxA", new Vector3(GoalLineX - 2.2f, 0.012f, 0f), new Vector3(0.1f, 0.02f, 7.0f));
-        MakeLine("LineBoxB", new Vector3(-GoalLineX + 2.2f, 0.012f, 0f), new Vector3(0.1f, 0.02f, 7.0f));
+        BuildMarkings();
 
         // Surface: alternating panels so the floor reads as a real surface, plus
         // a painted centre circle.
@@ -478,14 +476,6 @@ public class GameBootstrap : MonoBehaviour
         // At match distance each cube was a few pixels with no mip chain to soften it,
         // so the ring read as a scatter of separate blocks and its edges crawled as the
         // camera moved. A texture stays a clean line at any distance.
-        RingMat = TrailMat();
-        if (RingMat != null)
-        {
-            RingMat.color = new Color(0.91f, 0.886f, 0.835f, 0.75f);
-            Prim(PrimitiveType.Quad, "CentreRing", new Vector3(0f, 0.014f, 0f),
-                new Vector3(RingQuad, RingQuad, 1f), Quaternion.Euler(90f, 0f, 0f), RingMat, false);
-        }
-
         LogCentreLine();
 
         // The ground under each goal: without it the ball drops through the net
@@ -574,7 +564,43 @@ public class GameBootstrap : MonoBehaviour
              new Vector3(size.x, size.z, 1f), Quaternion.Euler(90f, 0f, 0f), m, false);
     }
 
-    // ---------- cage ----------
+    // Real markings. The arcs are short straight quads, so no texture has to stretch.
+    void BuildMarkings()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            float d = i == 0 ? 1f : -1f;
+            Box(d, 16.5f, 20.16f, "Pen" + i);
+            Box(d, 5.5f, 9.16f, "Six" + i);
+            MakeLine("PenSpot" + i, new Vector3(d * (GoalLineX - 11f), 0f, 0f), new Vector3(0.3f, 0.02f, 0.3f));
+            Arc(new Vector3(d * GoalLineX, 0f, FieldHalfWidth), 1f, d > 0f ? 180f : 270f, 90f, 6);
+            Arc(new Vector3(d * GoalLineX, 0f, -FieldHalfWidth), 1f, d > 0f ? 90f : 0f, 90f, 6);
+        }
+        Arc(Vector3.zero, 9.15f, 0f, 360f, 64);
+        MakeLine("CentreSpot", Vector3.zero, new Vector3(0.3f, 0.02f, 0.3f));
+    }
+
+    void Box(float d, float depth, float half, string n)
+    {
+        float x = d * (GoalLineX - depth * 0.5f);
+        MakeLine(n + "Front", new Vector3(d * (GoalLineX - depth), 0f, 0f), new Vector3(0.12f, 0.02f, half * 2f));
+        MakeLine(n + "A", new Vector3(x, 0f, half), new Vector3(depth, 0.02f, 0.12f));
+        MakeLine(n + "B", new Vector3(x, 0f, -half), new Vector3(depth, 0.02f, 0.12f));
+    }
+
+    void Arc(Vector3 c, float r, float from, float sweep, int steps)
+    {
+        float step = sweep / steps;
+        float len = r * step * Mathf.Deg2Rad * 1.04f;
+        for (int i = 0; i < steps; i++)
+        {
+            float a = (from + step * (i + 0.5f)) * Mathf.Deg2Rad;
+            Prim(PrimitiveType.Quad, "Arc", c + new Vector3(Mathf.Cos(a) * r, 0.011f, Mathf.Sin(a) * r),
+                 new Vector3(0.12f, len, 1f), Quaternion.Euler(90f, -from - step * (i + 0.5f), 0f), lineMat, false);
+        }
+    }
+
+    // ---------- cage (not built on the full pitch) ----------
 
     GameObject cageRoot;
 
@@ -964,7 +990,7 @@ public class GameBootstrap : MonoBehaviour
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = Hex("#0c1226");
         cam.transform.position = CameraPos;
-        cam.transform.LookAt(new Vector3(0f, 0.7f, -1f));
+        cam.transform.LookAt(new Vector3(0f, 0.7f, 0f));
         // One post pass. The HUD is IMGUI, which draws after the cameras, so it is
         // not in this frame: no bloom on the text and no vignette over the buttons,
         // and no second overlay camera to keep in sync.
@@ -1097,11 +1123,12 @@ public class GameBootstrap : MonoBehaviour
     // It sits on the plus side of the width, which puts the goal he attacks on the
     // right of the screen, the way a televised match reads. Moving the lens to the
     // other touchline would put it on the left and change nothing else.
-    static readonly Vector3 CameraPos = new Vector3(0f, 16f, 22f);
+    static readonly Vector3 CameraPos = new Vector3(0f, 16f, 17f);
     const float CameraSide = 22f;      // out past the touchline, on the broadcast side
     const float CameraTrack = 0.5f;    // how much of the ball's run the lens follows
     const float CameraDrift = 6f;      // and how far it is allowed to travel doing it
     const float CameraHeight = 16f;
+    const float CameraBack = 17f;
     float camX;
     float camZ;
 
@@ -1141,35 +1168,24 @@ public class GameBootstrap : MonoBehaviour
             }
             return;
         }
-        // A broadcast pan, not a chase. The lens keeps its place on the touchline
-        // and slides along the pitch by half the ball's run, so the play travels
-        // across the screen instead of the camera running after it. It is clamped
-        // so it never swings past the goals: the whole cage stays readable, which is
-        // the point of the angle.
-        float wantX = CameraPos.x;
+        // Follows the ball at a fixed height, distance and lens, so a man stays the
+        // same size. The clamp only translates; the lens never yaws or pulls back.
+        float wantX = 0f, wantZ = 0f;
         if (ball != null)
-            wantX = Mathf.Clamp(ball.position.x * CameraTrack, -CameraDrift, CameraDrift);
-        camX = Mathf.Lerp(camX, wantX, Mathf.Clamp01(dt * 1.8f));
-        camZ = Mathf.Lerp(camZ, CameraSide, Mathf.Clamp01(dt * 2.2f));
-        Vector3 p = new Vector3(camX, CameraHeight, camZ);
+        {
+            wantX = Mathf.Clamp(ball.position.x, -24f, 24f);
+            wantZ = Mathf.Clamp(ball.position.z, -12f, 15f);
+        }
+        camX = Mathf.Lerp(camX, wantX, Mathf.Clamp01(dt * 2.5f));
+        camZ = Mathf.Lerp(camZ, wantZ + CameraBack, Mathf.Clamp01(dt * 2.5f));
+        Vector3 p = new Vector3(camX, CameraPos.y, camZ);
         if (shake > 0f)
         {
             shake = Mathf.Max(0f, shake - dt * 0.9f);
             p += new Vector3(Random.Range(-shake, shake), Random.Range(-shake, shake) * 0.6f, 0f);
         }
         cam.transform.position = p;
-        // Aim between the ball and the middle of the pitch, and five metres in front
-        // of the camera's own line rather than past the far touchline: the first
-        // build pointed the lens out over the far wall and the top third of the
-        // screen was empty sky, which on a phone is a third of the pitch not shown.
-        // Aiming here puts the near touchline just inside the bottom edge and the far
-        // one in the top fifth, so the 28 metres of width fill the frame.
-        // Straight ahead of the lens, not at the ball. The lens pans by sliding, the
-        // way a camera on a rail does; aiming at a point that drifts sideways instead
-        // yaws the lens, and a yawed lens tilts the far touchline by five degrees,
-        // which reads as a crooked pitch. The ball moves in the frame; the pitch does
-        // not.
-        cam.transform.LookAt(new Vector3(camX, 0.7f, 5f));
+        cam.transform.LookAt(new Vector3(p.x, 0.7f, p.z - CameraBack));
     }
 
 
@@ -1385,7 +1401,8 @@ public class GameBootstrap : MonoBehaviour
     }
 
     // How far a point is from the nearest cage wall or goal line.
-    public static float WallRoom(Vector3 p)
+    public static float WallRoom(Vector3 p) { return 100f; } // no walls on the full pitch
+    static float CageRoomUnused(Vector3 p)
     {
         float dx = GoalLineX - Mathf.Abs(p.x);
         float dz = FieldHalfWidth - Mathf.Abs(p.z);
@@ -2050,15 +2067,41 @@ public class GameBootstrap : MonoBehaviour
         UpdateActivePlayer();
         Diag(dt);
 
-        // The cage keeps the ball in play; this only recovers a ball that has
-        // somehow escaped the walls, so there is no out of play in normal play.
+        CheckBallOut();
+    }
+
+    // Simple restarts: the ball is put back on the pitch, stopped. lastTouchPlayer
+    // is the last kicker, not yet the last touch.
+    void CheckBallOut()
+    {
         Vector3 bp = ball.position;
-        if (bp.x > FieldHalfLength + 1.5f || bp.x < -FieldHalfLength - 1.5f ||
-            Mathf.Abs(bp.z) > FieldHalfWidth + 1.5f || bp.y < -3f)
+        bool side = Mathf.Abs(bp.z) > FieldHalfWidth + BallRadius;
+        bool end = Mathf.Abs(bp.x) > GoalLineX + BallRadius &&
+                   !(Mathf.Abs(bp.z) < GoalHalfWidth && bp.y < GoalHeight);
+        if (bp.y < -3f) { Kickoff(); return; }
+        if (!side && !end) return;
+
+        float sx = Mathf.Sign(bp.x), sz = Mathf.Sign(bp.z);
+        Vector3 spot;
+        string kind;
+        if (end)
         {
-            Debug.Log("BALL_ESCAPED_CAGE pos=" + Fmt(bp));
-            Kickoff();
+            bool attackerLast = sx > 0f ? lastTouchPlayer : !lastTouchPlayer;
+            kind = attackerLast ? "goalkick" : "corner";
+            spot = attackerLast ? new Vector3(sx * (GoalLineX - 5.5f), 0f, sz * 9f)
+                                : new Vector3(sx * (GoalLineX - 0.4f), 0f, sz * (FieldHalfWidth - 0.4f));
         }
+        else
+        {
+            kind = "throwin";
+            spot = new Vector3(Mathf.Clamp(bp.x, -GoalLineX + 0.5f, GoalLineX - 0.5f), 0f, sz * (FieldHalfWidth - 0.4f));
+        }
+        spot.y = BallRadius + 0.02f;
+        Rb.SetVelocity(ball, Vector3.zero);
+        ball.angularVelocity = Vector3.zero;
+        ball.position = spot;
+        ball.transform.position = spot;
+        Debug.Log("BALL_OUT kind=" + kind + " at=" + Fmt(spot));
     }
 
     // The human always controls whichever of his three is closest to the ball.
