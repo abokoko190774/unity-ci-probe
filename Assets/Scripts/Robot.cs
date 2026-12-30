@@ -40,6 +40,11 @@ public class Robot : MonoBehaviour
 
     int pinchEvents, stuckEvents, escapeEvents, unreachableEvents;
     int goalsSeen;
+    // A man below the pitch is the boundary failing. It happened to 252 of 2,428
+    // samples on the first full-pitch build, so it is watched for by name now rather
+    // than being something you have to notice in a DIAG line.
+    int fellEvents;
+    bool[] fellFlag;
 
     void Awake() { I = this; }
 
@@ -53,6 +58,7 @@ public class Robot : MonoBehaviour
         // the robot never drove a pass.
         lastPos = new Vector3[GameBootstrap.TeamSize * 2];
         stillTime = new float[GameBootstrap.TeamSize * 2];
+        fellFlag = new bool[GameBootstrap.TeamSize * 2];
         runTime = 0f;
         summaryTimer = 0f;
         Debug.Log("ROBOT_START pinchFix=" + (!disablePinchFix) + " limit=" + runLimit);
@@ -115,7 +121,8 @@ public class Robot : MonoBehaviour
         {
             Debug.Log("ROBOT_FINAL t=" + runTime.ToString("F0") + " pinch=" + pinchEvents + " stuck=" + stuckEvents +
                       " escaped=" + escapeEvents + " unreachable=" + unreachableEvents +
-                      " goals=" + goalsSeen + " score=" + g.playerScore + "-" + g.opponentScore);
+                      " goals=" + goalsSeen + " fell=" + fellEvents +
+                      " score=" + g.playerScore + "-" + g.opponentScore);
             active = false;
         }
     }
@@ -177,6 +184,31 @@ public class Robot : MonoBehaviour
 
     // ---------- watchdog ----------
 
+    void WatchFalls()
+    {
+        for (int t = 0; t < 2; t++)
+        {
+            PlayerController[] side = t == 0 ? g.home : g.away;
+            if (side == null) continue;
+            for (int i = 0; i < side.Length; i++)
+            {
+                if (side[i] == null) continue;
+                int k = t * GameBootstrap.TeamSize + i;
+                if (k >= fellFlag.Length) continue;
+                float y = side[i].transform.position.y;
+                if (y < -1f && !fellFlag[k])
+                {
+                    fellFlag[k] = true;
+                    fellEvents++;
+                    Debug.Log("FELL who=" + side[i].name + " y=" + y.ToString("F1") +
+                              " xz=" + side[i].transform.position.x.ToString("F1") + "," +
+                              side[i].transform.position.z.ToString("F1") + " t=" + runTime.ToString("F0"));
+                }
+                else if (y > -1f) fellFlag[k] = false;
+            }
+        }
+    }
+
     void Watch(float dt)
     {
         if (g.ball == null || !g.started) return;
@@ -192,6 +224,8 @@ public class Robot : MonoBehaviour
                 pressClock = 0f;
             }
         }
+
+        WatchFalls();
 
         // ball pinned: still on the ground with two or more bodies on it
         float ballSpeed = g.Speed();

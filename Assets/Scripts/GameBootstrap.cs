@@ -96,6 +96,10 @@ public class GameBootstrap : MonoBehaviour
     // ball into the corner where the goal line meets the side wall, which is
     // where a sideways pinch escape has nowhere to send it.
     bool cornerTest;
+    bool goalTest;
+    // The boundary test drives the controlled man at the touchline with the same stick
+    // a thumb would use, and watches whether the line holds him.
+    bool boundDriving;
     bool cornerStarted;
     float cornerTimer;
     float cornerLogTimer;
@@ -155,6 +159,7 @@ public class GameBootstrap : MonoBehaviour
         BuildGoal(1f);
         BuildGoal(-1f);
         BuildBall();
+        BuildBoundary();
         BuildPlayers();
         BuildActiveMarker();
         SetupCamera();
@@ -173,11 +178,15 @@ public class GameBootstrap : MonoBehaviour
         }
         wedgeTest = IntentFlag("wedgetest");
         cornerTest = IntentFlag("cornertest");
+        goalTest = IntentFlag("goaltest");
         bool robotMode = IntentFlag("robot");
         bool noPinchFix = IntentFlag("nopinchfix");
         Debug.Log("ROBOT_MODE=" + robotMode + " PINCH_FIX=" + (!noPinchFix));
         Debug.Log("WEDGE_TEST_MODE=" + wedgeTest);
         Debug.Log("CORNER_TEST_MODE=" + cornerTest);
+        Debug.Log("GOAL_TEST_MODE=" + goalTest);
+        if (goalTest) StartCoroutine(RunGoalTest());
+        if (IntentFlag("boundtest")) StartCoroutine(RunBoundTest());
         if (robotMode)
         {
             Robot r = gameObject.AddComponent<Robot>();
@@ -573,10 +582,14 @@ public class GameBootstrap : MonoBehaviour
             Box(d, 16.5f, 20.16f, "Pen" + i);
             Box(d, 5.5f, 9.16f, "Six" + i);
             MakeLine("PenSpot" + i, new Vector3(d * (GoalLineX - 11f), 0f, 0f), new Vector3(0.3f, 0.02f, 0.3f));
-            Arc(new Vector3(d * GoalLineX, 0f, FieldHalfWidth), 1f, d > 0f ? 180f : 270f, 90f, 6);
-            Arc(new Vector3(d * GoalLineX, 0f, -FieldHalfWidth), 1f, d > 0f ? 90f : 0f, 90f, 6);
+            Arc(new Vector3(d * GoalLineX, 0f, FieldHalfWidth), 1f, d > 0f ? 180f : 270f, 90f, 10);
+            Arc(new Vector3(d * GoalLineX, 0f, -FieldHalfWidth), 1f, d > 0f ? 90f : 0f, 90f, 10);
+            // The D: the part of the 9.15 m circle round the spot that falls outside the
+            // penalty area. cos = (16.5 - 11) / 9.15 = 0.601, so it runs 53 degrees either
+            // side of straight out from the goal.
+            Arc(new Vector3(d * (GoalLineX - 11f), 0f, 0f), 9.15f, d > 0f ? 127f : -53f, 106f, 28);
         }
-        Arc(Vector3.zero, 9.15f, 0f, 360f, 64);
+        Arc(Vector3.zero, 9.15f, 0f, 360f, 96);
         MakeLine("CentreSpot", Vector3.zero, new Vector3(0.3f, 0.02f, 0.3f));
     }
 
@@ -588,16 +601,111 @@ public class GameBootstrap : MonoBehaviour
         MakeLine(n + "B", new Vector3(x, 0f, -half), new Vector3(depth, 0.02f, 0.12f));
     }
 
+    // A painted arc, as one mesh. It used to be one quad per step, each a little
+    // longer than its share of the arc so the segments overlapped and no gap showed
+    // between them; sixty-four of those on a nine metre circle is a coil of ridges
+    // that reads as a rope, not as paint. A single strip has no seams at all, and the
+    // texture runs along it exactly the way it runs along a straight line.
     void Arc(Vector3 c, float r, float from, float sweep, int steps)
     {
-        float step = sweep / steps;
-        float len = r * step * Mathf.Deg2Rad * 1.04f;
-        for (int i = 0; i < steps; i++)
+        if (lineTex == null) lineTex = LineTexture(16, 64);
+        Shader sh = Shader.Find("Sprites/Default");
+        if (sh == null) sh = Shader.Find("Unlit/Transparent");
+        Material m = sh != null ? new Material(sh) : new Material(lineMat);
+        m.mainTexture = lineTex;
+        m.color = new Color(lineMat.color.r, lineMat.color.g, lineMat.color.b, 0.92f);
+
+        const float half = 0.06f;
+        int n = Mathf.Max(2, steps);
+        Vector3[] v = new Vector3[(n + 1) * 2];
+        Vector2[] uv = new Vector2[(n + 1) * 2];
+        int[] tri = new int[n * 6];
+        float arcLen = r * Mathf.Abs(sweep) * Mathf.Deg2Rad;
+        for (int i = 0; i <= n; i++)
         {
-            float a = (from + step * (i + 0.5f)) * Mathf.Deg2Rad;
-            Prim(PrimitiveType.Quad, "Arc", c + new Vector3(Mathf.Cos(a) * r, 0.011f, Mathf.Sin(a) * r),
-                 new Vector3(0.12f, len, 1f), Quaternion.Euler(90f, -from - step * (i + 0.5f), 0f), lineMat, false);
+            float u = (float)i / n;
+            float a = (from + sweep * u) * Mathf.Deg2Rad;
+            float cx = Mathf.Cos(a), cz = Mathf.Sin(a);
+            v[i * 2] = new Vector3(c.x + cx * (r - half), 0.011f, c.z + cz * (r - half));
+            v[i * 2 + 1] = new Vector3(c.x + cx * (r + half), 0.011f, c.z + cz * (r + half));
+            uv[i * 2] = new Vector2(0f, u * arcLen / 2f);
+            uv[i * 2 + 1] = new Vector2(1f, u * arcLen / 2f);
         }
+        for (int i = 0; i < n; i++)
+        {
+            int b = i * 2;
+            tri[i * 6 + 0] = b; tri[i * 6 + 1] = b + 2; tri[i * 6 + 2] = b + 1;
+            tri[i * 6 + 3] = b + 1; tri[i * 6 + 4] = b + 2; tri[i * 6 + 5] = b + 3;
+        }
+        Mesh mesh = new Mesh();
+        mesh.vertices = v;
+        mesh.uv = uv;
+        mesh.triangles = tri;
+        mesh.RecalculateBounds();
+        GameObject go = new GameObject("Arc");
+        go.transform.SetParent(transform, true);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        MeshRenderer mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = m;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+    }
+
+    // ---------- boundary ----------
+    // The cage was what kept a man on the field. With it gone the ground ends at the
+    // line, and a man who ran over it fell out of the world: 252 of 2,428 samples in
+    // the first full-pitch run had the controlled man more than five metres below the
+    // pitch, deepest 6,849, and the camera followed him into the dark. These put the
+    // boundary back as four invisible colliders standing on the lines, tall enough that
+    // a jump cannot clear them and dead enough that a man pressed into one stops rather
+    // than bounces off it. The ball is told to ignore all four, so a shot still goes out
+    // of play and the throw-in still happens - the boundary holds men, not the ball.
+    void BuildBoundary()
+    {
+        float h = 4f, t = 0.4f, off = t * 0.5f;
+        PhysicMaterial mat = new PhysicsMaterial("boundary");
+        mat.dynamicFriction = 0.5f;
+        mat.staticFriction = 0.5f;
+        mat.bounciness = 0f;
+        SetCombine(mat, "frictionCombine", "Average");
+        SetCombine(mat, "bounceCombine", "Minimum");
+
+        GameObject root = new GameObject("Boundary");
+        System.Collections.Generic.List<BoxCollider> walls = new System.Collections.Generic.List<BoxCollider>();
+        for (int i = 0; i < 2; i++)
+        {
+            float s = i == 0 ? 1f : -1f;
+            walls.Add(BoundaryWall(root.transform, "BoundaryGoal" + i,
+                new Vector3(s * (GoalLineX + off), h * 0.5f, 0f),
+                new Vector3(t, h, FieldHalfWidth * 2f + t * 2f), mat));
+            walls.Add(BoundaryWall(root.transform, "BoundarySide" + i,
+                new Vector3(0f, h * 0.5f, s * (FieldHalfWidth + off)),
+                new Vector3(GoalLineX * 2f + t * 2f, h, t), mat));
+        }
+
+        bool ignored = false;
+        if (ball != null)
+        {
+            Collider ballCol = ball.GetComponent<Collider>();
+            if (ballCol != null)
+            {
+                for (int i = 0; i < walls.Count; i++) Physics.IgnoreCollision(ballCol, walls[i], true);
+                ignored = true;
+            }
+        }
+        Debug.Log("BOUNDARY walls=" + walls.Count + " halfLength=" + GoalLineX + " halfWidth=" + FieldHalfWidth +
+                  " ballIgnores=" + ignored);
+    }
+
+    BoxCollider BoundaryWall(Transform parent, string name, Vector3 pos, Vector3 size, PhysicMaterial mat)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.position = pos;
+        BoxCollider bc = go.AddComponent<BoxCollider>();
+        bc.size = size;
+        bc.sharedMaterial = mat;
+        return bc;
     }
 
     // ---------- cage (not built on the full pitch) ----------
@@ -1123,12 +1231,12 @@ public class GameBootstrap : MonoBehaviour
     // It sits on the plus side of the width, which puts the goal he attacks on the
     // right of the screen, the way a televised match reads. Moving the lens to the
     // other touchline would put it on the left and change nothing else.
-    static readonly Vector3 CameraPos = new Vector3(0f, 16f, 17f);
+    static readonly Vector3 CameraPos = new Vector3(0f, 21f, 24f);
     const float CameraSide = 22f;      // out past the touchline, on the broadcast side
     const float CameraTrack = 0.5f;    // how much of the ball's run the lens follows
     const float CameraDrift = 6f;      // and how far it is allowed to travel doing it
     const float CameraHeight = 16f;
-    const float CameraBack = 17f;
+    const float CameraBack = 24f;
     float camX;
     float camZ;
 
@@ -1170,14 +1278,20 @@ public class GameBootstrap : MonoBehaviour
         }
         // Follows the ball at a fixed height, distance and lens, so a man stays the
         // same size. The clamp only translates; the lens never yaws or pulls back.
+        // Pulled back from 17 metres to 24 and up from 16 to 21. At 17 the frame was 29
+        // metres wide, and on a 50 metre pitch that is two or three men and no shape at
+        // all - you could not see a back four or follow where the team was. It is 41
+        // metres wide now. The price is stated rather than hidden: a man is 34 px tall
+        // instead of 46. The clamp is wider for the same reason, because a lens that
+        // stops 16 metres short of the goal line cannot show a goalmouth at all.
         float wantX = 0f, wantZ = 0f;
         if (ball != null)
         {
-            wantX = Mathf.Clamp(ball.position.x, -24f, 24f);
-            wantZ = Mathf.Clamp(ball.position.z, -12f, 15f);
+            wantX = Mathf.Clamp(ball.position.x, -(GoalLineX - 6f), GoalLineX - 6f);
+            wantZ = Mathf.Clamp(ball.position.z, -(FieldHalfWidth - 4f), FieldHalfWidth - 4f);
         }
-        camX = Mathf.Lerp(camX, wantX, Mathf.Clamp01(dt * 2.5f));
-        camZ = Mathf.Lerp(camZ, wantZ + CameraBack, Mathf.Clamp01(dt * 2.5f));
+        camX = Mathf.Lerp(camX, wantX, Mathf.Clamp01(dt * 1.5f));
+        camZ = Mathf.Lerp(camZ, wantZ + CameraBack, Mathf.Clamp01(dt * 1.5f));
         Vector3 p = new Vector3(camX, CameraPos.y, camZ);
         if (shake > 0f)
         {
@@ -1188,6 +1302,80 @@ public class GameBootstrap : MonoBehaviour
         cam.transform.LookAt(new Vector3(p.x, 0.7f, p.z - CameraBack));
     }
 
+
+    // Rolls the ball at the middle of the right-hand goal from eight metres out, three
+    // times, and says what the score did. No man is involved and nothing is posed: this
+    // is the goal trigger, the score and the net, or it is none of them. The full-pitch
+    // robot run scored nothing in four matches, and a match is not how you tell a broken
+    // trigger from a robot that never got close enough.
+    System.Collections.IEnumerator RunGoalTest()
+    {
+        float wait = 0f;
+        while (phase != "play" && wait < 25f) { wait += Time.deltaTime; yield return null; }
+        yield return new WaitForSeconds(0.5f);
+        Debug.Log("GOALTEST start phase=" + phase + " score=" + playerScore + "-" + opponentScore);
+        for (int shot = 0; shot < 3; shot++)
+        {
+            Vector3 from = new Vector3(GoalLineX - 8f, BallRadius + 0.02f, 0f);
+            ball.position = from;
+            Rb.SetVelocity(ball, new Vector3(11f, 0f, 0f));
+            Debug.Log("GOALTEST shot=" + shot + " from=" + Fmt(from) + " speed=11.0 score=" +
+                      playerScore + "-" + opponentScore + " phase=" + phase);
+            yield return new WaitForSeconds(2.5f);
+            Debug.Log("GOALTEST after=" + shot + " score=" + playerScore + "-" + opponentScore + " phase=" + phase);
+            float t = 0f;
+            while (phase != "play" && t < 8f) { t += Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(0.5f);
+        }
+        Debug.Log("GOALTEST done score=" + playerScore + "-" + opponentScore);
+    }
+
+    // Drives the controlled man at the touchline for six seconds and reports where he
+    // ended up. The stick is the real stick: Controls.Joy is what a thumb writes, and
+    // PlayerController reads it in FixedUpdate, so writing it here in LateUpdate is the
+    // same thing the touch UI does, one frame earlier.
+    System.Collections.IEnumerator RunBoundTest()
+    {
+        float wait = 0f;
+        while (phase != "play" && wait < 25f) { wait += Time.deltaTime; yield return null; }
+        yield return new WaitForSeconds(0.3f);
+        PlayerController p = active != null ? active : (home.Length > 0 ? home[0] : null);
+        if (p == null) { Debug.Log("BOUNDTEST no_player"); yield break; }
+        p.ResetTo(new Vector3(0f, p.transform.position.y, FieldHalfWidth - 4f));
+        yield return new WaitForSeconds(0.4f);
+        boundDriving = true;
+        Debug.Log("BOUNDTEST start who=" + p.name + " z=" + p.transform.position.z.ToString("F2") +
+                  " y=" + p.transform.position.y.ToString("F2") + " line=" + FieldHalfWidth);
+        float t0 = 0f, logT = 0f, maxZ = -999f, minY = 999f;
+        while (t0 < 6f)
+        {
+            t0 += Time.deltaTime;
+            if (p != null)
+            {
+                maxZ = Mathf.Max(maxZ, p.transform.position.z);
+                minY = Mathf.Min(minY, p.transform.position.y);
+            }
+            logT -= Time.deltaTime;
+            if (logT <= 0f && p != null)
+            {
+                logT = 0.5f;
+                Debug.Log("BOUNDTEST t=" + t0.ToString("F1") + " who=" + p.name +
+                          " z=" + p.transform.position.z.ToString("F2") +
+                          " y=" + p.transform.position.y.ToString("F2") +
+                          " maxZ=" + maxZ.ToString("F2"));
+            }
+            yield return null;
+        }
+        boundDriving = false;
+        Debug.Log("BOUNDTEST done who=" + p.name + " maxZ=" + maxZ.ToString("F2") +
+                  " minY=" + minY.ToString("F2") + " line=" + FieldHalfWidth +
+                  " onPitch=" + (maxZ < FieldHalfWidth + 0.01f && minY > 0f));
+    }
+
+    void LateUpdate()
+    {
+        if (boundDriving) Controls.Joy = new Vector2(0f, 1f);
+    }
 
     System.Collections.IEnumerator BeginRobot(Robot r, bool noPinchFix)
     {
@@ -2462,6 +2650,10 @@ public class GameBootstrap : MonoBehaviour
         Vector3 head = feet + Vector3.up * HumanHeight;
         Vector3 hs = cam.WorldToScreenPoint(head);
         Vector3 fs = cam.WorldToScreenPoint(feet);
+        // Behind the lens the projection mirrors and the difference of two meaningless
+        // numbers came out as a believable 46 px for a man 48 metres away. No number is
+        // better than a made up one.
+        if (hs.z <= 0f || fs.z <= 0f) return;
         int px = Mathf.RoundToInt(Mathf.Abs(hs.y - fs.y));
         Debug.Log("PLAYER_PX who=" + who + " px=" + px + " screen=" + Screen.width + "x" + Screen.height +
                   " dist=" + Vector3.Distance(cam.transform.position, feet).ToString("F1"));
