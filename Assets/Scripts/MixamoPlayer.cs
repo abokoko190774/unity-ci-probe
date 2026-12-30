@@ -98,6 +98,9 @@ public class MixamoPlayer : MonoBehaviour
     // that is indistinguishable from a wide stride.
     Transform headBone, hipsBone;
     Transform handR, lowerArmR;
+    // The shoulders. Turning them against the legs is the loudest cue a run has at match
+    // distance: without it the torso stays square to the camera however hard the legs work.
+    Transform spineBone;
     // The arc the thigh actually travels in a second, measured, not the amplitude that was
     // asked for. The clip contributes some of it and the swing the rest.
     float legXmin = 999f, legXmax = -999f;
@@ -200,6 +203,7 @@ public class MixamoPlayer : MonoBehaviour
             hipsBone = anim.GetBoneTransform(HumanBodyBones.Hips);
             handR = anim.GetBoneTransform(HumanBodyBones.RightHand);
             lowerArmR = anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            spineBone = anim.GetBoneTransform(HumanBodyBones.Spine);
             // The clips carry about nineteen degrees of thigh swing, which is a shuffle. A
             // jog swings thirty-five to forty. The rest pose of each limb is recorded here
             // so the swing can be widened by scaling the deviation from it, rather than by
@@ -270,6 +274,22 @@ public class MixamoPlayer : MonoBehaviour
         Vector3 lateral = modelRoot != null ? modelRoot.transform.right : Vector3.right;
         BendWorld(armBones[0], -armAmp * s, lateral);
         BendWorld(armBones[1], armAmp * s, lateral);
+        // Two more cues, both of them things the eye reads at forty pixels and neither of
+        // them a wider stride:
+        //  - the shoulders turn against the legs. Right leg forward puts the right shoulder
+        //    back, about twelve degrees at pace.
+        //  - the body rises and falls twice per stride, highest with the legs at their
+        //    widest and lowest at mid-stance. Five and a half centimetres at pace.
+        // Without these the cycle is metronomic however wide the arc is.
+        float scale = Mathf.Clamp01(a / 18f);
+        BendWorld(spineBone, -12f * scale * s, Vector3.up);
+        // The drop is the body giving at the planted foot, not a bounce on top of him: he
+        // is lowest at mid-stance and highest with the legs at their widest, twice per
+        // stride, and the curve is a cosine rather than |sin| so there is no cusp at the
+        // bottom. Two and three quarter centimetres either side of his rest height.
+        if (modelRoot != null)
+            modelRoot.transform.localPosition = modelRestLocalPos +
+                new Vector3(0f, -0.0275f * scale * Mathf.Cos(2f * runPhase), 0f);
     }
 
     static void Bend(Transform b, float deg)
