@@ -38,6 +38,13 @@ field of view, with a clamp that translates and never pulls back, so a man stays
 size on screen wherever he is. The zoom is one named value rather than baked into the
 rig. The ball is allowed to leave the frame; the minimap carries it.
 
+Framing, measured rather than argued: at `CameraBack = 17` and height 16 the frame was 29
+metres wide and a man was 46 px tall, which on a 50 metre pitch showed two or three men
+and no shape. At `CameraBack = 24` and height 21 the frame is 41 metres wide and a man is
+34 px. If 34 px turns out to read as too small, the middle ground is about 40 px at 35
+metres wide, which is `CameraBack = 20` and height 18 - and it is a two-number change,
+`CameraBack` and `CameraPos.y`, nothing else.
+
 ## How to build
 
 - `runs-on: ubuntu-22.04` (the 26.04 image lacks `libxml2.so.2`, which the Editor needs).
