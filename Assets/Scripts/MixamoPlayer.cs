@@ -231,6 +231,9 @@ public class MixamoPlayer : MonoBehaviour
             armRest = new Quaternion[armBones.Length];
             for (int i = 0; i < armBones.Length; i++)
                 armRest[i] = armBones[i] != null ? armBones[i].localRotation : Quaternion.identity;
+            // Here, not before the animator exists: the first version called this up with
+            // the materials, where anim is still null, and it returned without a word.
+            BuildSocks();
         }
     }
 
@@ -417,6 +420,63 @@ public class MixamoPlayer : MonoBehaviour
         return t;
     }
 
+    // Socks. A footballer's leg is a sock from just under the knee to the ankle, and
+    // this model had a bare shin between the shorts and the boot, which is the thing
+    // that reads as "a man in a shirt" rather than as a player at forty pixels. Two
+    // cylinders, one per shin, parented to the lower-leg bone so they follow the run
+    // with the leg they belong to. Placed and oriented from the bind pose rather than
+    // assuming which way a Mixamo bone points: the sock is laid along the line from the
+    // knee to the ankle and then parented with worldPositionStays, so whatever the bone
+    // does next, the sock goes with it.
+    void BuildSocks()
+    {
+        if (anim == null || !anim.isHuman) return;
+        Color sock = Roster.Shirt(rosterIndex, isAway);
+        int made = 0;
+        made += Sock(HumanBodyBones.LeftLowerLeg, sock);
+        made += Sock(HumanBodyBones.RightLowerLeg, sock);
+        Debug.Log("MIXAMO_SOCKS made=" + made + " colour=#" + ColorUtility.ToHtmlStringRGB(sock) +
+                  " keeper=" + (rosterIndex < 0));
+    }
+
+    int Sock(HumanBodyBones which, Color colour)
+    {
+        Transform bone = anim.GetBoneTransform(which);
+        if (bone == null || bone.childCount == 0) return 0;
+        Vector3 a = bone.position;
+        Vector3 dir = bone.GetChild(0).position - a;
+        float len = dir.magnitude;
+        if (len < 0.02f) return 0;
+        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        go.name = "Sock";
+        Collider col = go.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+        go.transform.position = a + dir * 0.5f;
+        go.transform.rotation = Quaternion.FromToRotation(Vector3.up, dir.normalized);
+        go.transform.localScale = new Vector3(len * 0.30f, len * 0.5f, len * 0.30f);
+        MeshRenderer mr = go.GetComponent<MeshRenderer>();
+        if (mr != null)
+        {
+            mr.sharedMaterial = FlatMat(colour);
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            mr.receiveShadows = true;
+        }
+        go.transform.SetParent(bone, true);
+        return 1;
+    }
+
+    Material FlatMat(Color c)
+    {
+        Shader sh = Shader.Find("Universal Render Pipeline/Lit");
+        if (sh == null) sh = Shader.Find("Standard");
+        Material m = sh != null ? new Material(sh) : new Material(Shader.Find("Sprites/Default"));
+        m.color = c;
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        m.SetFloat("_Glossiness", 0.12f);
+        m.SetFloat("_Smoothness", 0.12f);
+        return m;
+    }
+
     void BuildMaterials(SkinnedMeshRenderer skin)
     {
         if (skin == null) return;
@@ -472,19 +532,38 @@ public class MixamoPlayer : MonoBehaviour
     {
         if (slot.Contains("top")) { role = "shirt"; return Roster.Shirt(rosterIndex, isAway); }
         if (slot.Contains("bottom")) { role = "shorts"; return Roster.Shorts(rosterIndex, isAway); }
-        if (slot.Contains("body")) { role = "body"; return Hex("#d9a882"); }
+        if (slot.Contains("body")) { role = "body"; return SkinTone(); }
         if (slot.Contains("shoe") || slot.Contains("boot")) { role = "boots"; return Hex("#14100e"); }
-        if (slot.Contains("hair")) { role = "hair"; return Hex("#1b1410"); }
+        if (slot.Contains("hair")) { role = "hair"; return HairTone(); }
         if (slot.Contains("lash") || slot.Contains("eye")) { role = "face"; return Hex("#120e0c"); }
 
-        if (tris == TrisBody) { role = "body"; return Hex("#d9a882"); }
+        if (tris == TrisBody) { role = "body"; return SkinTone(); }
         if (tris == TrisShirt) { role = "shirt"; return Roster.Shirt(rosterIndex, isAway); }
         if (tris == TrisShorts) { role = "shorts"; return Roster.Shorts(rosterIndex, isAway); }
         if (tris == TrisBoots) { role = "boots"; return Hex("#14100e"); }
-        if (tris == TrisHair) { role = "hair"; return Hex("#1b1410"); }
+        if (tris == TrisHair) { role = "hair"; return HairTone(); }
         if (tris == TrisEyes || tris == TrisLashes) { role = "face"; return Hex("#120e0c"); }
         role = "other";
         return Color.Lerp(kit, Color.black, 0.15f);
+    }
+
+    // Six tones, one per roster slot, so a team reads as six people rather than six
+    // copies of one man. It costs nothing - it is the colour already being written into
+    // the material - and at forty pixels the difference is the thing that separates two
+    // men standing next to each other in the same shirt.
+    static readonly string[] SkinTones = { "#d9a882", "#c08a5e", "#8d5a3b", "#e8c3a0", "#6f4630", "#b97a52" };
+    static readonly string[] HairTones = { "#1b1410", "#2a1a10", "#0f0b09", "#3a2417", "#120d0a", "#241610" };
+
+    Color SkinTone()
+    {
+        int i = rosterIndex < 0 ? 3 : Mathf.Abs(rosterIndex) % SkinTones.Length;
+        return Hex(SkinTones[i]);
+    }
+
+    Color HairTone()
+    {
+        int i = rosterIndex < 0 ? 2 : Mathf.Abs(rosterIndex * 5 + 1) % HairTones.Length;
+        return Hex(HairTones[i]);
     }
 
     static Color Hex(string h)
