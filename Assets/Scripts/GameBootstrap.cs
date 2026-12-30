@@ -663,7 +663,7 @@ public class GameBootstrap : MonoBehaviour
     void BuildBoundary()
     {
         float h = 4f, t = 0.4f, off = t * 0.5f;
-        PhysicMaterial mat = new PhysicsMaterial("boundary");
+        PhysicsMaterial mat = new PhysicsMaterial("boundary");
         mat.dynamicFriction = 0.5f;
         mat.staticFriction = 0.5f;
         mat.bounciness = 0f;
@@ -697,7 +697,7 @@ public class GameBootstrap : MonoBehaviour
                   " ballIgnores=" + ignored);
     }
 
-    BoxCollider BoundaryWall(Transform parent, string name, Vector3 pos, Vector3 size, PhysicMaterial mat)
+    BoxCollider BoundaryWall(Transform parent, string name, Vector3 pos, Vector3 size, PhysicsMaterial mat)
     {
         GameObject go = new GameObject(name);
         go.transform.SetParent(parent, false);
