@@ -1342,6 +1342,11 @@ public class GameBootstrap : MonoBehaviour
     // same thing the touch UI does, one frame earlier.
     System.Collections.IEnumerator RunBoundTest()
     {
+        // The match has to be running for this to be a picture of anything: the first
+        // run drove a man at the line behind the start menu, so the wall was proven by
+        // the log while the screenshot was of the menu card.
+        yield return new WaitForSeconds(1.5f);
+        if (phase == "menu") StartMatch();
         float wait = 0f;
         while (phase != "play" && wait < 25f) { wait += Time.deltaTime; yield return null; }
         yield return new WaitForSeconds(0.3f);
