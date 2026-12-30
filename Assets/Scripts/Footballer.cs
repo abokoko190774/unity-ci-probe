@@ -178,20 +178,26 @@ public static class Footballer
         Arm(m, shLp, uaLp, laLp, hdLp, armR, elbowR, wristR, bShL, bUaL, bLaL, bHdL, look);
         Arm(m, shRp, uaRp, laRp, hdRp, armR, elbowR, wristR, bShR, bUaR, bLaR, bHdR, look);
 
+        // Which way the man faces, taken from his feet rather than assumed: the toes are
+        // in front of the ankles. The hair and the number both need it.
+        Vector3 forward = (toLp + toRp) * 0.5f - (ftLp + ftRp) * 0.5f;
+        forward.y = 0f;
+        if (forward.sqrMagnitude < 1e-6f) forward = Vector3.forward;
+        forward.Normalize();
+
         // ---------- head ----------
         Vector3 up = (chestP - hipsP).normalized;
-        Ball(m, headP, headR, bHead, look.skin, Skin);
-        Ball(m, headP + up * headR * 0.22f, headR * 1.04f, bHead, look.hair, Hair);
-        Ball(m, neckP, headR * 0.42f, bNeck, look.skin, Skin);
+        Ball(m, headP, headR, bHead, look.skin, Skin, Vector3.one);
+        // A cap of hair, squashed and pushed up and back: a sphere the same size as the
+        // head would be a helmet over the face.
+        Ball(m, headP + up * headR * 0.34f - forward * headR * 0.10f, headR * 1.02f, bHead, look.hair, Hair,
+             new Vector3(1f, 0.66f, 1f));
+        Ball(m, neckP, headR * 0.42f, bNeck, look.skin, Skin, Vector3.one);
 
         // ---------- the number ----------
         // On the back, found from the feet rather than assumed: the toes are in front of
         // the ankles, so the back is the other way. A quad with a digit drawn into a
         // texture, skinned to the chest so it goes where the shirt goes.
-        Vector3 forward = (toLp + toRp) * 0.5f - (ftLp + ftRp) * 0.5f;
-        forward.y = 0f;
-        if (forward.sqrMagnitude < 1e-6f) forward = Vector3.forward;
-        forward.Normalize();
         Vector3 back = -forward;
         Vector3 across = Vector3.Cross(up, back).normalized;
         Vector3 numCentre = Vector3.Lerp(hipsP, chestP, 0.72f) + back * (chestZ * 0.99f);
@@ -335,8 +341,9 @@ public static class Footballer
             m.Vert(corners[i] + Vector3.down * ankleR * 0.85f, W(bFoot, 1f), Vector2.zero);
             m.Vert(corners[i] + Vector3.up * ankleR * 0.55f, W(bFoot, 1f), Vector2.zero);
         }
-        int[] f = { 0, 2, 1, 0, 3, 2 };
-        for (int i = 0; i < 6; i++) m.Tri(Boots, start + f[i], start + f[i] + 0, start + f[i]);
+        // sole: the four bottom corners are every other vertex
+        m.Tri(Boots, start + 0, start + 4, start + 2);
+        m.Tri(Boots, start + 0, start + 6, start + 4);
         // sides and top
         for (int i = 0; i < 4; i++)
         {
@@ -356,7 +363,7 @@ public static class Footballer
         Tube(m, shoulder, Vector3.Lerp(upperArm, lowerArm, 0.30f), armR * 1.22f, armR * 1.10f, bSh, bUpper, Shirt, 0.25f);
         Tube(m, Vector3.Lerp(upperArm, lowerArm, 0.28f), lowerArm, armR * 1.02f, elbowR, bUpper, bLower, Skin, 0.22f);
         Tube(m, lowerArm, hand, elbowR * 0.98f, wristR, bLower, bHand, Skin, 0.25f);
-        Ball(m, hand, wristR * 1.35f, bHand, look.skin, Skin);
+        Ball(m, hand, wristR * 1.35f, bHand, look.skin, Skin, Vector3.one);
     }
 
     static void Band(Mesh m, Vector3 a, Vector3 b, float rx, float rz, int boneA, int boneB, Color c, int sub)
@@ -403,7 +410,7 @@ public static class Footballer
             }
     }
 
-    static void Ball(Mesh m, Vector3 centre, float r, int bone, Color c, int sub)
+    static void Ball(Mesh m, Vector3 centre, float r, int bone, Color c, int sub, Vector3 squash)
     {
         int rings = 7;
         int start = m.v.Count;
@@ -414,9 +421,9 @@ public static class Footballer
             {
                 float th = Mathf.PI * 2f * i / HeadSeg;
                 Vector3 p = centre + new Vector3(
-                    Mathf.Sin(phi) * Mathf.Cos(th) * r,
-                    Mathf.Cos(phi) * r,
-                    Mathf.Sin(phi) * Mathf.Sin(th) * r);
+                    Mathf.Sin(phi) * Mathf.Cos(th) * r * squash.x,
+                    Mathf.Cos(phi) * r * squash.y,
+                    Mathf.Sin(phi) * Mathf.Sin(th) * r * squash.z);
                 m.Vert(p, W(bone, 1f), Vector2.zero);
             }
         }
