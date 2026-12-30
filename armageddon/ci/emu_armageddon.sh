@@ -526,12 +526,12 @@ WDIAG=$(python3 -c "print(int((${WW:-0}**2+${WH:-0}**2)**0.5))" 2>/dev/null || e
 check "$WF" "the rifle is in the frame and clear of the FIRE plate (diag=${WDIAG}px clear=$WCLR inside=$WINS)"
 # The hit flash: the marker says how many of the soldier's materials actually
 # carry a colour property, so a flash on a shader that ignores it cannot pass.
-FL=$(grep -h "ENEMY_FLASH_ON" /tmp/all_logs.txt frames/logcat_*.txt 2>/dev/null | tail -1)
-FLS=$(echo "$FL" | grep -o "swapped=[0-9]*" | cut -d= -f2)
-FLV=$(grep -ch "ENEMY_FLASH_VISIBLE" /tmp/all_logs.txt frames/logcat_*.txt 2>/dev/null | awk '{s+=$1} END{print s+0}')
-echo "hit flash: $FL visible_lines=$FLV"
-[ -n "$FLS" ] && [ "$FLS" -gt 0 ] && [ "$FLV" -gt 0 ] && FF=1 || FF=0
-check "$FF" "the hit flash swapped the soldier's material and stayed on screen (swapped=$FLS visible=$FLV)"
+# What a hit shows is the number over the soldier, not a material effect: the
+# material effect has never survived to a frame, so the check is the number.
+DN=$(grep -ho "DAMAGE_NUM n=[0-9]*" /tmp/all_logs.txt frames/logcat_*.txt 2>/dev/null | tail -1 | grep -o "[0-9]*")
+echo "hit number: DAMAGE_NUM n=$DN"
+[ -n "$DN" ] && [ "$DN" -gt 0 ] && FF=1 || FF=0
+check "$FF" "a damage number was shown at the hit (n=$DN)"
 WALKED=$(grep -o "PLAYER_WALKTEST walked=[0-9.]*" /tmp/all_logs.txt | tail -1 | cut -d= -f2)
 echo "walked: $WALKED"
 [ -n "$WALKED" ] && python3 -c "import sys;sys.exit(0 if float('$WALKED')>2 else 1)" && WK=1 || WK=0

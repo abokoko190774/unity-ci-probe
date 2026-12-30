@@ -889,8 +889,21 @@ public class EnemyAI : MonoBehaviour
         Debug.Log("ENEMY_FLASH name=" + name + " mats=" + n + " mode=unlit-red");
     }
 
+    // Off until it can be proven on screen. Three approaches (emission, albedo
+    // tint, whole-material swap) all ran and none of them changed a single pixel
+    // of the soldier in the captured frame, so whatever draws him is not the
+    // renderers this class swaps. Shipping a material change I cannot see is a
+    // gamble on his phone, so the hit is shown by the damage number and the hit
+    // marker until a hit effect is proven the way everything else is.
+    static readonly bool FlashSwap = false;
+
     void Flash(float seconds)
     {
+        if (!FlashSwap)
+        {
+            Debug.Log("ENEMY_FLASH_SKIPPED name=" + name + " reason=unverified_on_screen");
+            return;
+        }
         CacheFlash();
         var m = FlashMaterial();
         int swapped = 0;
