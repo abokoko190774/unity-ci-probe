@@ -11,12 +11,14 @@ public class Weapon : MonoBehaviour
 
     Transform camT;
     Transform model;
+    Camera vmCam;
+    float nextFrameLog;
     // Rifle length in metres, cycled once per run so one emulator pass shows
     // three framings and the last one is what the player keeps. The old set
     // was 24/28/32 cm and the 28 cm frame (01c of run 51759623420) was a wall
     // of gun across half the screen, because the stock sat between the lens
     // and the mount rather than in front of it.
-    static readonly float[] Candidates = { 0.34f, 0.46f, 0.40f };
+    static readonly float[] Candidates = { 0.42f, 0.52f, 0.46f };
     Vector3 unitCentre;
     int candidate = 0;
     float nextCandidateAt;
@@ -40,6 +42,7 @@ public class Weapon : MonoBehaviour
         vmGo.transform.localPosition = Vector3.zero;
         vmGo.transform.localRotation = Quaternion.identity;
         var vm = vmGo.AddComponent<Camera>();
+        w.vmCam = vm;
         vm.clearFlags = CameraClearFlags.Depth;
         vm.cullingMask = 1 << ViewLayer;
         vm.fieldOfView = 45f;
@@ -61,8 +64,13 @@ public class Weapon : MonoBehaviour
         w.camT = cam;
         root.layer = ViewLayer;
         root.transform.SetParent(vmGo.transform, false);
-        root.transform.localPosition = new Vector3(0.22f, -0.20f, 0.40f);
-        root.transform.localRotation = Quaternion.Euler(-2f, 10f, 0f);
+        // The rifle has to be in the frame at a glance. At 0.22 right and 0.20
+        // down on a 45 degree view camera the mount sat off the bottom edge, so
+        // only a barrel sliver showed at the corner under the FIRE button and
+        // the player could not tell he was holding anything. The mount is now
+        // inside the frame, tilted so the receiver side is readable.
+        root.transform.localPosition = new Vector3(0.115f, -0.105f, 0.36f);
+        root.transform.localRotation = Quaternion.Euler(-4f, 12f, -6f);
         Debug.Log("VIEWMODEL_CAM fov=45 layer=" + ViewLayer);
 
         var prefab = Resources.Load<GameObject>("models/rifle");
@@ -120,8 +128,8 @@ public class Weapon : MonoBehaviour
                     {
                         // Legible against a dark sky: lighter receiver, dark
                         // barrel, and enough gloss to catch the sky.
-                        mat.color = new Color(0.20f, 0.21f, 0.23f);
-                        mat.SetFloat("_Metallic", 0.35f);
+                        mat.color = new Color(0.34f, 0.35f, 0.38f);
+                        mat.SetFloat("_Metallic", 0.18f);
                     }
                     mat.SetFloat("_Glossiness", 0.62f);
                     r.sharedMaterial = mat;
@@ -149,13 +157,28 @@ public class Weapon : MonoBehaviour
             w.model = box.transform;
         }
 
+        // A fill light that only touches the viewmodel layer, so the rifle is
+        // readable whatever the street behind it is doing. A dark gun against a
+        // dark street is exactly what he complained about.
+        var fill = new GameObject("ViewmodelFill");
+        fill.layer = ViewLayer;
+        fill.transform.SetParent(root.transform, false);
+        fill.transform.localPosition = new Vector3(0.05f, 0.16f, -0.05f);
+        var fillLight = fill.AddComponent<Light>();
+        fillLight.type = LightType.Point;
+        fillLight.range = 1.4f;
+        fillLight.intensity = 1.15f;
+        fillLight.color = new Color(1f, 0.97f, 0.92f);
+        fillLight.cullingMask = 1 << ViewLayer;
+        Debug.Log("WEAPON_FILL light=True mask=" + fillLight.cullingMask);
+
         var fl = new GameObject("MuzzleFlash");
         fl.layer = ViewLayer;
         fl.transform.SetParent(root.transform, false);
         fl.transform.localPosition = new Vector3(0f, 0.02f, 0.55f);
         w.flash = fl.AddComponent<Light>();
         w.flash.type = LightType.Point;
-        w.flash.range = 7f;
+        w.flash.range = 5f;
         w.flash.intensity = 0f;
         w.flash.color = new Color(1f, 0.82f, 0.55f);
 
@@ -211,7 +234,7 @@ public class Weapon : MonoBehaviour
         mag--;
         Debug.Log("SHOT mag=" + mag);
         recoilKick = Mathf.Min(recoilKick + 0.35f, 1.2f);
-        flash.intensity = 2.4f;
+        flash.intensity = 1.5f;
 
         if (audioSrc != null && shotClip != null) audioSrc.PlayOneShot(shotClip, 0.9f);
 
@@ -232,6 +255,62 @@ public class Weapon : MonoBehaviour
             }
             Hud.HitMarker();
         }
+    }
+
+    // Where the rifle actually lands on screen, in Android pixels (origin
+    // top-left), and whether the FIRE plate covers any of it. Without this the
+    // only test of "can he tell he is holding something" is somebody's eye.
+    void LogWeaponFrame()
+    {
+        if (vmCam == null || model == null) return;
+        if (Time.time < nextFrameLog) return;
+        nextFrameLog = Time.time + 1f;
+
+        float x0 = 9f, y0 = 9f, x1 = -9f, y1 = -9f;
+        bool any = false;
+        foreach (var r in model.GetComponentsInChildren<Renderer>())
+        {
+            if (r == null) continue;
+            var b = r.bounds;
+            for (int i = 0; i < 8; i++)
+            {
+                var c = new Vector3((i & 1) == 0 ? b.min.x : b.max.x,
+                                    (i & 2) == 0 ? b.min.y : b.max.y,
+                                    (i & 4) == 0 ? b.min.z : b.max.z);
+                var v = vmCam.WorldToViewportPoint(c);
+                if (v.z <= 0f) continue;
+                any = true;
+                if (v.x < x0) x0 = v.x;
+                if (v.x > x1) x1 = v.x;
+                if (v.y < y0) y0 = v.y;
+                if (v.y > y1) y1 = v.y;
+            }
+        }
+        if (!any) return;
+
+        int px0 = Mathf.RoundToInt(x0 * Screen.width);
+        int py0 = Mathf.RoundToInt((1f - y1) * Screen.height);
+        int px1 = Mathf.RoundToInt(x1 * Screen.width);
+        int py1 = Mathf.RoundToInt((1f - y0) * Screen.height);
+        bool inside = px0 >= 0 && py0 >= 0 && px1 <= Screen.width && py1 <= Screen.height;
+        int w = px1 - px0, h = py1 - py0;
+
+        int fx0 = 0, fy0 = 0, fx1 = 0, fy1 = 0;
+        bool haveFire = false;
+        if (TouchUI.fireRect != null)
+        {
+            var corners = new Vector3[4];
+            TouchUI.fireRect.GetWorldCorners(corners);
+            fx0 = Mathf.RoundToInt(corners[0].x); fy0 = Mathf.RoundToInt(Screen.height - corners[1].y);
+            fx1 = Mathf.RoundToInt(corners[2].x); fy1 = Mathf.RoundToInt(Screen.height - corners[0].y);
+            haveFire = true;
+        }
+        bool clear = !haveFire || !(px1 > fx0 && px0 < fx1 && py1 > fy0 && py0 < fy1);
+
+        Debug.Log("WEAPON_FRAME box=" + px0 + "," + py0 + "," + px1 + "," + py1 +
+                  " w=" + w + " h=" + h + " inside=" + inside + " clear=" + clear +
+                  " fire=" + fx0 + "," + fy0 + "," + fx1 + "," + fy1 +
+                  " screen=" + Screen.width + "x" + Screen.height);
     }
 
     public void Reload()
@@ -272,6 +351,8 @@ public class Weapon : MonoBehaviour
                 Debug.Log("WEAPON_CANDIDATE cm=" + (Candidates[candidate] * 100f) + " t=" + Time.time.ToString("F1"));
             }
         }
+
+        LogWeaponFrame();
 
         recoilKick = Mathf.Lerp(recoilKick, 0f, Time.deltaTime * 9f);
         flash.intensity = Mathf.Lerp(flash.intensity, 0f, Time.deltaTime * 26f);

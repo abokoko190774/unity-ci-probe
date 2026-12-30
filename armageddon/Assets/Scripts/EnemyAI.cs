@@ -30,7 +30,8 @@ public class EnemyAI : MonoBehaviour
     bool noticed;
     Vector3 lastPos;
 
-    public static bool BodyOff;   // diagnostic: photograph the glTF soldier alone
+    public static bool BodyOff;
+    public static bool HoldFlash;   // diagnostic: keep the hit flash on for the photograph   // diagnostic: photograph the glTF soldier alone
     public static bool Frozen;    // diagnostic: stand still so a photo is deterministic
 
     static readonly System.Collections.Generic.List<EnemyAI> spawned = new System.Collections.Generic.List<EnemyAI>();
@@ -842,17 +843,54 @@ public class EnemyAI : MonoBehaviour
     }
 
     Renderer[] flashRends;
+    Material[] flashMats;
+    Color[] keepCol, keepBase, keepEmis;
+    bool[] hasCol, hasBase, hasEmis;
     float flashT;
+
+    // The soldier has to show that the bullet arrived. The first attempt set
+    // _EmissionColor alone, and the frame came back green and blue with white
+    // patches: the glTF soldier's own shader never read it, and the white was
+    // the muzzle flash light blowing out his texture. So the albedo is tinted
+    // as well, through both _Color and _BaseColor, whichever the shader has.
+    void CacheFlash()
+    {
+        if (flashRends != null) return;
+        flashRends = GetComponentsInChildren<Renderer>();
+        int n = flashRends.Length;
+        flashMats = new Material[n];
+        keepCol = new Color[n]; keepBase = new Color[n]; keepEmis = new Color[n];
+        hasCol = new bool[n]; hasBase = new bool[n]; hasEmis = new bool[n];
+        for (int i = 0; i < n; i++)
+        {
+            var r = flashRends[i];
+            if (r == null) continue;
+            var m = r.material;
+            flashMats[i] = m;
+            hasCol[i] = m.HasProperty("_Color");
+            hasBase[i] = m.HasProperty("_BaseColor");
+            hasEmis[i] = m.HasProperty("_EmissionColor");
+            if (hasCol[i]) keepCol[i] = m.GetColor("_Color");
+            if (hasBase[i]) keepBase[i] = m.GetColor("_BaseColor");
+            if (hasEmis[i]) keepEmis[i] = m.GetColor("_EmissionColor");
+        }
+        int nc = 0, nb = 0, ne = 0;
+        for (int i = 0; i < n; i++) { if (hasCol[i]) nc++; if (hasBase[i]) nb++; if (hasEmis[i]) ne++; }
+        Debug.Log("ENEMY_FLASH name=" + name + " mats=" + n + " color=" + nc + " base=" + nb + " emissive=" + ne);
+    }
 
     void Flash(float seconds)
     {
-        if (flashRends == null) flashRends = GetComponentsInChildren<Renderer>();
-        flashT = seconds;
-        foreach (var r in flashRends)
+        CacheFlash();
+        flashT = HoldFlash ? 600f : seconds;
+        var red = new Color(1f, 0.10f, 0.08f);
+        for (int i = 0; i < flashMats.Length; i++)
         {
-            if (r == null) continue;
-            r.material.EnableKeyword("_EMISSION");
-            r.material.SetColor("_EmissionColor", new Color(0.45f, 0.05f, 0.03f));
+            var m = flashMats[i];
+            if (m == null) continue;
+            if (hasCol[i]) m.SetColor("_Color", red);
+            if (hasBase[i]) m.SetColor("_BaseColor", red);
+            if (hasEmis[i]) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(0.85f, 0.05f, 0.03f)); }
         }
     }
 
@@ -861,11 +899,14 @@ public class EnemyAI : MonoBehaviour
         if (flashT <= 0f) return;
         flashT -= dt;
         if (flashT > 0f) return;
-        if (flashRends == null) return;
-        foreach (var r in flashRends)
+        if (flashMats == null) return;
+        for (int i = 0; i < flashMats.Length; i++)
         {
-            if (r == null) continue;
-            r.material.SetColor("_EmissionColor", new Color(0.22f, 0.23f, 0.20f));
+            var m = flashMats[i];
+            if (m == null) continue;
+            if (hasCol[i]) m.SetColor("_Color", keepCol[i]);
+            if (hasBase[i]) m.SetColor("_BaseColor", keepBase[i]);
+            if (hasEmis[i]) m.SetColor("_EmissionColor", keepEmis[i]);
         }
     }
 

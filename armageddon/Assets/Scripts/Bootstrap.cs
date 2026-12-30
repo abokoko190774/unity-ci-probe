@@ -34,6 +34,9 @@ public class Bootstrap : MonoBehaviour
         FindOpenSpawn(player.transform);
         EnemyAI.BodyOff = IntentFlag("nobody");
         EnemyAI.Frozen = IntentFlag("freeze");
+        // A one-second emulator cannot photograph a half-second flash, so the
+        // hit test holds it on. In play it stays 0.5 s.
+        EnemyAI.HoldFlash = IntentFlag("holdflash");
         EnemyAI.SpawnWave(10, player.transform);
         // One soldier down the street he opens onto. The first frame of a game
         // should have an enemy in it, and a deterministic photo needs a soldier

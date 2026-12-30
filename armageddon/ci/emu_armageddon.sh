@@ -374,13 +374,14 @@ adb logcat -d > frames/logcat_gltf.txt || true
 # second apart: the flash lasts half a second and the number three quarters, so
 # at one to two frames per second one of these two has to catch it.
 echo "=== a shot lands ==="
-launch_extra hit --ez spawnenemy true --ez freeze true | tee -a frames/extras.txt
+launch_extra hit --ez spawnenemy true --ez freeze true --ez holdflash true | tee -a frames/extras.txt
 sleep 3
 adb shell input tap "$FX" "$FY"
 sleep 1
 adb exec-out screencap -p > frames/12a_hit.png
 sleep 1
 adb exec-out screencap -p > frames/12b_hit.png
+adb logcat -d | grep -oE "ENEMY_FLASH[^\"]*" | tail -2 | tee -a frames/extras.txt
 adb logcat -d | grep -oE "SHOT mag=[0-9]+|ENEMY_HURT[^\"]*|DAMAGE_NUM n=[0-9]+ kill=[A-Za-z]+" | tail -6 | tee -a frames/extras.txt
 adb logcat -d > frames/logcat_hit.txt || true
 
@@ -502,6 +503,24 @@ echo "hit: $HURT"
 check "$HH" "a shot took health off a soldier (health=$HHP)"
 grep -q "WEAPON_LIGHT on=True" /tmp/all_logs.txt && WL=1 || WL=0
 check "$WL" "the weapon light is on"
+# "He cannot tell he is holding a weapon" is a claim about pixels, so the rifle
+# measures itself: its box on screen, whether it is inside the frame, and
+# whether the FIRE plate covers it. A sliver at the corner passes none of these.
+WFR=$(grep -h "WEAPON_FRAME" /tmp/all_logs.txt frames/logcat_*.txt 2>/dev/null | tail -1)
+WCLR=$(echo "$WFR" | grep -o "clear=[A-Za-z]*" | cut -d= -f2)
+WINS=$(echo "$WFR" | grep -o "inside=[A-Za-z]*" | cut -d= -f2)
+WW=$(echo "$WFR" | grep -o " w=[0-9]*" | tr -d ' w=')
+echo "weapon frame: $WFR"
+[ "$WCLR" = "True" ] && [ "$WINS" = "True" ] && [ -n "$WW" ] && python3 -c "import sys;sys.exit(0 if $WW>=140 else 1)" && WF=1 || WF=0
+check "$WF" "the rifle is in the frame and clear of the FIRE plate (w=$WW clear=$WCLR inside=$WINS)"
+# The hit flash: the marker says how many of the soldier's materials actually
+# carry a colour property, so a flash on a shader that ignores it cannot pass.
+FL=$(grep -h "ENEMY_FLASH" /tmp/all_logs.txt frames/logcat_*.txt 2>/dev/null | tail -1)
+FLC=$(echo "$FL" | grep -o "color=[0-9]*" | cut -d= -f2)
+FLB=$(echo "$FL" | grep -o " base=[0-9]*" | tr -d ' base=')
+echo "hit flash: $FL"
+[ -n "$FLC" ] && python3 -c "import sys;sys.exit(0 if int('${FLC:-0}')+int('${FLB:-0}')>0 else 1)" && FF=1 || FF=0
+check "$FF" "the hit flash tinted the soldier's material (color=$FLC base=$FLB)"
 WALKED=$(grep -o "PLAYER_WALKTEST walked=[0-9.]*" /tmp/all_logs.txt | tail -1 | cut -d= -f2)
 echo "walked: $WALKED"
 [ -n "$WALKED" ] && python3 -c "import sys;sys.exit(0 if float('$WALKED')>2 else 1)" && WK=1 || WK=0
