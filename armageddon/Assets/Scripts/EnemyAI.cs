@@ -69,6 +69,23 @@ public class EnemyAI : MonoBehaviour
     {
         player = target;
         for (int i = 0; i < count; i++) Spawn(i);
+        // He reported "there is only one soldier". The ring was centred on the
+        // world origin while the player is moved to an open street up to 20 m
+        // away, so most of the wave could sit 40 to 80 m off behind buildings
+        // in the dark. Count them and say where they are, every run.
+        float minD = 999f;
+        float maxD = 0f;
+        int alive = 0;
+        foreach (var e in spawned)
+        {
+            if (e == null) continue;
+            alive++;
+            float d = Vector3.Distance(e.transform.position, player.position);
+            if (d < minD) minD = d;
+            if (d > maxD) maxD = d;
+        }
+        Debug.Log("ENEMY_COUNT spawned=" + alive + " near=" + minD.ToString("F1") +
+                  " far=" + maxD.ToString("F1"));
     }
 
     public static void Spawn(int i)
@@ -82,11 +99,14 @@ public class EnemyAI : MonoBehaviour
         Vector3 pos = Vector3.zero;
         int tries = 0;
         bool free = false;
+        Vector3 centre = player != null ? player.position : Vector3.zero;
         for (; tries < 40; tries++)
         {
             float a = Random.Range(0f, 360f);
-            float r = Random.Range(18f, 60f);
-            pos = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r - 6f);
+            // Around the player, close enough to be found: a beginner who sees
+            // one soldier in ten minutes thinks the game has one soldier.
+            float r = Random.Range(12f, 26f);
+            pos = new Vector3(centre.x + Mathf.Cos(a) * r, 0f, centre.z + Mathf.Sin(a) * r);
             // Measured from chest height so the ground plane is never the hit.
             if (!Physics.CheckSphere(pos + Vector3.up * 1.25f, 0.85f)) { free = true; break; }
         }
@@ -352,6 +372,14 @@ public class EnemyAI : MonoBehaviour
 
         var col = root.AddComponent<CapsuleCollider>();
         col.height = 1.8f; col.radius = 0.35f; col.center = new Vector3(0f, 0.9f, 0f);
+        // A soldier who walks into the player can wedge him against a wall, and
+        // that reads as "I am stuck". They still take shots - the collider is
+        // still there for the raycast - they just cannot push him.
+        if (player != null)
+        {
+            var pcol = player.GetComponent<Collider>();
+            if (pcol != null) Physics.IgnoreCollision(col, pcol);
+        }
         var ai = root.AddComponent<EnemyAI>();
         if (modelDrawn)
         {
@@ -526,6 +554,7 @@ public class EnemyAI : MonoBehaviour
 
     void Update()
     {
+        FlashTick(Time.deltaTime);
         ProbeBone();
         if (MenuUI.IsOpen || player == null) return;
         if (Frozen) return;
@@ -812,11 +841,45 @@ public class EnemyAI : MonoBehaviour
         playerHurtClip = Resources.Load<AudioClip>("audio/hurt");
     }
 
+    Renderer[] flashRends;
+    float flashT;
+
+    void Flash(float seconds)
+    {
+        if (flashRends == null) flashRends = GetComponentsInChildren<Renderer>();
+        flashT = seconds;
+        foreach (var r in flashRends)
+        {
+            if (r == null) continue;
+            r.material.EnableKeyword("_EMISSION");
+            r.material.SetColor("_EmissionColor", new Color(1f, 0.16f, 0.10f));
+        }
+    }
+
+    void FlashTick(float dt)
+    {
+        if (flashT <= 0f) return;
+        flashT -= dt;
+        if (flashT > 0f) return;
+        if (flashRends == null) return;
+        foreach (var r in flashRends)
+        {
+            if (r == null) continue;
+            r.material.SetColor("_EmissionColor", new Color(0.22f, 0.23f, 0.20f));
+        }
+    }
+
     public bool Hurt(float dmg, Vector3 point)
     {
         LoadClips();
+        // The man has to show that the bullet arrived: a red flash for a fifth
+        // of a second, on top of the number. Without it a soldier who takes 26
+        // damage out of 100 looks exactly like a soldier who took nothing.
+        Flash(0.50f);
         if (hitClip != null) AudioSource.PlayClipAtPoint(hitClip, transform.position, 0.6f);
         health -= dmg;
+        Debug.Log("ENEMY_HURT name=" + name + " dmg=" + dmg.ToString("F0") +
+                  " health=" + health.ToString("F0"));
         if (health <= 0f)
         {
             if (deathClip != null) AudioSource.PlayClipAtPoint(deathClip, transform.position, 0.7f);

@@ -153,7 +153,7 @@ public class Bootstrap : MonoBehaviour
         // would have been silent.
         if (Object.FindObjectOfType<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(0.055f, 0.075f, 0.105f);
+        cam.backgroundColor = new Color(0.10f, 0.13f, 0.18f);
         cam.fieldOfView = 74f;
         cam.nearClipPlane = 0.04f;
         cam.farClipPlane = 900f;
@@ -161,22 +161,22 @@ public class Bootstrap : MonoBehaviour
 
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Exponential;
-        RenderSettings.fogDensity = 0.0045f;
-        RenderSettings.fogColor = new Color(0.15f, 0.18f, 0.23f);
+        RenderSettings.fogDensity = 0.0030f;
+        RenderSettings.fogColor = new Color(0.22f, 0.26f, 0.33f);
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
         // Three separated values: sky lightest, facades in the middle, ground
         // darkest. Ambient carries the floor, the moon carries the walls.
-        RenderSettings.ambientSkyColor = new Color(0.26f, 0.32f, 0.42f);
-        RenderSettings.ambientEquatorColor = new Color(0.15f, 0.17f, 0.20f);
-        RenderSettings.ambientGroundColor = new Color(0.07f, 0.07f, 0.08f);
-        RenderSettings.ambientIntensity = 0.75f;
+        RenderSettings.ambientSkyColor = new Color(0.40f, 0.46f, 0.57f);
+        RenderSettings.ambientEquatorColor = new Color(0.28f, 0.31f, 0.36f);
+        RenderSettings.ambientGroundColor = new Color(0.15f, 0.15f, 0.17f);
+        RenderSettings.ambientIntensity = 1.35f;
 
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
         // A low moon, strong enough that two faces of the same untextured box
         // are visibly different values. That contrast is the only thing that
         // makes a primitive read as a building without textures.
-        sun.intensity = 1.70f;
+        sun.intensity = 2.60f;
         sun.color = new Color(0.75f, 0.84f, 1.0f);
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.85f;
@@ -195,14 +195,30 @@ public class Bootstrap : MonoBehaviour
         // black, so the facade colormaps read at 30 m.
         var fill = new GameObject("FacadeFill").AddComponent<Light>();
         fill.type = LightType.Directional;
-        fill.intensity = 0.18f;
+        fill.intensity = 0.40f;
         fill.color = new Color(0.72f, 0.80f, 0.95f);
         fill.shadows = LightShadows.None;
         fill.transform.rotation = Quaternion.Euler(12f, 4f, 0f);
 
+        // A weapon light. The whole complaint was that he cannot see what he is
+        // shooting at or what is in his hands; a night street lit only by ambient
+        // and a moon is a blackout on a phone screen. The light rides the camera
+        // so what he looks at is lit, and the street stays a night street.
+        var torch = new GameObject("WeaponLight").AddComponent<Light>();
+        torch.transform.SetParent(cam.transform, false);
+        torch.transform.localPosition = new Vector3(0.12f, -0.08f, 0.1f);
+        torch.type = LightType.Spot;
+        torch.range = 55f;
+        torch.spotAngle = 62f;
+        torch.intensity = 3.4f;
+        torch.color = new Color(1f, 0.96f, 0.88f);
+        torch.shadows = LightShadows.Soft;
+        torch.shadowStrength = 0.55f;
+        Debug.Log("WEAPON_LIGHT on=True range=" + torch.range + " angle=" + torch.spotAngle);
+
         var moon = new GameObject("Moon").AddComponent<Light>();
         moon.type = LightType.Directional;
-        moon.intensity = 0.15f;
+        moon.intensity = 0.35f;
         moon.color = new Color(0.55f, 0.68f, 0.95f);
         moon.shadows = LightShadows.None;
         moon.transform.rotation = Quaternion.Euler(26f, 152f, 0f);

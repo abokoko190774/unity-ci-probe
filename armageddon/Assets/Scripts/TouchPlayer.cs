@@ -12,6 +12,8 @@ public class TouchPlayer : MonoBehaviour
     public float jumpSpeed = 6.2f;
 
     CharacterController cc;
+    Vector3 startPos;
+    float moveLogT;
     float yaw, pitch, vy;
     bool firing;
     int lookFinger = -1;
@@ -24,6 +26,7 @@ public class TouchPlayer : MonoBehaviour
     void Start()
     {
         cc = GetComponent<CharacterController>();
+        startPos = transform.position;
         yaw = transform.eulerAngles.y;
     }
 
@@ -106,6 +109,17 @@ public class TouchPlayer : MonoBehaviour
 
         transform.rotation = Quaternion.Euler(0f, yaw, 0f);
         if (cam != null) cam.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+
+        // The player being unable to move is a report I cannot reproduce from a
+        // screenshot, so the position and the distance walked go in the log.
+        moveLogT += dt;
+        if (moveLogT > 2f)
+        {
+            moveLogT = 0f;
+            Debug.Log("PLAYER_MOVE pos=" + transform.position.x.ToString("F1") + "," +
+                      transform.position.z.ToString("F1") +
+                      " walked=" + Vector3.Distance(transform.position, startPos).ToString("F1"));
+        }
 
         Vector3 dir = transform.forward * moveInput.y + transform.right * moveInput.x;
         if (dir.sqrMagnitude > 1f) dir.Normalize();

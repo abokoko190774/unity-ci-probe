@@ -271,6 +271,26 @@
 - The fallback only runs when `ENEMY_BONE moved=False`; if the Playables route in
   code53 drives the skeleton it never applies.
 
+## code55 (his four complaints, from the 0.1.76 play test)
+- "الدنيا ضلمة بزيادة": the night was a blackout on a phone screen. Ambient is
+  up (intensity 0.75 to 1.35, lighter sky/equator/ground), the moon key 1.7 to
+  2.6, the fill 0.18 to 0.40, the moon itself 0.15 to 0.35, fog thinner and
+  lighter, the camera background lighter. On top of that a weapon light: a 62
+  degree spot riding the camera, 3.4 intensity, 55 m, so what he points at is
+  lit and the street is still a night street. WEAPON_LIGHT logs it.
+- "بضرب ف الجندي مبيأثرش فيه حاجة": the shot was a single-pixel ray and the hit
+  had no visible consequence. It is a 0.22 m sphere cast now, the soldier flashes
+  red for half a second when hit, the damage numbers are bigger (36/46), and
+  ENEMY_HURT logs the damage and the health left.
+- "مفيش غير جندي واحد": the wave spawned in a ring 18 to 60 m around the WORLD
+  ORIGIN while the player is moved to an open street up to 20 m away, so most of
+  the wave sat behind buildings in the dark. The ring is 12 to 26 m around the
+  player now, and ENEMY_COUNT logs how many and how near the closest is.
+- "بيخش ف الحيطة وانا بتشل": an enemy that walks into the player can wedge him
+  against a wall. Enemy colliders ignore the player collider now - they still
+  take shots, they just cannot push him. PLAYER_MOVE logs the position and the
+  distance walked, so "I cannot move" is measurable instead of argued about.
+
 ## Open defects / next
 1. code18 frames not yet seen. If the barrel assert passes but the stock still grows, the axis detection picked the wrong axis: WEAPON_AXIS size= says which.
 2. Density pass (not built; gated on the parent seeing code20's windows). Order is fixed by the parent: ground and the street-level band first, then facades, then skyline last. Skyline before the near band just moves the emptiness further away. Band one is 5-15 m from spawn only: sandbag rows on the pavement edges, crate and pallet stacks in the gaps, barrels, hesco blocks, a couple of burnt vehicle shapes from primitives. It has to hold up when the player stands still looking at a wall.

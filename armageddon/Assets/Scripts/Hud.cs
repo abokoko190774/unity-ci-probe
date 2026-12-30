@@ -249,7 +249,7 @@ public class Hud : MonoBehaviour
         slot.life = kill ? 1.15f : 0.8f;
         slot.t = slot.life;
         slot.text.text = kill ? "+" + amount : amount.ToString();
-        slot.text.fontSize = kill ? 40 : 30;
+        slot.text.fontSize = kill ? 46 : 36;
         slot.text.color = kill ? new Color(1f, 0.80f, 0.30f, 1f) : new Color(1f, 0.96f, 0.92f, 1f);
         slot.text.gameObject.SetActive(true);
         if (dmgLogged < 40)

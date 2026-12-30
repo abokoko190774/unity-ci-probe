@@ -350,6 +350,20 @@ cmp -s frames/11a_gltf.png frames/11_gltf.png && echo "GLTF_FRAME_STALE" | tee -
 adb logcat -d | grep -oE "ENEMY_BODY[^\"]*|ENEMY_MODEL[^\"]*|ENEMY_ANIM[^\"]*|ENEMY_POSE[^\"]*|ENEMY_ANIMATOR[^\"]*|ENEMY_RIFLE[^\"]*" | tail -10 | tee -a frames/extras.txt
 adb logcat -d > frames/logcat_gltf.txt || true
 
+# One soldier six metres ahead, frozen, one shot fired at him. Two captures a
+# second apart: the flash lasts half a second and the number three quarters, so
+# at one to two frames per second one of these two has to catch it.
+echo "=== a shot lands ==="
+launch_extra hit --ez spawnenemy true --ez freeze true | tee -a frames/extras.txt
+sleep 3
+adb shell input tap "$FX" "$FY"
+sleep 1
+adb exec-out screencap -p > frames/12a_hit.png
+sleep 1
+adb exec-out screencap -p > frames/12b_hit.png
+adb logcat -d | grep -oE "SHOT mag=[0-9]+|ENEMY_HURT[^\"]*|DAMAGE_NUM n=[0-9]+ kill=[A-Za-z]+" | tail -6 | tee -a frames/extras.txt
+adb logcat -d > frames/logcat_hit.txt || true
+
 # Pause gets its own launch: the face run ends with the player possibly dead,
 # and a pause tap on a death screen would prove nothing. This launch is fresh,
 # so the HUD is live and the pause plate is where UI_RECTS said it is.
@@ -440,4 +454,23 @@ if [ -n "$YAW0" ] && [ -n "$YAW1" ]; then
   LOOK=$(python3 -c "print(1 if abs(float('$YAW1')-float('$YAW0'))>5 else 0)")
 fi
 check "$LOOK" "the drag moved the view (yaw $YAW0 -> $YAW1)"
+COUNT=$(grep -o "ENEMY_COUNT spawned=[0-9]* near=[0-9.]* far=[0-9.]*" logcat.txt | tail -1)
+CN=$(echo "$COUNT" | grep -o "spawned=[0-9]*" | cut -d= -f2)
+CNEAR=$(echo "$COUNT" | grep -o "near=[0-9.]*" | cut -d= -f2)
+echo "enemy count: $COUNT"
+[ -n "$CN" ] && python3 -c "import sys;sys.exit(0 if int('$CN')>=8 else 1)" && EC=1 || EC=0
+[ -n "$CNEAR" ] && python3 -c "import sys;sys.exit(0 if float('$CNEAR')<=26 else 1)" && EN=1 || EN=0
+check "$EC" "a wave of at least eight soldiers exists (spawned=$CN)"
+check "$EN" "the nearest soldier is within 26 m of the player (near=$CNEAR)"
+HURT=$(grep -o "ENEMY_HURT[^\"]*health=[0-9-]*" logcat.txt | tail -1)
+HHP=$(echo "$HURT" | grep -o "health=[0-9-]*" | cut -d= -f2)
+echo "hit: $HURT"
+[ -n "$HHP" ] && python3 -c "import sys;sys.exit(0 if float('$HHP')<100 else 1)" && HH=1 || HH=0
+check "$HH" "a shot took health off a soldier (health=$HHP)"
+grep -q "WEAPON_LIGHT on=True" logcat.txt && WL=1 || WL=0
+check "$WL" "the weapon light is on"
+WALKED=$(grep -o "walked=[0-9.]*" logcat.txt | sort -t= -k2 -n | tail -1 | cut -d= -f2)
+echo "walked: $WALKED"
+[ -n "$WALKED" ] && python3 -c "import sys;sys.exit(0 if float('$WALKED')>3 else 1)" && WK=1 || WK=0
+check "$WK" "the player can walk (walked=$WALKED m)"
 echo "CHECKS_FAILED=$FAILS"

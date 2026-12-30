@@ -215,7 +215,10 @@ public class Weapon : MonoBehaviour
 
         if (audioSrc != null && shotClip != null) audioSrc.PlayOneShot(shotClip, 0.9f);
 
-        var hit = Physics.Raycast(camT.position, camT.forward, out RaycastHit h, 400f);
+        // A single-pixel ray against a man at 20 m is a shot that misses for
+        // reasons the player cannot see. The cast is a 22 cm sphere, which is
+        // the difference between "I hit him" and "the game ignored me".
+        var hit = Physics.SphereCast(camT.position, 0.22f, camT.forward, out RaycastHit h, 400f);
         if (hit)
         {
             var e = h.collider.GetComponentInParent<EnemyAI>();
