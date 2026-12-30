@@ -18,7 +18,22 @@ public class Weapon : MonoBehaviour
     // was 24/28/32 cm and the 28 cm frame (01c of run 51759623420) was a wall
     // of gun across half the screen, because the stock sat between the lens
     // and the mount rather than in front of it.
-    static readonly float[] Candidates = { 0.42f, 0.52f, 0.46f };
+    // Three framings, one per capture, so a single emulator run shows three
+    // ways to hold the rifle instead of three lengths of the same sliver. The
+    // last one is what the player keeps.
+    static readonly float[] VarLen = { 0.44f, 0.44f, 0.42f };
+    static readonly Vector3[] VarPos =
+    {
+        new Vector3(0.10f, -0.12f, 0.42f),
+        new Vector3(0.10f, -0.12f, 0.42f),
+        new Vector3(0.085f, -0.115f, 0.38f),
+    };
+    static readonly Vector3[] VarRot =
+    {
+        new Vector3(0f, 0f, 0f),
+        new Vector3(-6f, -8f, 0f),
+        new Vector3(-4f, -12f, -3f),
+    };
     Vector3 unitCentre;
     int candidate = 0;
     float nextCandidateAt;
@@ -69,8 +84,9 @@ public class Weapon : MonoBehaviour
         // only a barrel sliver showed at the corner under the FIRE button and
         // the player could not tell he was holding anything. The mount is now
         // inside the frame, tilted so the receiver side is readable.
-        root.transform.localPosition = new Vector3(0.115f, -0.105f, 0.36f);
-        root.transform.localRotation = Quaternion.Euler(-4f, 12f, -6f);
+        int keep = VarLen.Length - 1;
+        root.transform.localPosition = VarPos[keep];
+        root.transform.localRotation = Quaternion.Euler(VarRot[keep]);
         Debug.Log("VIEWMODEL_CAM fov=45 layer=" + ViewLayer);
 
         var prefab = Resources.Load<GameObject>("models/rifle");
@@ -109,7 +125,7 @@ public class Weapon : MonoBehaviour
                 Bounds lb2 = BoundsIn(m.transform, root.transform);
                 float len = Mathf.Max(0.01f, lb2.size.z);
                 w.fitLen = len;
-                float scale0 = Candidates[0] / len;
+                float scale0 = VarLen[0] / len;
                 m.transform.localScale = Vector3.one * scale0;
                 Bounds lb3 = BoundsIn(m.transform, root.transform);
                 // The whole rifle belongs in FRONT of the mount: the stock end
@@ -142,8 +158,8 @@ public class Weapon : MonoBehaviour
                 w.cycling = true;
                 w.nextCandidateAt = Time.time + 5f;
                 Debug.Log("WEAPON_FIT len=" + len.ToString("F3") +
-                          " scale=" + (Candidates[0] / len).ToString("F4") +
-                          " tex=" + (tex != null) + " candidate_cm=" + (Candidates[0] * 100f));
+                          " scale=" + (VarLen[0] / len).ToString("F4") +
+                          " tex=" + (tex != null) + " variant0_cm=" + (VarLen[0] * 100f));
             }
         }
         else
@@ -163,11 +179,11 @@ public class Weapon : MonoBehaviour
         var fill = new GameObject("ViewmodelFill");
         fill.layer = ViewLayer;
         fill.transform.SetParent(root.transform, false);
-        fill.transform.localPosition = new Vector3(0.05f, 0.16f, -0.05f);
+        fill.transform.localPosition = new Vector3(0.14f, 0.24f, -0.16f);
         var fillLight = fill.AddComponent<Light>();
         fillLight.type = LightType.Point;
-        fillLight.range = 1.4f;
-        fillLight.intensity = 1.15f;
+        fillLight.range = 1.2f;
+        fillLight.intensity = 0.45f;
         fillLight.color = new Color(1f, 0.97f, 0.92f);
         fillLight.cullingMask = 1 << ViewLayer;
         Debug.Log("WEAPON_FILL light=True mask=" + fillLight.cullingMask);
@@ -188,6 +204,25 @@ public class Weapon : MonoBehaviour
         w.shotClip = Resources.Load<AudioClip>("audio/shot");
         w.reloadClip = Resources.Load<AudioClip>("audio/reload");
         return w;
+    }
+
+    // One framing: length, mount offset and tilt, all at once, so the capture
+    // shows three real options rather than three sizes of the same mistake.
+    void ApplyVariant(int i)
+    {
+        if (i < 0 || i >= VarLen.Length) return;
+        float k = fitLen > 0.0001f ? VarLen[i] / fitLen : 1f;
+        model.localScale = Vector3.one * k;
+        Place();
+        if (model.parent != null)
+        {
+            model.parent.localPosition = VarPos[i];
+            model.parent.localRotation = Quaternion.Euler(VarRot[i]);
+        }
+        Debug.Log("WEAPON_VARIANT i=" + i + " cm=" + (VarLen[i] * 100f).ToString("F0") +
+                  " pos=" + VarPos[i].x.ToString("F2") + "," + VarPos[i].y.ToString("F2") + "," + VarPos[i].z.ToString("F2") +
+                  " rot=" + VarRot[i].x.ToString("F0") + "," + VarRot[i].y.ToString("F0") + "," + VarRot[i].z.ToString("F0") +
+                  " t=" + Time.time.ToString("F1"));
     }
 
     // Where the model sits for the current size. Recomputed whenever the size
@@ -331,24 +366,19 @@ public class Weapon : MonoBehaviour
             {
                 cycleStarted = true;
                 candidate = 0;
-                model.localScale = Vector3.one * (fitLen > 0.0001f ? Candidates[0] / fitLen : 1f);
-                Place();
+                ApplyVariant(0);
                 nextCandidateAt = Time.time + 5f;
-                Debug.Log("WEAPON_CANDIDATE cm=" + (Candidates[0] * 100f) + " t=" + Time.time.ToString("F1"));
             }
             else if (cycleStarted && Time.time > nextCandidateAt)
             {
                 candidate++;
                 nextCandidateAt = Time.time + 5f;
-                if (candidate >= Candidates.Length)
+                if (candidate >= VarLen.Length)
                 {
-                    candidate = Candidates.Length - 1;
+                    candidate = VarLen.Length - 1;
                     cycling = false;
                 }
-                float k = fitLen > 0.0001f ? Candidates[candidate] / fitLen : 1f;
-                model.localScale = Vector3.one * k;
-                Place();
-                Debug.Log("WEAPON_CANDIDATE cm=" + (Candidates[candidate] * 100f) + " t=" + Time.time.ToString("F1"));
+                ApplyVariant(candidate);
             }
         }
 

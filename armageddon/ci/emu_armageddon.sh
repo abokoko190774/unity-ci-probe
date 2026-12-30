@@ -222,7 +222,7 @@ adb logcat -d | grep -cE "AudioTrack|AAudioStream|OpenSL|AudioFlinger" | sed -e 
 adb logcat -d | grep -E "AAUDIO_OK|AAudioStream_requestStart|AudioTrack" | head -4
 
 echo "--- scale ---"
-adb logcat -d | grep -E "SCALE_EYE|SCALE_NEAREST|CITY_LIGHT|WEAPON_CANDIDATE|WEAPON_FIT" | head -12
+adb logcat -d | grep -E "SCALE_EYE|SCALE_NEAREST|CITY_LIGHT|WEAPON_VARIANT|WEAPON_FIT|WEAPON_FRAME" | head -12
 echo "--- DIAG ---"
 adb logcat -d | grep -E "DIAG t=" | tail -8
 echo "--- errors ---"

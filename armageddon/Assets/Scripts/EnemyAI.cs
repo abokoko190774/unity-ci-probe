@@ -843,55 +843,56 @@ public class EnemyAI : MonoBehaviour
     }
 
     Renderer[] flashRends;
-    Material[] flashMats;
-    Color[] keepCol, keepBase, keepEmis;
-    bool[] hasCol, hasBase, hasEmis;
+    Material[][] keepMats;
+    static Material flashMat;
     float flashT;
 
-    // The soldier has to show that the bullet arrived. The first attempt set
-    // _EmissionColor alone, and the frame came back green and blue with white
-    // patches: the glTF soldier's own shader never read it, and the white was
-    // the muzzle flash light blowing out his texture. So the albedo is tinted
-    // as well, through both _Color and _BaseColor, whichever the shader has.
+    // The soldier has to show that the bullet arrived. Two attempts that only
+    // set shader properties both failed on the glTF soldier's own material: the
+    // emission was ignored, and a _Color tint came out black because the shader
+    // does not read it either. So the flash swaps the material for one unlit
+    // red, which no shader can ignore, and puts the originals back after.
+    static Material FlashMaterial()
+    {
+        if (flashMat != null) return flashMat;
+        var sh = Shader.Find("Unlit/Color");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        flashMat = new Material(sh);
+        flashMat.color = new Color(1f, 0.12f, 0.08f);
+        return flashMat;
+    }
+
     void CacheFlash()
     {
         if (flashRends != null) return;
         flashRends = GetComponentsInChildren<Renderer>();
-        int n = flashRends.Length;
-        flashMats = new Material[n];
-        keepCol = new Color[n]; keepBase = new Color[n]; keepEmis = new Color[n];
-        hasCol = new bool[n]; hasBase = new bool[n]; hasEmis = new bool[n];
-        for (int i = 0; i < n; i++)
+        keepMats = new Material[flashRends.Length][];
+        int n = 0;
+        for (int i = 0; i < flashRends.Length; i++)
         {
-            var r = flashRends[i];
-            if (r == null) continue;
-            var m = r.material;
-            flashMats[i] = m;
-            hasCol[i] = m.HasProperty("_Color");
-            hasBase[i] = m.HasProperty("_BaseColor");
-            hasEmis[i] = m.HasProperty("_EmissionColor");
-            if (hasCol[i]) keepCol[i] = m.GetColor("_Color");
-            if (hasBase[i]) keepBase[i] = m.GetColor("_BaseColor");
-            if (hasEmis[i]) keepEmis[i] = m.GetColor("_EmissionColor");
+            if (flashRends[i] == null) continue;
+            keepMats[i] = flashRends[i].sharedMaterials;
+            n++;
         }
-        int nc = 0, nb = 0, ne = 0;
-        for (int i = 0; i < n; i++) { if (hasCol[i]) nc++; if (hasBase[i]) nb++; if (hasEmis[i]) ne++; }
-        Debug.Log("ENEMY_FLASH name=" + name + " mats=" + n + " color=" + nc + " base=" + nb + " emissive=" + ne);
+        Debug.Log("ENEMY_FLASH name=" + name + " mats=" + n + " mode=unlit-red");
     }
 
     void Flash(float seconds)
     {
         CacheFlash();
-        flashT = HoldFlash ? 600f : seconds;
-        var red = new Color(1f, 0.10f, 0.08f);
-        for (int i = 0; i < flashMats.Length; i++)
+        var m = FlashMaterial();
+        int swapped = 0;
+        for (int i = 0; i < flashRends.Length; i++)
         {
-            var m = flashMats[i];
-            if (m == null) continue;
-            if (hasCol[i]) m.SetColor("_Color", red);
-            if (hasBase[i]) m.SetColor("_BaseColor", red);
-            if (hasEmis[i]) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(0.85f, 0.05f, 0.03f)); }
+            var r = flashRends[i];
+            if (r == null || keepMats[i] == null) continue;
+            var arr = new Material[keepMats[i].Length];
+            for (int k = 0; k < arr.Length; k++) arr[k] = m;
+            r.sharedMaterials = arr;
+            swapped++;
         }
+        flashT = HoldFlash ? 600f : seconds;
+        Debug.Log("ENEMY_FLASH_ON name=" + name + " swapped=" + swapped);
     }
 
     void FlashTick(float dt)
@@ -899,14 +900,12 @@ public class EnemyAI : MonoBehaviour
         if (flashT <= 0f) return;
         flashT -= dt;
         if (flashT > 0f) return;
-        if (flashMats == null) return;
-        for (int i = 0; i < flashMats.Length; i++)
+        if (keepMats == null) return;
+        for (int i = 0; i < flashRends.Length; i++)
         {
-            var m = flashMats[i];
-            if (m == null) continue;
-            if (hasCol[i]) m.SetColor("_Color", keepCol[i]);
-            if (hasBase[i]) m.SetColor("_BaseColor", keepBase[i]);
-            if (hasEmis[i]) m.SetColor("_EmissionColor", keepEmis[i]);
+            var r = flashRends[i];
+            if (r == null || keepMats[i] == null) continue;
+            r.sharedMaterials = keepMats[i];
         }
     }
 
