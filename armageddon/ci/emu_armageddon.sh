@@ -179,6 +179,26 @@ fi
 sleep 2
 shot 03_walk
 
+# The same walk, but through the real touch layer: a finger held on the stick
+# and moved in steps, so Unity samples it across frames at one frame per second.
+# The single swipe above can be consumed between two frames, which is why no run
+# has ever proved the stick moves the player. His report was "I cannot move", so
+# this is the one that has to be proved rather than assumed.
+TP0=$(adb logcat -d | grep -o "pos=[0-9.,-]*" | tail -1)
+adb shell input motionevent DOWN "$SX" "$SY"
+sleep 1
+adb shell input motionevent MOVE "$SX" "$((SY - 40))"
+sleep 1
+adb shell input motionevent MOVE "$SX" "$((SY - 80))"
+sleep 1
+adb shell input motionevent MOVE "$SX" "$((SY - 110))"
+sleep 2
+adb shell input motionevent UP "$SX" "$((SY - 110))"
+sleep 1
+TP1=$(adb logcat -d | grep -o "pos=[0-9.,-]*" | tail -1)
+echo "TOUCH_WALK from=$TP0 to=$TP1" | tee -a frames/extras.txt
+shot 03c_walk_touch 2 || true
+
 if adb logcat -d | grep -q "DEATH_SCREEN"; then echo "DEAD_BEFORE_FIRE"; else
   adb shell input swipe "$FX" "$FY" "$FX" "$FY" 900
 fi
@@ -486,4 +506,15 @@ WALKED=$(grep -o "PLAYER_WALKTEST walked=[0-9.]*" /tmp/all_logs.txt | tail -1 | 
 echo "walked: $WALKED"
 [ -n "$WALKED" ] && python3 -c "import sys;sys.exit(0 if float('$WALKED')>2 else 1)" && WK=1 || WK=0
 check "$WK" "the player can walk (walked=$WALKED m)"
+TWF=$(grep -o "TOUCH_WALK from=[0-9.,-]* to=[0-9.,-]*" /tmp/all_logs.txt frames/extras.txt 2>/dev/null | tail -1)
+echo "touch walk: $TWF"
+TWA=$(echo "$TWF" | sed 's/.*from=//;s/ to=.*//')
+TWB=$(echo "$TWF" | sed 's/.*to=//')
+TWM=$(python3 -c "
+a='$TWA'.split(','); b='$TWB'.split(',')
+try:
+    print(1 if ((float(b[0])-float(a[0]))**2 + (float(b[1])-float(a[1]))**2)**0.5 > 0.5 else 0)
+except Exception:
+    print(0)")
+check "$TWM" "the touch stick moves the player ($TWA -> $TWB)"
 echo "CHECKS_FAILED=$FAILS"
