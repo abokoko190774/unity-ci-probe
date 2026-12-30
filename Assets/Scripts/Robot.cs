@@ -29,6 +29,15 @@ public class Robot : MonoBehaviour
     float runTime;
     float runLimit = 150f;
 
+    // What twenty-two men cost, counted the same way on every build so the seven
+    // and the eleven can be compared on one emulator. The frame rate here is the
+    // emulator's, which is software-rendered and pessimistic in absolute terms;
+    // the counts below it are the same on any device.
+    float perfTimer = 4f;
+    float perfClock;
+    int perfFrames;
+    int censusRenderers, censusSkinned, censusTris;
+
     int pinchEvents, stuckEvents, escapeEvents, unreachableEvents;
     int goalsSeen;
 
@@ -47,6 +56,29 @@ public class Robot : MonoBehaviour
         runTime = 0f;
         summaryTimer = 0f;
         Debug.Log("ROBOT_START pinchFix=" + (!disablePinchFix) + " limit=" + runLimit);
+        Census();
+    }
+
+    // One walk of the scene at the start: how many renderers exist and how many
+    // triangles they draw. This does not change with the frame rate, so it is the
+    // number that carries to his phone.
+    void Census()
+    {
+        censusRenderers = 0; censusSkinned = 0; censusTris = 0;
+        Renderer[] all = FindObjectsOfType<Renderer>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            Renderer r = all[i];
+            if (r == null || !r.enabled) continue;
+            censusRenderers++;
+            SkinnedMeshRenderer sm = r as SkinnedMeshRenderer;
+            Mesh m = null;
+            if (sm != null) { censusSkinned++; m = sm.sharedMesh; }
+            else { MeshFilter mf = r.GetComponent<MeshFilter>(); if (mf != null) m = mf.sharedMesh; }
+            if (m != null) censusTris += m.triangles.Length / 3;
+        }
+        Debug.Log("PERF_CENSUS players=" + (GameBootstrap.TeamSize * 2) + " renderers=" + censusRenderers +
+                  " skinned=" + censusSkinned + " tris=" + censusTris);
     }
 
     void Update()
@@ -55,6 +87,17 @@ public class Robot : MonoBehaviour
         runTime += Time.deltaTime;
         Drive();
         Watch(Time.deltaTime);
+
+        perfTimer -= Time.deltaTime;
+        perfClock += Time.deltaTime;
+        perfFrames++;
+        if (perfTimer <= 0f && perfClock > 0f)
+        {
+            Debug.Log("PERF fps=" + (perfFrames / perfClock).ToString("F1") + " frames=" + perfFrames +
+                      " over=" + perfClock.ToString("F1") + "s players=" + (GameBootstrap.TeamSize * 2) +
+                      " renderers=" + censusRenderers + " skinned=" + censusSkinned + " tris=" + censusTris);
+            perfTimer = 5f; perfClock = 0f; perfFrames = 0;
+        }
 
         summaryTimer -= Time.deltaTime;
         if (summaryTimer <= 0f)

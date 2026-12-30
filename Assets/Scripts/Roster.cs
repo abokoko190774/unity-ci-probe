@@ -120,10 +120,22 @@ public static class Roster
     // makes the two teams equal in total strength by construction rather than by
     // tuning. Each name appears once in each kit; the kit says whose he is.
     // The keeper has no roster entry at all: he is a role, not one of the six.
+    // A slot that has no roster entry used to come back as -1, and -1 is what the
+    // HUD read as "this man is the keeper": on eleven a side slots 8, 9 and 10
+    // were silently fielded as three keepers and given the default stats. The
+    // keeper is now named by his slot and nothing else, and a slot outside the
+    // team is an error in the log rather than a quiet -1.
     public static int IndexFor(bool ai, int slot)
     {
-        if (slot < 0 || slot >= All.Length) return -1;
-        return slot;
+        if (slot < 0 || slot >= GameBootstrap.TeamSize)
+        {
+            Debug.LogError("ROSTER_SLOT_OUT_OF_RANGE slot=" + slot + " teamSize=" + GameBootstrap.TeamSize +
+                           " roster=" + All.Length + " side=" + (ai ? "away" : "home") +
+                           " - no such slot; fielding roster entry 0");
+            return 0;
+        }
+        if (slot == GameBootstrap.KeeperSlot) return -1;
+        return slot % All.Length;
     }
 
     public static Entry For(int index)

@@ -109,24 +109,26 @@ public class GameBootstrap : MonoBehaviour
     Vector3 cornerPoint;
     PlayerController cornerA, cornerB;
 
-    // 7v7: six outfield and a keeper. The keeper is the last slot, not the first,
-    // because slot 0 is the man the human controls and the keeper is never him.
-    public const int TeamSize = 7;
-    public const int KeeperSlot = 6;
+    // Eleven a side: ten outfield and a keeper. The keeper is the last slot, not
+    // the first, because slot 0 is the man the human controls and the keeper is
+    // never him. The pitch is still the 40 by 28 cage here: this build exists to
+    // measure what twenty-two men cost, not to change the pitch.
+    public const int TeamSize = 11;
+    public const int KeeperSlot = 10;
 
-    // Kickoff positions, x first: one man on the ball, a bank of four behind him
-    // and a last man, with the keeper on his line. The pitch is 40 m long now, so
-    // the banks sit at -6 and -12 rather than on the halfway line. The keeper used
-    // to be placed at 21.5 on a 20 m half, which stood him behind his own goal.
-    static readonly float[] KickoffHome = { -6f, -12f, -12f, -16f, -16f, -19f, -18.6f };
-    static readonly float[] KickoffAway = { 6f, 12f, 12f, 16f, 16f, 19f, 18.6f };
+    // Kickoff positions, x first: one man on the ball, then a line of two, then a
+    // bank of four, then three at the back, with the keeper on his line. The pitch
+    // is 40 m long, so the banks sit at -9, -13, -17 and the keeper at -18.6.
+    static readonly float[] KickoffHome = { -6f, -9f, -9f, -13f, -13f, -13f, -13f, -17f, -17f, -16f, -18.6f };
+    static readonly float[] KickoffAway = { 6f, 9f, 9f, 13f, 13f, 13f, 13f, 17f, 17f, 16f, 18.6f };
     // How far ahead of the ball each outfield slot likes to sit when it is not
     // chasing. The keeper's entry is unused: he holds his line.
-    static readonly float[] HomeSlot = { 0f, -3.5f, -3.5f, -7f, -7f, -9f, 0f };
-    static readonly float[] AwaySlot = { 0f, 3.5f, 3.5f, 7f, 7f, 9f, 0f };
-    // Lanes across the width: six outfield lanes spread over 28 m.
-    static readonly float[] HomeLane = { 0f, -5.2f, 5.2f, -9.6f, 9.6f, -2.6f, 0f };
-    static readonly float[] AwayLane = { 0f, 5.2f, -5.2f, 9.6f, -9.6f, 2.6f, 0f };
+    static readonly float[] HomeSlot = { 0f, -3.5f, -3.5f, -7f, -7f, -7f, -7f, -9f, -9f, -8f, 0f };
+    static readonly float[] AwaySlot = { 0f, 3.5f, 3.5f, 7f, 7f, 7f, 7f, 9f, 9f, 8f, 0f };
+    // Lanes across the width: ten outfield lanes spread over 28 m. The widest sit
+    // at 9.6 so a man stays inside a 14 m half-width with room for his body.
+    static readonly float[] HomeLane = { 0f, -4.5f, 4.5f, -9.6f, 9.6f, -2.6f, 2.6f, -8.5f, 8.5f, 0f, 0f };
+    static readonly float[] AwayLane = { 0f, 4.5f, -4.5f, 9.6f, -9.6f, 2.6f, -2.6f, 8.5f, -8.5f, 0f, 0f };
 
     void Awake()
     {

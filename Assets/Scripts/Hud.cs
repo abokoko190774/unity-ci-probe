@@ -1433,7 +1433,10 @@ public class Hud : MonoBehaviour
 
     void LabelPlayer(PlayerController p, Camera cam, float w, float h, List<Rect> taken, bool mine)
     {
-        bool keeper = p.RosterIndex < 0;
+        // The keeper is his slot, not a roster index that happens to be negative:
+        // every slot past the six roster names also has a negative index, and on
+        // eleven a side that painted three outfielders as goalkeepers.
+        bool keeper = GameBootstrap.IsKeeperSlot(p.Slot);
         Roster.Entry who = Roster.For(p.RosterIndex);
         if (who == null && !keeper) return;
         string name = keeper ? "الجون" : who.Name;
