@@ -23,6 +23,11 @@ public class TouchPlayer : MonoBehaviour
     bool hasStickInput;
     public static int lastSteps;   // worst substep count this second, for the DIAG line
     public bool aimLocked;         // the photo pass owns the look while it shoots
+    // A test input that TouchUI cannot overwrite. TouchUI calls SetMove every
+    // frame - with zero when no finger is on the stick - so a test that sets the
+    // stick itself is erased in the same frame. This is the value the movement
+    // path reads, and the touch layer never touches it.
+    public Vector2 forcedMove;
 
     void Start()
     {
@@ -131,9 +136,10 @@ public class TouchPlayer : MonoBehaviour
                       " walked=" + Vector3.Distance(transform.position, startPos).ToString("F1"));
         }
 
-        Vector3 dir = transform.forward * moveInput.y + transform.right * moveInput.x;
+        Vector2 input = forcedMove.sqrMagnitude > 0.01f ? forcedMove : moveInput;
+        Vector3 dir = transform.forward * input.y + transform.right * input.x;
         if (dir.sqrMagnitude > 1f) dir.Normalize();
-        float sp = Mathf.Clamp01(moveInput.magnitude) * speed;
+        float sp = Mathf.Clamp01(input.magnitude) * speed;
         if (Input.GetKey(KeyCode.LeftShift)) sp = sprint;
 
         vy += gravity * dt;
@@ -147,7 +153,9 @@ public class TouchPlayer : MonoBehaviour
         if (moveProbeT > 1f && (hasStickInput || moveInput.sqrMagnitude > 0.01f))
         {
             moveProbeT = 0f;
-            Debug.Log("MOVE_PROBE in=" + moveInput.x.ToString("F2") + "," + moveInput.y.ToString("F2") +
+            Debug.Log("MOVE_PROBE in=" + input.x.ToString("F2") + "," + input.y.ToString("F2") +
+                      " stick=" + moveInput.x.ToString("F2") + "," + moveInput.y.ToString("F2") +
+                      " touches=" + Input.touchCount +
                       " has=" + hasStickInput + " sp=" + sp.ToString("F1") +
                       " grounded=" + cc.isGrounded + " motion=" + motion.magnitude.ToString("F2") +
                       " pos=" + transform.position.x.ToString("F2") + "," + transform.position.z.ToString("F2"));

@@ -406,7 +406,7 @@ public class WalkTest : MonoBehaviour
         }
         if (Time.time - t0 < 6f)
         {
-            tp.SetMove(new Vector2(0f, 1f));
+            tp.forcedMove = new Vector2(0f, 1f);
             // One line a second while it drives: if the player still does not
             // move, the difference between "the stick never arrived" and "the
             // stick arrived and the controller refused" is in this line.
@@ -421,6 +421,7 @@ public class WalkTest : MonoBehaviour
             return;
         }
         done = true;
+        tp.forcedMove = Vector2.zero;
         Debug.Log("PLAYER_WALKTEST walked=" + Vector3.Distance(tp.transform.position, startPos).ToString("F1") +
                   " from=" + startPos.x.ToString("F1") + "," + startPos.z.ToString("F1") +
                   " to=" + tp.transform.position.x.ToString("F1") + "," + tp.transform.position.z.ToString("F1"));
