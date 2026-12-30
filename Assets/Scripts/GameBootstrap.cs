@@ -1310,6 +1310,12 @@ public class GameBootstrap : MonoBehaviour
     // trigger from a robot that never got close enough.
     System.Collections.IEnumerator RunGoalTest()
     {
+        // The game boots into the menu, and the first version of this test shot three
+        // balls at the goal while the menu was up: phase stayed "menu" for every one of
+        // them and nothing could score. The robot gets its match started for it, so this
+        // does the same rather than waiting for a tap that never comes.
+        yield return new WaitForSeconds(1.5f);
+        if (phase == "menu") StartMatch();
         float wait = 0f;
         while (phase != "play" && wait < 25f) { wait += Time.deltaTime; yield return null; }
         yield return new WaitForSeconds(0.5f);
