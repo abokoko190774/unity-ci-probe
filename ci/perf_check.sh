@@ -64,3 +64,6 @@ cat frames/perf.txt
 echo "PERF_LINES=$(grep -c 'PERF fps' frames/perf.txt || true)"
 echo "CENSUS_LINES=$(grep -c 'PERF_CENSUS' frames/perf.txt || true)"
 echo "OUT_OF_RANGE=$(grep -c 'ROSTER_SLOT_OUT_OF_RANGE' frames/perf.txt || true)"
+# A run that logs no PERF line is a run that measured nothing, and the first one of
+# these reported success with PERF_LINES=0 because the launch fell through to monkey.
+if [ "$(grep -c 'PERF fps' frames/perf.txt || true)" -lt 1 ]; then echo "PERF_NOTHING_MEASURED"; exit 1; fi

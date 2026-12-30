@@ -75,10 +75,13 @@ public class Robot : MonoBehaviour
             Mesh m = null;
             if (sm != null) { censusSkinned++; m = sm.sharedMesh; }
             else { MeshFilter mf = r.GetComponent<MeshFilter>(); if (mf != null) m = mf.sharedMesh; }
-            if (m != null) censusTris += m.triangles.Length / 3;
+            // triangles needs a readable mesh, which most skinned meshes are not, so the
+            // census counts vertices, which every mesh reports. The first version printed
+            // 3,198 triangles for twenty-two men and was really counting the pitch boxes.
+            if (m != null) censusTris += m.vertexCount;
         }
         Debug.Log("PERF_CENSUS players=" + (GameBootstrap.TeamSize * 2) + " renderers=" + censusRenderers +
-                  " skinned=" + censusSkinned + " tris=" + censusTris);
+                  " skinned=" + censusSkinned + " verts=" + censusTris);
     }
 
     void Update()
@@ -95,7 +98,7 @@ public class Robot : MonoBehaviour
         {
             Debug.Log("PERF fps=" + (perfFrames / perfClock).ToString("F1") + " frames=" + perfFrames +
                       " over=" + perfClock.ToString("F1") + "s players=" + (GameBootstrap.TeamSize * 2) +
-                      " renderers=" + censusRenderers + " skinned=" + censusSkinned + " tris=" + censusTris);
+                      " renderers=" + censusRenderers + " skinned=" + censusSkinned + " verts=" + censusTris);
             perfTimer = 5f; perfClock = 0f; perfFrames = 0;
         }
 

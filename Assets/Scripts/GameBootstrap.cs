@@ -113,8 +113,8 @@ public class GameBootstrap : MonoBehaviour
     // the first, because slot 0 is the man the human controls and the keeper is
     // never him. The pitch is still the 40 by 28 cage here: this build exists to
     // measure what twenty-two men cost, not to change the pitch.
-    public const int TeamSize = 11;
-    public const int KeeperSlot = 10;
+    public const int TeamSize = 7;
+    public const int KeeperSlot = 6;
 
     // Kickoff positions, x first: one man on the ball, then a line of two, then a
     // bank of four, then three at the back, with the keeper on his line. The pitch
@@ -183,6 +183,14 @@ public class GameBootstrap : MonoBehaviour
         {
             Robot r = gameObject.AddComponent<Robot>();
             StartCoroutine(BeginRobot(r, noPinchFix));
+        }
+        // A frame rate the owner can read off his own phone. The emulator renders in
+        // software and its number is not his, so the only way to answer "does this run
+        // on a mid-range phone" is to let the phone say it.
+        if (IntentFlag("fps"))
+        {
+            gameObject.AddComponent<FpsOverlay>();
+            Debug.Log("FPS_OVERLAY on");
         }
 
         // The shape of the match, in the log, so the claims about it are checkable
