@@ -364,6 +364,15 @@ adb exec-out screencap -p > frames/12b_hit.png
 adb logcat -d | grep -oE "SHOT mag=[0-9]+|ENEMY_HURT[^\"]*|DAMAGE_NUM n=[0-9]+ kill=[A-Za-z]+" | tail -6 | tee -a frames/extras.txt
 adb logcat -d > frames/logcat_hit.txt || true
 
+# The player walking, driven from inside the game so a slow emulator cannot
+# swallow the gesture. This is the "I am stuck" report answered with a distance.
+echo "=== player walks ==="
+launch_extra walk --ez walktest true | tee -a frames/extras.txt
+sleep 6
+adb exec-out screencap -p > frames/13_walktest.png
+adb logcat -d | grep -oE "PLAYER_WALKTEST[^\"]*|PLAYER_MOVE[^\"]*" | tail -4 | tee -a frames/extras.txt
+adb logcat -d > frames/logcat_walk.txt || true
+
 # Pause gets its own launch: the face run ends with the player possibly dead,
 # and a pause tap on a death screen would prove nothing. This launch is fresh,
 # so the HUD is live and the pause plate is where UI_RECTS said it is.
@@ -399,6 +408,10 @@ adb logcat -d > frames/logcat_pause.txt || true
 # A test that can pass without exercising the game is not evidence, so the run
 # states what it actually proved. Any FAIL here means the frames prove nothing.
 echo "=== CHECKS ==="
+# Every launch writes its own logcat, so a check that reads one file sees one
+# launch. They are concatenated first; that is why the hit and walk checks
+# reported nothing while the logs plainly held the lines.
+cat logcat.txt frames/logcat_*.txt > /tmp/all_logs.txt 2>/dev/null || true
 FAILS=0
 check() { if [ "$1" = "1" ]; then echo "PASS $2"; else echo "FAIL $2"; FAILS=$((FAILS+1)); fi; }
 grep -q "GAME_BOOT" logcat.txt && B=1 || B=0
@@ -454,7 +467,7 @@ if [ -n "$YAW0" ] && [ -n "$YAW1" ]; then
   LOOK=$(python3 -c "print(1 if abs(float('$YAW1')-float('$YAW0'))>5 else 0)")
 fi
 check "$LOOK" "the drag moved the view (yaw $YAW0 -> $YAW1)"
-COUNT=$(grep -o "ENEMY_COUNT spawned=[0-9]* near=[0-9.]* far=[0-9.]*" logcat.txt | tail -1)
+COUNT=$(grep -o "ENEMY_COUNT spawned=[0-9]* near=[0-9.]* far=[0-9.]*" /tmp/all_logs.txt | tail -1)
 CN=$(echo "$COUNT" | grep -o "spawned=[0-9]*" | cut -d= -f2)
 CNEAR=$(echo "$COUNT" | grep -o "near=[0-9.]*" | cut -d= -f2)
 echo "enemy count: $COUNT"
@@ -462,14 +475,14 @@ echo "enemy count: $COUNT"
 [ -n "$CNEAR" ] && python3 -c "import sys;sys.exit(0 if float('$CNEAR')<=26 else 1)" && EN=1 || EN=0
 check "$EC" "a wave of at least eight soldiers exists (spawned=$CN)"
 check "$EN" "the nearest soldier is within 26 m of the player (near=$CNEAR)"
-HURT=$(grep -o "ENEMY_HURT[^\"]*health=[0-9-]*" logcat.txt | tail -1)
+HURT=$(grep -o "ENEMY_HURT[^\"]*health=[0-9-]*" /tmp/all_logs.txt | tail -1)
 HHP=$(echo "$HURT" | grep -o "health=[0-9-]*" | cut -d= -f2)
 echo "hit: $HURT"
 [ -n "$HHP" ] && python3 -c "import sys;sys.exit(0 if float('$HHP')<100 else 1)" && HH=1 || HH=0
 check "$HH" "a shot took health off a soldier (health=$HHP)"
-grep -q "WEAPON_LIGHT on=True" logcat.txt && WL=1 || WL=0
+grep -q "WEAPON_LIGHT on=True" /tmp/all_logs.txt && WL=1 || WL=0
 check "$WL" "the weapon light is on"
-WALKED=$(grep -o "walked=[0-9.]*" logcat.txt | sort -t= -k2 -n | tail -1 | cut -d= -f2)
+WALKED=$(grep -o "PLAYER_WALKTEST walked=[0-9.]*" /tmp/all_logs.txt | tail -1 | cut -d= -f2)
 echo "walked: $WALKED"
 [ -n "$WALKED" ] && python3 -c "import sys;sys.exit(0 if float('$WALKED')>3 else 1)" && WK=1 || WK=0
 check "$WK" "the player can walk (walked=$WALKED m)"

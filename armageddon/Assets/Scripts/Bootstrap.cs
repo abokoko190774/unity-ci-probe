@@ -359,6 +359,48 @@ public class Bootstrap : MonoBehaviour
         pl.cam = Camera.main;
         var gun = Weapon.Build(p.transform, cam);
         pl.weapon = gun;
+        // "I get stuck and cannot move" cannot be settled by a swipe the
+        // emulator may never sample at one frame per second. This drives the
+        // stick itself for three seconds and reports the distance covered.
+        if (IntentFlag("walktest")) p.AddComponent<WalkTest>();
         return p;
+    }
+}
+
+// Drives the player forward for three seconds with no touch input at all, then
+// says how far he went. If this reports zero, the player cannot move and that is
+// a code fault, not a slow emulator.
+public class WalkTest : MonoBehaviour
+{
+    TouchPlayer tp;
+    Vector3 startPos;
+    float t0;
+    bool started;
+    bool done;
+
+    void Update()
+    {
+        if (tp == null)
+        {
+            tp = Object.FindObjectOfType<TouchPlayer>();
+            return;
+        }
+        if (done) return;
+        if (!started)
+        {
+            if (Time.time < GameState.playStart + 1f) return;
+            started = true;
+            startPos = tp.transform.position;
+            t0 = Time.time;
+        }
+        if (Time.time - t0 < 3f)
+        {
+            tp.SetMove(new Vector2(0f, 1f));
+            return;
+        }
+        done = true;
+        Debug.Log("PLAYER_WALKTEST walked=" + Vector3.Distance(tp.transform.position, startPos).ToString("F1") +
+                  " from=" + startPos.x.ToString("F1") + "," + startPos.z.ToString("F1") +
+                  " to=" + tp.transform.position.x.ToString("F1") + "," + tp.transform.position.z.ToString("F1"));
     }
 }

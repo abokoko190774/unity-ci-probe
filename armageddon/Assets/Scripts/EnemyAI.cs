@@ -852,7 +852,7 @@ public class EnemyAI : MonoBehaviour
         {
             if (r == null) continue;
             r.material.EnableKeyword("_EMISSION");
-            r.material.SetColor("_EmissionColor", new Color(1f, 0.16f, 0.10f));
+            r.material.SetColor("_EmissionColor", new Color(0.45f, 0.05f, 0.03f));
         }
     }
 
