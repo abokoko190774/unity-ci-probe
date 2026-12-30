@@ -377,6 +377,12 @@ echo "=== a shot lands ==="
 launch_extra hit --ez spawnenemy true --ez freeze true --ez holdflash true | tee -a frames/extras.txt
 sleep 3
 adb shell input tap "$FX" "$FY"
+# Wait for the game to say the flash is on before photographing it: a fixed
+# sleep at one frame per second can photograph the frame before the shot.
+for i in $(seq 1 10); do
+  adb logcat -d | grep -q "ENEMY_FLASH_ON" && { echo "FLASH_ON after ${i}s"; break; }
+  sleep 1
+done
 sleep 1
 adb exec-out screencap -p > frames/12a_hit.png
 sleep 1
@@ -511,16 +517,21 @@ WCLR=$(echo "$WFR" | grep -o "clear=[A-Za-z]*" | cut -d= -f2)
 WINS=$(echo "$WFR" | grep -o "inside=[A-Za-z]*" | cut -d= -f2)
 WW=$(echo "$WFR" | grep -o " w=[0-9]*" | tr -d ' w=')
 echo "weapon frame: $WFR"
-[ "$WCLR" = "True" ] && [ "$WINS" = "True" ] && [ -n "$WW" ] && python3 -c "import sys;sys.exit(0 if $WW>=140 else 1)" && WF=1 || WF=0
-check "$WF" "the rifle is in the frame and clear of the FIRE plate (w=$WW clear=$WCLR inside=$WINS)"
+# A diagonal rifle has a tall box and a narrow one, so the measure is the box
+# diagonal rather than its width: 200 px of rifle across the frame is a rifle
+# the player can see he is holding.
+WH=$(echo "$WFR" | grep -o " h=[0-9]*" | tr -d ' h=')
+WDIAG=$(python3 -c "print(int((${WW:-0}**2+${WH:-0}**2)**0.5))" 2>/dev/null || echo 0)
+[ "$WCLR" = "True" ] && [ "$WINS" = "True" ] && python3 -c "import sys;sys.exit(0 if $WDIAG>=200 else 1)" && WF=1 || WF=0
+check "$WF" "the rifle is in the frame and clear of the FIRE plate (diag=${WDIAG}px clear=$WCLR inside=$WINS)"
 # The hit flash: the marker says how many of the soldier's materials actually
 # carry a colour property, so a flash on a shader that ignores it cannot pass.
-FL=$(grep -h "ENEMY_FLASH" /tmp/all_logs.txt frames/logcat_*.txt 2>/dev/null | tail -1)
-FLC=$(echo "$FL" | grep -o "color=[0-9]*" | cut -d= -f2)
-FLB=$(echo "$FL" | grep -o " base=[0-9]*" | tr -d ' base=')
-echo "hit flash: $FL"
-[ -n "$FLC" ] && python3 -c "import sys;sys.exit(0 if int('${FLC:-0}')+int('${FLB:-0}')>0 else 1)" && FF=1 || FF=0
-check "$FF" "the hit flash tinted the soldier's material (color=$FLC base=$FLB)"
+FL=$(grep -h "ENEMY_FLASH_ON" /tmp/all_logs.txt frames/logcat_*.txt 2>/dev/null | tail -1)
+FLS=$(echo "$FL" | grep -o "swapped=[0-9]*" | cut -d= -f2)
+FLV=$(grep -ch "ENEMY_FLASH_VISIBLE" /tmp/all_logs.txt frames/logcat_*.txt 2>/dev/null | awk '{s+=$1} END{print s+0}')
+echo "hit flash: $FL visible_lines=$FLV"
+[ -n "$FLS" ] && [ "$FLS" -gt 0 ] && [ "$FLV" -gt 0 ] && FF=1 || FF=0
+check "$FF" "the hit flash swapped the soldier's material and stayed on screen (swapped=$FLS visible=$FLV)"
 WALKED=$(grep -o "PLAYER_WALKTEST walked=[0-9.]*" /tmp/all_logs.txt | tail -1 | cut -d= -f2)
 echo "walked: $WALKED"
 [ -n "$WALKED" ] && python3 -c "import sys;sys.exit(0 if float('$WALKED')>2 else 1)" && WK=1 || WK=0

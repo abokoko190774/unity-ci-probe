@@ -846,6 +846,8 @@ public class EnemyAI : MonoBehaviour
     Material[][] keepMats;
     static Material flashMat;
     float flashT;
+    int flashFrames;
+    float flashNextLog;
 
     // The soldier has to show that the bullet arrived. Two attempts that only
     // set shader properties both failed on the glTF soldier's own material: the
@@ -892,14 +894,29 @@ public class EnemyAI : MonoBehaviour
             swapped++;
         }
         flashT = HoldFlash ? 600f : seconds;
-        Debug.Log("ENEMY_FLASH_ON name=" + name + " swapped=" + swapped);
+        // A flash measured only in seconds never reaches the screen on a slow
+        // frame rate: the next Update restores the material before that frame
+        // is drawn. It is held for at least three drawn frames as well, which
+        // is 50 ms at 60 fps and three seconds on a one-fps emulator.
+        flashFrames = 3;
+        flashNextLog = 0f;
+        Debug.Log("ENEMY_FLASH_ON name=" + name + " swapped=" + swapped + " frames=" + flashFrames);
     }
 
     void FlashTick(float dt)
     {
-        if (flashT <= 0f) return;
+        if (flashT <= 0f && flashFrames <= 0) return;
         flashT -= dt;
-        if (flashT > 0f) return;
+        flashFrames--;
+        if (flashT > 0f || flashFrames > 0)
+        {
+            if (Time.time > flashNextLog)
+            {
+                flashNextLog = Time.time + 1f;
+                Debug.Log("ENEMY_FLASH_VISIBLE name=" + name + " t=" + flashT.ToString("F1") + " frames=" + flashFrames);
+            }
+            return;
+        }
         if (keepMats == null) return;
         for (int i = 0; i < flashRends.Length; i++)
         {
@@ -907,6 +924,7 @@ public class EnemyAI : MonoBehaviour
             if (r == null || keepMats[i] == null) continue;
             r.sharedMaterials = keepMats[i];
         }
+        Debug.Log("ENEMY_FLASH_END name=" + name);
     }
 
     public bool Hurt(float dmg, Vector3 point)
