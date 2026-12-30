@@ -18,8 +18,12 @@ pass, shoot, skill and press on the right. One match, a score, a clock, a keeper
 dives, a net that physically stops the ball.
 
 **Where it is right now.** The APK that has been delivered is seven a side in a 40 by 28
-metre cage with walls. `main` currently carries an eleven-a-side experiment on that same
-cage, built only to measure what twenty-two men cost on the reference device.
+metre cage with walls, and that is what `main` builds. The eleven-a-side work - team size
+eleven, keeper slot ten, the spawn tables for eleven, and the roster and HUD fixes that
+stop an out-of-range slot being silently painted as a goalkeeper - is commit `d0b7921`.
+It was reverted to seven a side in `07c0e58` only to measure the fourteen-man frame cost
+on the same emulator as the twenty-two. Nothing of the pitch work below has been written
+yet.
 
 **Where it is going, and this is agreed rather than proposed.** A real football pitch of
 80 by 50 metres with real markings - touchlines, goal lines, centre circle, penalty areas
@@ -65,6 +69,11 @@ single build can be interrogated several ways without rebuilding:
 - `ci/perf_check.sh` - what the current team size costs: frame rate and a census of
   renderers, skinned meshes and triangles.
 - `ci/screen_sweep.sh`, `ci/aim_check.sh`, `ci/kickoff_check.sh` - targeted checks.
+
+A build also carries a frame rate behind a launch extra: `adb shell am start -n
+com.abokoko.footballtrial/com.unity3d.player.UnityPlayerGameActivity --ez fps true` draws
+the number top-left and logs `FPS now/low/high` every second, which is how a real phone's
+frame rate gets read rather than inferred from an emulator.
 
 The `android-test` job attached to the build is not reliable on its own: it has been
 failing the same fifteen late-section checks on builds whose earlier sections pass, so
