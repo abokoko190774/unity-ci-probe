@@ -857,10 +857,20 @@ public class EnemyAI : MonoBehaviour
     static Material FlashMaterial()
     {
         if (flashMat != null) return flashMat;
-        var sh = Shader.Find("Unlit/Color");
-        if (sh == null) sh = Shader.Find("Sprites/Default");
+        // Shader.Find on a built-in shader returns null in a player build unless
+        // something in the project already references it, and a material with a
+        // null shader draws black: that is why the first swap turned the soldier
+        // dark grey instead of red. Standard is definitely in the build (the
+        // city is built from it), and emission makes the red self-lit so the
+        // dark street cannot swallow it.
+        var sh = Shader.Find("Standard");
+        if (sh == null) sh = Shader.Find("Unlit/Color");
         flashMat = new Material(sh);
         flashMat.color = new Color(1f, 0.12f, 0.08f);
+        flashMat.SetFloat("_Glossiness", 0f);
+        flashMat.SetFloat("_Metallic", 0f);
+        flashMat.EnableKeyword("_EMISSION");
+        flashMat.SetColor("_EmissionColor", new Color(1.4f, 0.10f, 0.06f));
         return flashMat;
     }
 
@@ -900,7 +910,9 @@ public class EnemyAI : MonoBehaviour
         // is 50 ms at 60 fps and three seconds on a one-fps emulator.
         flashFrames = 3;
         flashNextLog = 0f;
-        Debug.Log("ENEMY_FLASH_ON name=" + name + " swapped=" + swapped + " frames=" + flashFrames);
+        Debug.Log("ENEMY_FLASH_ON name=" + name + " swapped=" + swapped + " frames=" + flashFrames +
+                  " shader=" + (m != null && m.shader != null ? m.shader.name : "null") +
+                  " color=" + m.color.r.ToString("F2") + "," + m.color.g.ToString("F2") + "," + m.color.b.ToString("F2"));
     }
 
     void FlashTick(float dt)
