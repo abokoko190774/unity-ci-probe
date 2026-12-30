@@ -42,7 +42,6 @@ public class Weapon : MonoBehaviour
         vmGo.transform.localPosition = Vector3.zero;
         vmGo.transform.localRotation = Quaternion.identity;
         var vm = vmGo.AddComponent<Camera>();
-        w.vmCam = vm;
         vm.clearFlags = CameraClearFlags.Depth;
         vm.cullingMask = 1 << ViewLayer;
         vm.fieldOfView = 45f;
@@ -62,6 +61,7 @@ public class Weapon : MonoBehaviour
         var root = new GameObject("Weapon");
         var w = root.AddComponent<Weapon>();
         w.camT = cam;
+        w.vmCam = vm;
         root.layer = ViewLayer;
         root.transform.SetParent(vmGo.transform, false);
         // The rifle has to be in the frame at a glance. At 0.22 right and 0.20
