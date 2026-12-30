@@ -1322,13 +1322,26 @@ public class GameBootstrap : MonoBehaviour
         Debug.Log("GOALTEST start phase=" + phase + " score=" + playerScore + "-" + opponentScore);
         for (int shot = 0; shot < 3; shot++)
         {
+            // Everybody off the right-hand half first. The first run of this shot the
+            // ball into a live match and the men simply took it: the log shows it
+            // leaving at (32,0,0) at 11 m/s and being at 30.3 heading the other way a
+            // fifth of a second later, then being kicked 27 m/s up the pitch. That
+            // answers nothing about the trigger. This is a probe, not a match, and the
+            // men are moved out of the way so it can be one.
+            for (int i = 0; i < home.Length; i++)
+            {
+                if (home[i] != null) home[i].ResetTo(new Vector3(-30f, home[i].transform.position.y, -10f + i * 1.8f));
+                if (away[i] != null) away[i].ResetTo(new Vector3(-34f, away[i].transform.position.y, -10f + i * 1.8f));
+            }
+            yield return new WaitForSeconds(0.2f);
             Vector3 from = new Vector3(GoalLineX - 8f, BallRadius + 0.02f, 0f);
             ball.position = from;
             Rb.SetVelocity(ball, new Vector3(11f, 0f, 0f));
             Debug.Log("GOALTEST shot=" + shot + " from=" + Fmt(from) + " speed=11.0 score=" +
                       playerScore + "-" + opponentScore + " phase=" + phase);
             yield return new WaitForSeconds(2.5f);
-            Debug.Log("GOALTEST after=" + shot + " score=" + playerScore + "-" + opponentScore + " phase=" + phase);
+            Debug.Log("GOALTEST after=" + shot + " ball=" + Fmt(ball.position) + " score=" +
+                      playerScore + "-" + opponentScore + " phase=" + phase);
             float t = 0f;
             while (phase != "play" && t < 8f) { t += Time.deltaTime; yield return null; }
             yield return new WaitForSeconds(0.5f);
