@@ -106,9 +106,12 @@ public static class Footballer
             return null;
         }
 
-        // Everything below is in the model's own space: the root carries a rotation and a
-        // scale to make the man 1.8 m, and building in world space would fight both.
-        Vector3 P(Transform t) { return modelRoot.InverseTransformPoint(t.position); }
+        // Built in world space, deliberately. The first version built in the model's own
+        // space and divided by its rotation and its scale through the bind poses; the men
+        // came out invisible, which is what a wrong bind pose looks like. World space has
+        // no such matrix to get wrong: the vertices are where the bones are, and the bind
+        // pose is simply the bone's own world-to-local.
+        Vector3 P(Transform t) { return t.position; }
 
         Vector3 hipsP = P(hips), chestP = P(chest), neckP = neck != null ? P(neck) : chestP, headP = P(head);
         Vector3 shLp = shL != null ? P(shL) : P(uaL), shRp = shR != null ? P(shR) : P(uaR);
@@ -217,15 +220,14 @@ public static class Footballer
         mesh.boneWeights = m.w.ToArray();
         mesh.bindposes = new Matrix4x4[m.bones.Count];
         for (int i = 0; i < m.bones.Count; i++)
-            mesh.bindposes[i] = m.bones[i].worldToLocalMatrix * modelRoot.localToWorldMatrix;
+            mesh.bindposes[i] = m.bones[i].worldToLocalMatrix;
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
 
+        // At the world origin and not parented: with world-space vertices and world-to-local
+        // bind poses, the renderer's own transform plays no part in the deformation, and
+        // leaving it out means there is one less matrix that can be wrong.
         GameObject go = new GameObject("Kit");
-        go.transform.SetParent(modelRoot, false);
-        go.transform.localPosition = Vector3.zero;
-        go.transform.localRotation = Quaternion.identity;
-        go.transform.localScale = Vector3.one;
         SkinnedMeshRenderer smr = go.AddComponent<SkinnedMeshRenderer>();
         smr.sharedMesh = mesh;
         smr.bones = m.bones.ToArray();
@@ -234,6 +236,8 @@ public static class Footballer
         smr.updateWhenOffscreen = true;
         smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         smr.receiveShadows = true;
+        Debug.Log("FOOTBALLER bounds centre=" + smr.bounds.center + " size=" + smr.bounds.size +
+                  " v0=" + m.v[0] + " hips=" + hips.position);
         Debug.Log("FOOTBALLER verts=" + m.v.Count + " tris=" +
                   (m.tris[0].Count / 3 + m.tris[1].Count / 3 + m.tris[2].Count / 3 + m.tris[3].Count / 3 +
                    m.tris[4].Count / 3 + m.tris[5].Count / 3 + m.tris[6].Count / 3 + m.tris[7].Count / 3) +
