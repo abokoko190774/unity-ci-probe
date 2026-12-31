@@ -121,7 +121,7 @@ public class MixamoPlayer : MonoBehaviour
     GameObject modelRoot;
     Vector3 lastProbePos;
     Renderer[] renderers;
-    SkinnedMeshRenderer kitRoot;
+    Transform kitRoot;
     // The shootout dive. The graph writes every bone before LateUpdate, so a pose set there
     // is the last word on the frame; set in Update it would be overwritten before the
     // picture is drawn. Nothing here touches the body or the collider: the save is still
@@ -443,7 +443,7 @@ public class MixamoPlayer : MonoBehaviour
         look.numberValue = keeper ? 1 : Mathf.Abs(rosterIndex) + 1;
         look.keeper = keeper;
 
-        SkinnedMeshRenderer kit = Footballer.Build(modelRoot.transform, anim, look);
+        Transform kit = Footballer.Build(modelRoot.transform, anim, look);
         if (kit == null) { Debug.Log("FOOTBALLER build_failed idx=" + rosterIndex); return; }
         // The mannequin stops drawing. Its bones still drive the kit.
         for (int i = 0; i < renderers.Length; i++)

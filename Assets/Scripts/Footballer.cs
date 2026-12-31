@@ -3,20 +3,24 @@ using UnityEngine;
 
 // A footballer, built here rather than imported.
 //
-// The man on the pitch used to be a Mixamo body with kit parts parented onto it: a
-// shirt colour on the torso, two cylinders for socks, bare shoulders. The owner's
-// verdict was exact - "neither a footballer's look, nor a footballer's kit, nor a
-// footballer model" - and he was right: a mannequin with parts stuck on it reads as a
-// mannequin with parts stuck on it.
+// The man on the pitch used to be a Mixamo body with kit parts parented onto it: a shirt
+// colour on the torso, two cylinders for socks, bare shoulders. The owner's verdict was
+// exact - "neither a footballer's look, nor a footballer's kit, nor a footballer model" -
+// and he was right: a mannequin with parts stuck on it reads as a mannequin with parts
+// stuck on it.
 //
-// So this builds the body: one skinned mesh, a footballer's proportions (broad
-// shoulders, narrow waist, long legs, a head the right size for the body), and a kit
-// that is a kit - a shirt with sleeves and a collar, football shorts, socks that taper
-// from the knee to the ankle with a turnover at the top, boots, and a number on the
-// back. It is skinned to the same humanoid rig the animation already drives, so the
-// run, the knee fold and the arm swing are untouched.
+// So this builds the body: a footballer's proportions (broad shoulders, narrow waist, long
+// legs, a head the right size for the body) and a kit that is a kit - a shirt with sleeves
+// and a collar, football shorts, socks that taper from the knee to the ankle with a
+// turnover at the top, boots, and a number on the back.
 //
-// Nothing here is bought or borrowed: it is vertices generated in code.
+// Every piece is rigid geometry parented to the bone that drives it. Two earlier versions
+// were one skinned mesh bound to the rig, and both came out invisible on the device - the
+// bind pose is a matrix that can be wrong in a way no frame can explain. A piece parented
+// to a bone cannot be got wrong: it is authored in that bone's own space, so it sits where
+// the bone is and goes where the bone goes, and the joints are covered by a ball at the
+// pivot. The animation itself is untouched - the run, the knee fold and the arm swing are
+// the imported clip driving the same bones.
 public static class Footballer
 {
     public struct Look
@@ -26,53 +30,68 @@ public static class Footballer
         public bool keeper;
     }
 
-    const int Seg = 10;          // radial segments round a limb
-    const int HeadSeg = 14;
-
-    class Mesh
-    {
-        public List<Vector3> v = new List<Vector3>();
-        public List<int>[] tris;
-        public List<BoneWeight> w = new List<BoneWeight>();
-        public List<Vector2> uv = new List<Vector2>();
-        public Dictionary<Transform, int> bone = new Dictionary<Transform, int>();
-        public List<Transform> bones = new List<Transform>();
-
-        public Mesh(int submeshes)
-        {
-            tris = new List<int>[submeshes];
-            for (int i = 0; i < submeshes; i++) tris[i] = new List<int>();
-        }
-
-        public int Bone(Transform t)
-        {
-            if (t == null) return 0;
-            int i;
-            if (bone.TryGetValue(t, out i)) return i;
-            i = bones.Count;
-            bones.Add(t);
-            bone[t] = i;
-            return i;
-        }
-
-        public int Vert(Vector3 p, BoneWeight bw, Vector2 uv0)
-        {
-            v.Add(p);
-            w.Add(bw);
-            uv.Add(uv0);
-            return v.Count - 1;
-        }
-
-        public void Tri(int sub, int a, int b, int c)
-        {
-            tris[sub].Add(a); tris[sub].Add(b); tris[sub].Add(c);
-        }
-    }
-
     // Submesh order. One material each, so a colour costs a draw call and nothing else.
     public const int Shirt = 0, Shorts = 1, Skin = 2, Socks = 3, Boots = 4, Hair = 5, Trim = 6, Number = 7;
 
-    public static SkinnedMeshRenderer Build(Transform modelRoot, Animator anim, Look look)
+    const int Seg = 12;          // radial segments round a limb
+    const int HeadSeg = 16;
+
+    // ---------- one bone's worth of geometry ----------
+    class Part
+    {
+        public Transform bone;
+        public List<Vector3> v = new List<Vector3>();
+        public List<Vector2> uv = new List<Vector2>();
+        public List<int>[] tris = new List<int>[8];
+
+        public Part(Transform b)
+        {
+            bone = b;
+            for (int i = 0; i < 8; i++) tris[i] = new List<int>();
+        }
+
+        public bool Empty()
+        {
+            for (int i = 0; i < 8; i++) if (tris[i].Count > 0) return false;
+            return true;
+        }
+    }
+
+    class Rig
+    {
+        Dictionary<Transform, Part> map = new Dictionary<Transform, Part>();
+        public List<Part> order = new List<Part>();
+
+        public Part Get(Transform b)
+        {
+            Part p;
+            if (map.TryGetValue(b, out p)) return p;
+            p = new Part(b);
+            map[b] = p;
+            order.Add(p);
+            return p;
+        }
+
+        // Authored in world space at build time - the bones are where the man is - and
+        // stored in the bone's own space, which is the space the renderer will draw it in.
+        public int Vert(Transform b, Vector3 world, Vector2 uv0)
+        {
+            Part p = Get(b);
+            p.v.Add(b.InverseTransformPoint(world));
+            p.uv.Add(uv0);
+            return p.v.Count - 1;
+        }
+
+        public void Tri(Transform b, int sub, int a, int c, int d)
+        {
+            Part p = Get(b);
+            p.tris[sub].Add(a);
+            p.tris[sub].Add(c);
+            p.tris[sub].Add(d);
+        }
+    }
+
+    public static Transform Build(Transform modelRoot, Animator anim, Look look)
     {
         if (modelRoot == null || anim == null || !anim.isHuman) return null;
 
@@ -105,16 +124,11 @@ public static class Footballer
             Debug.Log("FOOTBALLER missing_bones");
             return null;
         }
+        if (neck == null) neck = chest;
 
-        // Built in world space, deliberately. The first version built in the model's own
-        // space and divided by its rotation and its scale through the bind poses; the men
-        // came out invisible, which is what a wrong bind pose looks like. World space has
-        // no such matrix to get wrong: the vertices are where the bones are, and the bind
-        // pose is simply the bone's own world-to-local.
-        Vector3 P(Transform t) { return t.position; }
+        Vector3 P(Transform t) { return t != null ? t.position : Vector3.zero; }
 
-        Vector3 hipsP = P(hips), chestP = P(chest), neckP = neck != null ? P(neck) : chestP, headP = P(head);
-        Vector3 shLp = shL != null ? P(shL) : P(uaL), shRp = shR != null ? P(shR) : P(uaR);
+        Vector3 hipsP = P(hips), chestP = P(chest), neckP = P(neck), headP = P(head);
         Vector3 uaLp = P(uaL), uaRp = P(uaR), laLp = P(laL), laRp = P(laR);
         Vector3 hdLp = hdL != null ? P(hdL) : laLp, hdRp = hdR != null ? P(hdR) : laRp;
         Vector3 ulLp = P(ulL), ulRp = P(ulR), llLp = P(llL), llRp = P(llR);
@@ -126,284 +140,205 @@ public static class Footballer
         // starts near the spine, so the clavicle distance is a quarter of a metre and the
         // first torso came out narrower than the man's head.
         float shoulderWidth = Vector3.Distance(uaLp, uaRp);
-        if (shoulderWidth < 1e-5f) shoulderWidth = Vector3.Distance(shLp, shRp);
+        if (shoulderWidth < 1e-5f) shoulderWidth = Vector3.Distance(P(shL), P(shR));
         float legLen = Vector3.Distance(ulLp, ftLp);
         float armLen = Vector3.Distance(uaLp, hdLp);
-        float torsoLen = Vector3.Distance(hipsP, chestP);
         float headR = Mathf.Max(Vector3.Distance(headP, neckP) * 0.92f, shoulderWidth * 0.20f);
+
+        // Which way the man faces, taken from his feet rather than assumed: the toes are
+        // in front of the ankles. Every ring below is drawn in this frame, so a man facing
+        // any way round gets a body that faces that way.
+        Vector3 up = (chestP - hipsP);
+        if (up.sqrMagnitude < 1e-8f) up = Vector3.up;
+        up.Normalize();
+        Vector3 forward = (toLp + toRp) * 0.5f - (ftLp + ftRp) * 0.5f;
+        forward -= up * Vector3.Dot(forward, up);
+        if (forward.sqrMagnitude < 1e-6f) forward = Vector3.Cross(up, Vector3.right);
+        if (forward.sqrMagnitude < 1e-6f) forward = Vector3.forward;
+        forward.Normalize();
+        Vector3 side = Vector3.Cross(up, forward).normalized;   // the man's own left-right
+        Vector3 back = -forward;
 
         // A footballer, not a mannequin: shoulders half again the width of the waist, and
         // the head small against the shoulders.
-        float chestX = shoulderWidth * 0.46f;
+        float chestX = shoulderWidth * 0.50f;
         float chestZ = chestX * 0.62f;
         float waistX = chestX * 0.74f;
         float waistZ = chestZ * 0.86f;
         float hipX = chestX * 0.80f;
         float hipZ = chestZ * 0.92f;
-        float thighR = legLen * 0.085f;
+        float thighR = legLen * 0.088f;
         float kneeR = legLen * 0.062f;
         float ankleR = legLen * 0.042f;
         float armR = armLen * 0.075f;
         float elbowR = armLen * 0.062f;
         float wristR = armLen * 0.042f;
 
-        Mesh m = new Mesh(8);
-        int bHips = m.Bone(hips), bSpine = m.Bone(spine), bChest = m.Bone(chest);
-        int bNeck = m.Bone(neck != null ? neck : chest), bHead = m.Bone(head);
-        int bShL = m.Bone(shL != null ? shL : uaL), bShR = m.Bone(shR != null ? shR : uaR);
-        int bUaL = m.Bone(uaL), bUaR = m.Bone(uaR), bLaL = m.Bone(laL), bLaR = m.Bone(laR);
-        int bHdL = m.Bone(hdL != null ? hdL : laL), bHdR = m.Bone(hdR != null ? hdR : laR);
-        int bUlL = m.Bone(ulL), bUlR = m.Bone(ulR), bLlL = m.Bone(llL), bLlR = m.Bone(llR);
-        int bFtL = m.Bone(ftL), bFtR = m.Bone(ftR);
+        Rig rig = new Rig();
+        int totalVerts = 0;
 
-        // ---------- torso: shirt ----------
-        // Three rings of the spine so the waist bends with the body rather than swinging
-        // as one block, with the chest ring the widest.
-        Torso(m, hipsP, spine != null ? P(spine) : Vector3.Lerp(hipsP, chestP, 0.5f), chestP,
-              hipX, hipZ, waistX, waistZ, chestX, chestZ, bHips, bSpine, bChest, look.shirt);
+        // ---------- shirt: one piece on the spine ----------
+        // Four rings, hips to shoulders, so the shirt is a shirt and not a barrel: the
+        // waist comes in, the chest goes out, and the top ring is the shoulder slope.
+        Vector3 shoulderP = Vector3.Lerp(chestP, neckP, 0.55f);
+        Vector3[] tAxis = { hipsP, Vector3.Lerp(hipsP, chestP, 0.55f), chestP, shoulderP };
+        float[] tX = { hipX * 1.02f, waistX, chestX, chestX * 0.56f };
+        float[] tZ = { hipZ * 1.02f, waistZ, chestZ, chestZ * 0.62f };
+        Rings(rig, spine, tAxis, tX, tZ, side, forward, Shirt, true, true);
+        totalVerts += Seg * tAxis.Length;
 
         // Collar: a short band round the neck in the trim colour, so the shirt reads as a
         // shirt rather than as a painted chest.
-        Band(m, chestP, neckP, chestX * 0.42f, chestZ * 0.52f, bChest, bNeck, Trim);
+        Tube(rig, neck, neckP - up * (headR * 0.22f), neckP + up * (headR * 0.10f),
+             chestX * 0.34f, chestX * 0.30f, side, forward, Trim, 1f);
+        totalVerts += Seg * 4;
 
-        // ---------- shorts ----------
-        Vector3 shortHem = Vector3.Lerp(ulLp, llLp, 0.42f);
-        Vector3 shortHemR = Vector3.Lerp(ulRp, llRp, 0.42f);
-        ShortsMesh(m, hipsP, (shortHem + shortHemR) * 0.5f, hipX * 1.06f, hipZ * 1.02f,
-               hipX * 0.92f, hipZ * 0.95f, bHips, bUlL, bUlR, look.shorts);
+        // ---------- shorts: one piece on the hips ----------
+        Vector3 shortHem = Vector3.Lerp(ulLp, llLp, 0.40f);
+        Vector3 shortHemR = Vector3.Lerp(ulRp, llRp, 0.40f);
+        Vector3 hemMid = (shortHem + shortHemR) * 0.5f;
+        Tube(rig, hips, hipsP + up * (legLen * 0.02f), hemMid, hipX * 1.10f, hipX * 0.98f,
+             side, forward, Shorts, 1f, hipZ * 1.06f / (hipX * 1.10f), hipZ * 0.96f / (hipX * 0.98f));
+        totalVerts += Seg * 4;
 
         // ---------- legs ----------
-        Leg(m, ulLp, llLp, ftLp, thighR, kneeR, ankleR, bUlL, bLlL, bFtL, look);
-        Leg(m, ulRp, llRp, ftRp, thighR, kneeR, ankleR, bUlR, bLlR, bFtR, look);
+        Leg(rig, up, side, forward, ulLp, llLp, ftLp, thighR, kneeR, ankleR, ulL, llL, ftL, look);
+        Leg(rig, up, side, forward, ulRp, llRp, ftRp, thighR, kneeR, ankleR, ulR, llR, ftR, look);
 
         // ---------- boots ----------
-        Boot(m, ftLp, toLp, ankleR, bFtL, look.boots);
-        Boot(m, ftRp, toRp, ankleR, bFtR, look.boots);
+        Boot(rig, ftLp, toLp, ankleR, ftL, look.boots);
+        Boot(rig, ftRp, toRp, ankleR, ftR, look.boots);
 
         // ---------- arms ----------
-        Arm(m, shLp, uaLp, laLp, hdLp, armR, elbowR, wristR, bShL, bUaL, bLaL, bHdL, look);
-        Arm(m, shRp, uaRp, laRp, hdRp, armR, elbowR, wristR, bShR, bUaR, bLaR, bHdR, look);
-
-        // Which way the man faces, taken from his feet rather than assumed: the toes are
-        // in front of the ankles. The hair and the number both need it.
-        Vector3 forward = (toLp + toRp) * 0.5f - (ftLp + ftRp) * 0.5f;
-        forward.y = 0f;
-        if (forward.sqrMagnitude < 1e-6f) forward = Vector3.forward;
-        forward.Normalize();
+        Arm(rig, side, forward, uaLp, laLp, hdLp, armR, elbowR, wristR, uaL, laL != null ? laL : uaL,
+            hdL != null ? hdL : laL, look);
+        Arm(rig, side, forward, uaRp, laRp, hdRp, armR, elbowR, wristR, uaR, laR != null ? laR : uaR,
+            hdR != null ? hdR : laR, look);
 
         // ---------- head ----------
-        Vector3 up = (chestP - hipsP).normalized;
-        Ball(m, headP, headR, bHead, look.skin, Skin, Vector3.one);
+        Ball(rig, head, headP, headR, Skin, Vector3.one);
         // A cap of hair, squashed and pushed up and back: a sphere the same size as the
         // head would be a helmet over the face.
-        Ball(m, headP + up * headR * 0.34f - forward * headR * 0.10f, headR * 1.02f, bHead, look.hair, Hair,
-             new Vector3(1f, 0.66f, 1f));
-        Ball(m, neckP, headR * 0.42f, bNeck, look.skin, Skin, Vector3.one);
+        Ball(rig, head, headP + up * (headR * 0.30f) - forward * (headR * 0.06f), headR * 1.04f, Hair,
+             new Vector3(1f, 0.70f, 1f));
+        Ball(rig, neck, neckP, headR * 0.46f, Skin, Vector3.one);
 
-        // ---------- the number ----------
-        // On the back, found from the feet rather than assumed: the toes are in front of
-        // the ankles, so the back is the other way. A quad with a digit drawn into a
-        // texture, skinned to the chest so it goes where the shirt goes.
-        Vector3 back = -forward;
-        Vector3 across = Vector3.Cross(up, back).normalized;
-        Vector3 numCentre = Vector3.Lerp(hipsP, chestP, 0.72f) + back * (chestZ * 0.99f);
-        float numW = chestX * 0.62f, numH = numW * 1.25f;
-        Quad(m, numCentre, across, up, numW, numH, bChest, Number, look.numberValue);
+        // ---------- the number, on the back ----------
+        Vector3 numCentre = Vector3.Lerp(hipsP, chestP, 0.70f) + back * (chestZ * 0.94f);
+        Number(rig, spine, numCentre, side, up, back, chestX * 0.60f, look);
 
         // ---------- assemble ----------
-        UnityEngine.Mesh mesh = new UnityEngine.Mesh();
-        mesh.name = "Footballer";
-        mesh.SetVertices(m.v);
-        mesh.SetUVs(0, m.uv);
-        for (int i = 0; i < m.tris.Length; i++)
-        {
-            if (m.tris[i].Count == 0) continue;
-            mesh.SetTriangles(m.tris[i], i);
-        }
-        mesh.boneWeights = m.w.ToArray();
-        mesh.bindposes = new Matrix4x4[m.bones.Count];
-        for (int i = 0; i < m.bones.Count; i++)
-            mesh.bindposes[i] = m.bones[i].worldToLocalMatrix;
-        mesh.RecalculateNormals();
-        mesh.RecalculateBounds();
+        Material[] mats = Materials(look);
+        Transform root = new GameObject("Kit").transform;
+        root.SetParent(modelRoot, false);
 
-        // At the world origin and not parented: with world-space vertices and world-to-local
-        // bind poses, the renderer's own transform plays no part in the deformation, and
-        // leaving it out means there is one less matrix that can be wrong.
-        GameObject go = new GameObject("Kit");
-        SkinnedMeshRenderer smr = go.AddComponent<SkinnedMeshRenderer>();
-        smr.sharedMesh = mesh;
-        smr.bones = m.bones.ToArray();
-        smr.rootBone = hips;
-        smr.sharedMaterials = Materials(look);
-        smr.updateWhenOffscreen = true;
-        smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-        smr.receiveShadows = true;
-        Debug.Log("FOOTBALLER bounds centre=" + smr.bounds.center + " size=" + smr.bounds.size +
-                  " v0=" + m.v[0] + " hips=" + hips.position);
-        Debug.Log("FOOTBALLER verts=" + m.v.Count + " tris=" +
-                  (m.tris[0].Count / 3 + m.tris[1].Count / 3 + m.tris[2].Count / 3 + m.tris[3].Count / 3 +
-                   m.tris[4].Count / 3 + m.tris[5].Count / 3 + m.tris[6].Count / 3 + m.tris[7].Count / 3) +
+        Bounds worldBounds = new Bounds(hipsP, Vector3.zero);
+        bool first = true;
+        int parts = 0, verts = 0;
+
+        for (int pi = 0; pi < rig.order.Count; pi++)
+        {
+            Part part = rig.order[pi];
+            if (part.bone == null || part.Empty() || part.v.Count == 0) continue;
+
+            UnityEngine.Mesh mesh = new UnityEngine.Mesh();
+            mesh.name = "Footballer_" + part.bone.name;
+            mesh.SetVertices(part.v);
+            mesh.SetUVs(0, part.uv);
+            for (int s = 0; s < 8; s++)
+            {
+                if (part.tris[s].Count == 0) continue;
+                mesh.SetTriangles(part.tris[s], s);
+            }
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            GameObject go = new GameObject("P_" + part.bone.name);
+            go.transform.SetParent(part.bone, false);
+            MeshFilter mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            MeshRenderer mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = mats;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            mr.receiveShadows = true;
+            mr.enabled = true;
+
+            if (first) { worldBounds = mr.bounds; first = false; }
+            else worldBounds.Encapsulate(mr.bounds);
+            parts++;
+            verts += part.v.Count;
+        }
+
+        Debug.Log("FOOTBALLER bounds centre=" + worldBounds.center + " size=" + worldBounds.size +
+                  " hips=" + hipsP + " head=" + headP + " facing=" + forward);
+        Debug.Log("FOOTBALLER parts=" + parts + " verts=" + verts +
                   " shoulder=" + shoulderWidth.ToString("F3") + " leg=" + legLen.ToString("F3") +
-                  " number=" + look.numberValue);
-        return smr;
+                  " head=" + headR.ToString("F3") + " number=" + look.numberValue);
+        return root;
     }
 
     // ---------- parts ----------
 
-    static void Torso(Mesh m, Vector3 hips, Vector3 waist, Vector3 chest,
-                      float hx, float hz, float wx, float wz, float cx, float cz,
-                      int bHips, int bSpine, int bChest, Color c)
+    // A stack of rings round one axis, capped at either end: the shirt, and anything else
+    // that is a body rather than a limb.
+    static void Rings(Rig rig, Transform bone, Vector3[] axis, float[] rx, float[] rz,
+                      Vector3 side, Vector3 forward, int sub, bool capTop, bool capBottom)
     {
-        int rings = 3;
-        int[] start = new int[rings + 1];
-        Vector3[] axis = { hips, waist, chest };
-        float[] rx = { hx, wx, cx };
-        float[] rz = { hz, wz, cz };
-        int[] boneOf = { bHips, bSpine, bChest };
-        int count = 0;
+        int rings = axis.Length;
+        int start = rig.Get(bone).v.Count;
         for (int r = 0; r < rings; r++)
-        {
-            start[r] = count;
             for (int i = 0; i < Seg; i++)
             {
                 float a = Mathf.PI * 2f * i / Seg;
-                Vector3 p = axis[r] + new Vector3(Mathf.Cos(a) * rx[r], 0f, Mathf.Sin(a) * rz[r]);
-                m.Vert(p, W(boneOf[r], 1f), Vector2.zero);
-                count++;
+                Vector3 p = axis[r] + side * (Mathf.Cos(a) * rx[r]) + forward * (Mathf.Sin(a) * rz[r]);
+                rig.Vert(bone, p, Vector2.zero);
             }
-        }
-        start[rings] = count;
         for (int r = 0; r < rings - 1; r++)
             for (int i = 0; i < Seg; i++)
             {
-                int a0 = start[r] + i, a1 = start[r] + (i + 1) % Seg;
-                int b0 = start[r + 1] + i, b1 = start[r + 1] + (i + 1) % Seg;
-                m.Tri(Shirt, a0, b0, a1);
-                m.Tri(Shirt, a1, b0, b1);
+                int a0 = start + r * Seg + i, a1 = start + r * Seg + (i + 1) % Seg;
+                int b0 = start + (r + 1) * Seg + i, b1 = start + (r + 1) * Seg + (i + 1) % Seg;
+                rig.Tri(bone, sub, a0, b0, a1);
+                rig.Tri(bone, sub, a1, b0, b1);
             }
-        // cap the top and the bottom so a man is not a tube with holes in him
-        Cap(m, chest, cx, cz, start[rings - 1], true, Shirt, c);
-        Cap(m, hips, hx, hz, start[0], false, Shirt, c);
+        if (capTop) Cap(rig, bone, axis[rings - 1], side, forward, rx[rings - 1], rz[rings - 1],
+                        start + (rings - 1) * Seg, true, sub);
+        if (capBottom) Cap(rig, bone, axis[0], side, forward, rx[0], rz[0], start, false, sub);
     }
 
-    static void ShortsMesh(Mesh m, Vector3 top, Vector3 hem, float tx, float tz, float bx, float bz,
-                       int bHips, int bLegL, int bLegR, Color c)
+    static void Cap(Rig rig, Transform bone, Vector3 centre, Vector3 side, Vector3 forward,
+                    float rx, float rz, int ringStart, bool upCap, int sub)
     {
-        int topStart = m.v.Count;
+        int c = rig.Vert(bone, centre, Vector2.zero);
         for (int i = 0; i < Seg; i++)
         {
-            float a = Mathf.PI * 2f * i / Seg;
-            m.Vert(top + new Vector3(Mathf.Cos(a) * tx, 0f, Mathf.Sin(a) * tz), W(bHips, 1f), Vector2.zero);
+            int a = ringStart + i, b = ringStart + (i + 1) % Seg;
+            if (upCap) rig.Tri(bone, sub, c, a, b);
+            else rig.Tri(bone, sub, c, b, a);
         }
-        int hemStart = m.v.Count;
-        for (int i = 0; i < Seg; i++)
-        {
-            float a = Mathf.PI * 2f * i / Seg;
-            float side = Mathf.Sin(a);
-            int b = side >= 0f ? bLegL : bLegR;
-            BoneWeight bw = W(bLegL, 0.5f);
-            bw = Blend(bHips, 0.55f, b, 0.45f);
-            m.Vert(hem + new Vector3(Mathf.Cos(a) * bx, 0f, side * bz), bw, Vector2.zero);
-        }
-        for (int i = 0; i < Seg; i++)
-        {
-            int a0 = topStart + i, a1 = topStart + (i + 1) % Seg;
-            int b0 = hemStart + i, b1 = hemStart + (i + 1) % Seg;
-            m.Tri(Shorts, a0, b0, a1);
-            m.Tri(Shorts, a1, b0, b1);
-        }
-        Cap(m, top, tx, tz, topStart, true, Shorts, c);
     }
 
-    static void Leg(Mesh m, Vector3 hip, Vector3 knee, Vector3 ankle,
-                    float thighR, float kneeR, float ankleR,
-                    int bUpper, int bLower, int bFoot, Look look)
+    // A tapered tube between two points, elliptical in the man's own frame. Four rings is
+    // enough to hold a taper; the joint it swings on is a ball of its own.
+    static void Tube(Rig rig, Transform bone, Vector3 a, Vector3 b, float ra, float rb,
+                     Vector3 side, Vector3 forward, int sub, float blend,
+                     float za = 1f, float zb = 1f)
     {
-        // thigh: skin from the shorts hem down to the knee
-        Tube(m, Vector3.Lerp(hip, knee, 0.42f), knee, thighR * 0.92f, kneeR, bUpper, bLower, Skin, 0.30f);
-        // sock: knee to ankle, with a turnover band at the top in the trim colour
-        Tube(m, knee, Vector3.Lerp(knee, ankle, 0.86f), kneeR * 1.06f, ankleR * 1.10f, bLower, bFoot, Socks, 0.18f);
-        Tube(m, knee, Vector3.Lerp(knee, ankle, 0.14f), kneeR * 1.14f, kneeR * 1.12f, bLower, bLower, Trim, 0f);
-    }
-
-    static void Boot(Mesh m, Vector3 ankle, Vector3 toe, float ankleR, int bFoot, Color c)
-    {
-        Vector3 dir = (toe - ankle);
-        if (dir.sqrMagnitude < 1e-8f) dir = Vector3.forward;
-        Vector3 mid = ankle + dir * 0.45f;
-        float len = dir.magnitude * 1.15f;
-        Vector3 side = Vector3.Cross(Vector3.up, dir.normalized).normalized;
-        float halfW = ankleR * 1.05f;
-        int start = m.v.Count;
-        Vector3[] corners =
-        {
-            mid - dir.normalized * len * 0.5f - side * halfW,
-            mid - dir.normalized * len * 0.5f + side * halfW,
-            mid + dir.normalized * len * 0.5f + side * halfW,
-            mid + dir.normalized * len * 0.5f - side * halfW
-        };
-        for (int i = 0; i < 4; i++)
-        {
-            m.Vert(corners[i] + Vector3.down * ankleR * 0.85f, W(bFoot, 1f), Vector2.zero);
-            m.Vert(corners[i] + Vector3.up * ankleR * 0.55f, W(bFoot, 1f), Vector2.zero);
-        }
-        // sole: the four bottom corners are every other vertex
-        m.Tri(Boots, start + 0, start + 4, start + 2);
-        m.Tri(Boots, start + 0, start + 6, start + 4);
-        // sides and top
-        for (int i = 0; i < 4; i++)
-        {
-            int a = start + i * 2, b = start + ((i + 1) % 4) * 2;
-            m.Tri(Boots, a, b, a + 1);
-            m.Tri(Boots, a + 1, b, b + 1);
-        }
-        m.Tri(Boots, start + 1, start + 3, start + 5);
-        m.Tri(Boots, start + 5, start + 3, start + 7);
-    }
-
-    static void Arm(Mesh m, Vector3 shoulder, Vector3 upperArm, Vector3 lowerArm, Vector3 hand,
-                    float armR, float elbowR, float wristR,
-                    int bSh, int bUpper, int bLower, int bHand, Look look)
-    {
-        // sleeve: a short shirt sleeve over the top of the arm, then bare arm
-        Tube(m, shoulder, Vector3.Lerp(upperArm, lowerArm, 0.30f), armR * 1.22f, armR * 1.10f, bSh, bUpper, Shirt, 0.25f);
-        Tube(m, Vector3.Lerp(upperArm, lowerArm, 0.28f), lowerArm, armR * 1.02f, elbowR, bUpper, bLower, Skin, 0.22f);
-        Tube(m, lowerArm, hand, elbowR * 0.98f, wristR, bLower, bHand, Skin, 0.25f);
-        Ball(m, hand, wristR * 1.35f, bHand, look.skin, Skin, Vector3.one);
-    }
-
-    static void Band(Mesh m, Vector3 a, Vector3 b, float rx, float rz, int boneA, int boneB, int sub)
-    {
-        Tube(m, a, b, rx, rx, boneA, boneB, sub, 0.5f, rz);
-    }
-
-    // A tube between two points, elliptical cross-section, with the weight shifting from
-    // boneA to boneB over the last stretch so a knee and an elbow bend instead of snapping.
-    static void Tube(Mesh m, Vector3 a, Vector3 b, float ra, float rb, int boneA, int boneB, int sub, float blend, float zScale = 1f)
-    {
-        int rings = 4;
         Vector3 dir = b - a;
         if (dir.sqrMagnitude < 1e-9f) return;
-        Vector3 axis = dir.normalized;
-        Vector3 side = Vector3.Cross(Vector3.up, axis);
-        if (side.sqrMagnitude < 1e-6f) side = Vector3.right;
-        side.Normalize();
-        Vector3 other = Vector3.Cross(axis, side).normalized;
-
-        int start = m.v.Count;
+        int rings = 4;
+        int start = rig.Get(bone).v.Count;
         for (int r = 0; r < rings; r++)
         {
             float u = (float)r / (rings - 1);
             Vector3 centre = Vector3.Lerp(a, b, u);
             float rad = Mathf.Lerp(ra, rb, u);
-            float t = blend > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1f - blend, 1f, u)) * 0.5f : 0f;
-            BoneWeight bw = Blend(boneA, 1f - t, boneB, t);
+            float z = Mathf.Lerp(za, zb, u);
             for (int i = 0; i < Seg; i++)
             {
                 float ang = Mathf.PI * 2f * i / Seg;
-                Vector3 p = centre + side * (Mathf.Cos(ang) * rad) + other * (Mathf.Sin(ang) * rad * zScale);
-                m.Vert(p, bw, Vector2.zero);
+                Vector3 p = centre + side * (Mathf.Cos(ang) * rad) + forward * (Mathf.Sin(ang) * rad * z);
+                rig.Vert(bone, p, Vector2.zero);
             }
         }
         for (int r = 0; r < rings - 1; r++)
@@ -411,15 +346,15 @@ public static class Footballer
             {
                 int a0 = start + r * Seg + i, a1 = start + r * Seg + (i + 1) % Seg;
                 int b0 = start + (r + 1) * Seg + i, b1 = start + (r + 1) * Seg + (i + 1) % Seg;
-                m.Tri(sub, a0, b0, a1);
-                m.Tri(sub, a1, b0, b1);
+                rig.Tri(bone, sub, a0, b0, a1);
+                rig.Tri(bone, sub, a1, b0, b1);
             }
     }
 
-    static void Ball(Mesh m, Vector3 centre, float r, int bone, Color c, int sub, Vector3 squash)
+    static void Ball(Rig rig, Transform bone, Vector3 centre, float r, int sub, Vector3 squash)
     {
         int rings = 7;
-        int start = m.v.Count;
+        int start = rig.Get(bone).v.Count;
         for (int j = 0; j <= rings; j++)
         {
             float phi = Mathf.PI * j / rings;
@@ -430,7 +365,7 @@ public static class Footballer
                     Mathf.Sin(phi) * Mathf.Cos(th) * r * squash.x,
                     Mathf.Cos(phi) * r * squash.y,
                     Mathf.Sin(phi) * Mathf.Sin(th) * r * squash.z);
-                m.Vert(p, W(bone, 1f), Vector2.zero);
+                rig.Vert(bone, p, Vector2.zero);
             }
         }
         for (int j = 0; j < rings; j++)
@@ -438,90 +373,134 @@ public static class Footballer
             {
                 int a0 = start + j * HeadSeg + i, a1 = start + j * HeadSeg + (i + 1) % HeadSeg;
                 int b0 = start + (j + 1) * HeadSeg + i, b1 = start + (j + 1) * HeadSeg + (i + 1) % HeadSeg;
-                m.Tri(sub, a0, b0, a1);
-                m.Tri(sub, a1, b0, b1);
+                rig.Tri(bone, sub, a0, b0, a1);
+                rig.Tri(bone, sub, a1, b0, b1);
             }
     }
 
-    static void Cap(Mesh m, Vector3 centre, float rx, float rz, int ringStart, bool up, int sub, Color c)
+    static void Leg(Rig rig, Vector3 up, Vector3 side, Vector3 forward,
+                    Vector3 hip, Vector3 knee, Vector3 ankle,
+                    float thighR, float kneeR, float ankleR,
+                    Transform bUpper, Transform bLower, Transform bFoot, Look look)
     {
-        int centreIndex = m.Vert(centre, m.w[ringStart], Vector2.zero);
-        for (int i = 0; i < Seg; i++)
+        // The thigh swings on the hip, so the hip ball is on the same bone and covers the
+        // gap the swing opens under the shorts.
+        Ball(rig, bUpper, Vector3.Lerp(hip, knee, 0.06f), thighR * 1.10f, Shorts, Vector3.one);
+        // Skin from under the shorts hem down to the knee.
+        Tube(rig, bUpper, Vector3.Lerp(hip, knee, 0.30f), knee, thighR * 0.96f, kneeR * 0.98f,
+             side, forward, Skin, 1f);
+        // The knee bends on the shin, so the knee ball rides the shin.
+        Ball(rig, bLower, knee, kneeR * 1.06f, Skin, Vector3.one);
+        // Sock: knee to ankle, tapering, with a turnover band at the top in the trim colour.
+        Tube(rig, bLower, knee, Vector3.Lerp(knee, ankle, 0.90f), kneeR * 1.08f, ankleR * 1.12f,
+             side, forward, Socks, 1f);
+        Tube(rig, bLower, knee, Vector3.Lerp(knee, ankle, 0.15f), kneeR * 1.16f, kneeR * 1.14f,
+             side, forward, Trim, 1f);
+        // Ankle ball on the foot, so the boot never shows a gap at the sock.
+        Ball(rig, bFoot, ankle, ankleR * 1.10f, Socks, Vector3.one);
+    }
+
+    static void Boot(Rig rig, Vector3 ankle, Vector3 toe, float ankleR, Transform bone, Color c)
+    {
+        Vector3 dir = toe - ankle;
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 1e-8f) dir = Vector3.forward;
+        dir.Normalize();
+        Vector3 mid = ankle + dir * (ankleR * 1.9f);
+        float halfLen = ankleR * 2.4f;
+        float halfW = ankleR * 1.05f;
+        Vector3 sid = Vector3.Cross(Vector3.up, dir).normalized;
+        int start = rig.Get(bone).v.Count;
+        Vector3[] c4 =
         {
-            int a = ringStart + i, b = ringStart + (i + 1) % Seg;
-            if (up) m.Tri(sub, centreIndex, a, b);
-            else m.Tri(sub, centreIndex, b, a);
+            mid - dir * halfLen - sid * halfW,
+            mid - dir * halfLen + sid * halfW,
+            mid + dir * halfLen + sid * halfW,
+            mid + dir * halfLen - sid * halfW
+        };
+        for (int i = 0; i < 4; i++)
+        {
+            rig.Vert(bone, c4[i] + Vector3.down * (ankleR * 0.95f), Vector2.zero);
+            rig.Vert(bone, c4[i] + Vector3.up * (ankleR * 0.60f), Vector2.zero);
+        }
+        rig.Tri(bone, Boots, start + 0, start + 4, start + 2);
+        rig.Tri(bone, Boots, start + 0, start + 6, start + 4);
+        for (int i = 0; i < 4; i++)
+        {
+            int a = start + i * 2, b = start + ((i + 1) % 4) * 2;
+            rig.Tri(bone, Boots, a, b, a + 1);
+            rig.Tri(bone, Boots, a + 1, b, b + 1);
+        }
+        rig.Tri(bone, Boots, start + 1, start + 3, start + 5);
+        rig.Tri(bone, Boots, start + 5, start + 3, start + 7);
+    }
+
+    static void Arm(Rig rig, Vector3 side, Vector3 forward,
+                    Vector3 upperArm, Vector3 lowerArm, Vector3 hand,
+                    float armR, float elbowR, float wristR,
+                    Transform bUpper, Transform bLower, Transform bHand, Look look)
+    {
+        // The shoulder ball is the shirt's sleeve cap: it rides the upper arm, so the arm
+        // can swing without opening a hole in the shirt.
+        Ball(rig, bUpper, upperArm, armR * 1.30f, Shirt, Vector3.one);
+        // Short sleeve, then bare arm to the elbow.
+        Tube(rig, bUpper, upperArm, Vector3.Lerp(upperArm, lowerArm, 0.34f), armR * 1.20f, armR * 1.08f,
+             side, forward, Shirt, 1f);
+        Tube(rig, bUpper, Vector3.Lerp(upperArm, lowerArm, 0.30f), lowerArm, armR * 1.00f, elbowR * 0.98f,
+             side, forward, Skin, 1f);
+        Ball(rig, bLower, lowerArm, elbowR * 1.06f, Skin, Vector3.one);
+        Tube(rig, bLower, lowerArm, hand, elbowR * 0.96f, wristR, side, forward, Skin, 1f);
+        Ball(rig, bHand, hand, wristR * 1.45f, Skin, Vector3.one);
+    }
+
+    // ---------- the number ----------
+    // Drawn as cells of a five by seven grid laid on the shirt's back, not as a texture:
+    // a lit quad per cell, in the ink colour, on the same bone as the shirt so it never
+    // floats off it.
+    static void Number(Rig rig, Transform bone, Vector3 centre, Vector3 across, Vector3 upv,
+                       Vector3 back, float width, Look look)
+    {
+        string digits = Mathf.Clamp(look.numberValue, 0, 99).ToString();
+        int cellW = 5, cellH = 7;
+        float totalW = digits.Length * cellW + (digits.Length - 1);
+        float cell = width / totalW;
+        float totalH = cellH * cell;
+        Vector3 right = Vector3.Cross(upv, back).normalized;   // so the quad faces back
+        Vector3 top = upv.normalized;
+        float lift = 0.012f;
+
+        for (int d = 0; d < digits.Length; d++)
+        {
+            int g = digits[d] - '0';
+            if (g < 0 || g > 9) continue;
+            string[] rows = Glyphs[g].Split(' ');
+            for (int y = 0; y < cellH; y++)
+            {
+                string row = rows[y];
+                for (int x = 0; x < cellW; x++)
+                {
+                    if (row[x] != '1') continue;
+                    float cx = (d * (cellW + 1) + x + 0.5f) * cell - totalW * cell * 0.5f;
+                    float cy = totalH * 0.5f - (y + 0.5f) * cell;
+                    Vector3 c = centre + right * cx + top * cy + back * lift;
+                    Quad(rig, bone, c, right * (cell * 0.92f), top * (cell * 0.92f), Number);
+                }
+            }
         }
     }
 
-    static void Quad(Mesh m, Vector3 centre, Vector3 across, Vector3 up, float w, float h, int bone, int sub, int digit)
+    static void Quad(Rig rig, Transform bone, Vector3 centre, Vector3 across, Vector3 up, int sub)
     {
-        Vector3 right = across.normalized * (w * 0.5f);
-        Vector3 top = up.normalized * (h * 0.5f);
-        BoneWeight bw = W(bone, 1f);
-        int a = m.Vert(centre - right - top, bw, new Vector2(0f, 0f));
-        int b = m.Vert(centre + right - top, bw, new Vector2(1f, 0f));
-        int c = m.Vert(centre + right + top, bw, new Vector2(1f, 1f));
-        int d = m.Vert(centre - right + top, bw, new Vector2(0f, 1f));
-        m.Tri(sub, a, b, c);
-        m.Tri(sub, a, c, d);
+        Vector3 r = across * 0.5f;
+        Vector3 t = up * 0.5f;
+        int a = rig.Vert(bone, centre - r - t, new Vector2(0f, 0f));
+        int b = rig.Vert(bone, centre + r - t, new Vector2(1f, 0f));
+        int c = rig.Vert(bone, centre + r + t, new Vector2(1f, 1f));
+        int d = rig.Vert(bone, centre - r + t, new Vector2(0f, 1f));
+        rig.Tri(bone, sub, a, b, c);
+        rig.Tri(bone, sub, a, c, d);
     }
 
-    static BoneWeight W(int bone, float weight)
-    {
-        BoneWeight bw = new BoneWeight();
-        bw.boneIndex0 = bone; bw.weight0 = weight;
-        return bw;
-    }
-
-    static BoneWeight Blend(int b0, float w0, int b1, float w1)
-    {
-        BoneWeight bw = new BoneWeight();
-        bw.boneIndex0 = b0; bw.weight0 = w0;
-        bw.boneIndex1 = b1; bw.weight1 = w1;
-        return bw;
-    }
-
-    // ---------- materials ----------
-
-    static Material[] Materials(Look look)
-    {
-        Material[] mats = new Material[8];
-        mats[Shirt] = Mat(look.shirt, 0.10f);
-        mats[Shorts] = Mat(look.shorts, 0.10f);
-        mats[Skin] = Mat(look.skin, 0.22f);
-        mats[Socks] = Mat(look.socks, 0.08f);
-        mats[Boots] = Mat(look.boots, 0.55f);
-        mats[Hair] = Mat(look.hair, 0.30f);
-        mats[Trim] = Mat(look.trim, 0.10f);
-        mats[Number] = NumberMat(look.number, look.numberValue);
-        return mats;
-    }
-
-    static Material Mat(Color c, float gloss)
-    {
-        Shader sh = Shader.Find("Standard");
-        if (sh == null) sh = Shader.Find("Legacy Shaders/Diffuse");
-        if (sh == null) sh = Shader.Find("Sprites/Default");
-        Material m = new Material(sh);
-        m.color = c;
-        if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", gloss);
-        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
-        return m;
-    }
-
-    static Material NumberMat(Color ink, int value)
-    {
-        Shader sh = Shader.Find("Sprites/Default");
-        if (sh == null) sh = Shader.Find("Unlit/Transparent");
-        Material m = new Material(sh);
-        m.mainTexture = DigitTexture(value, ink);
-        m.color = Color.white;
-        return m;
-    }
-
-    // A digit drawn into a texture rather than imported, five by seven like a scoreboard.
-    // Ten patterns, no font, nothing to license.
     static readonly string[] Glyphs =
     {
         "01110 10001 10011 10101 11001 10001 01110", // 0
@@ -536,49 +515,44 @@ public static class Footballer
         "01110 10001 10001 01111 00001 00010 01100"  // 9
     };
 
-    static Texture2D DigitTexture(int value, Color ink)
+    // ---------- materials ----------
+
+    static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
+
+    static Material[] Materials(Look look)
     {
-        int size = 64;
-        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        Color clear = new Color(0f, 0f, 0f, 0f);
-        Color[] px = new Color[size * size];
-        for (int i = 0; i < px.Length; i++) px[i] = clear;
+        Material[] mats = new Material[8];
+        mats[Shirt] = Mat(look.shirt, 0.10f);
+        mats[Shorts] = Mat(look.shorts, 0.10f);
+        mats[Skin] = Mat(look.skin, 0.22f);
+        mats[Socks] = Mat(look.socks, 0.08f);
+        mats[Boots] = Mat(look.boots, 0.55f);
+        mats[Hair] = Mat(look.hair, 0.30f);
+        mats[Trim] = Mat(look.trim, 0.10f);
+        mats[Number] = Mat(look.number, 0.10f);
+        return mats;
+    }
 
-        string digits = Mathf.Clamp(value, 0, 99).ToString();
-        int cellW = 5, cellH = 7;
-        int totalW = digits.Length * cellW + (digits.Length - 1);
-        float scale = Mathf.Min(size * 0.62f / totalW, size * 0.62f / cellH);
-        float originX = (size - totalW * scale) * 0.5f;
-        float originY = (size - cellH * scale) * 0.5f;
+    // The same two-step the rest of the game uses to make a flat colour: the pipeline's
+    // lit shader if the project has one, the built-in one if not, and the colour set on
+    // both properties so neither shader comes out white.
+    static Material Mat(Color c, float gloss)
+    {
+        string key = ColorUtility.ToHtmlStringRGBA(c) + "/" + Mathf.RoundToInt(gloss * 100f);
+        Material m;
+        if (cache.TryGetValue(key, out m) && m != null) return m;
 
-        for (int d = 0; d < digits.Length; d++)
-        {
-            int g = digits[d] - '0';
-            if (g < 0 || g > 9) continue;
-            string[] rows = Glyphs[g].Split(' ');
-            for (int y = 0; y < cellH; y++)
-            {
-                string row = rows[y];
-                for (int x = 0; x < cellW; x++)
-                {
-                    if (row[x] != '1') continue;
-                    int px0 = Mathf.RoundToInt(originX + (d * (cellW + 1) + x) * scale);
-                    int py0 = Mathf.RoundToInt(originY + (cellH - 1 - y) * scale);
-                    int pw = Mathf.CeilToInt(scale);
-                    for (int yy = 0; yy < pw; yy++)
-                        for (int xx = 0; xx < pw; xx++)
-                        {
-                            int fx = px0 + xx, fy = py0 + yy;
-                            if (fx < 0 || fy < 0 || fx >= size || fy >= size) continue;
-                            px[fy * size + fx] = ink;
-                        }
-                }
-            }
-        }
-        t.SetPixels(px);
-        t.filterMode = FilterMode.Bilinear;
-        t.wrapMode = TextureWrapMode.Clamp;
-        t.Apply();
-        return t;
+        Shader sh = Shader.Find("Universal Render Pipeline/Lit");
+        if (sh == null) sh = Shader.Find("Standard");
+        if (sh == null) sh = Shader.Find("Legacy Shaders/Diffuse");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        m = new Material(sh);
+        m.color = c;
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", gloss);
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", gloss);
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+        cache[key] = m;
+        return m;
     }
 }
