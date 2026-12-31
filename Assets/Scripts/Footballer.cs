@@ -163,7 +163,7 @@ public static class Footballer
         // ---------- shorts ----------
         Vector3 shortHem = Vector3.Lerp(ulLp, llLp, 0.42f);
         Vector3 shortHemR = Vector3.Lerp(ulRp, llRp, 0.42f);
-        Shorts(m, hipsP, (shortHem + shortHemR) * 0.5f, hipX * 1.06f, hipZ * 1.02f,
+        ShortsMesh(m, hipsP, (shortHem + shortHemR) * 0.5f, hipX * 1.06f, hipZ * 1.02f,
                hipX * 0.92f, hipZ * 0.95f, bHips, bUlL, bUlR, look.shorts);
 
         // ---------- legs ----------
@@ -280,7 +280,7 @@ public static class Footballer
         Cap(m, hips, hx, hz, start[0], false, Shirt, c);
     }
 
-    static void Shorts(Mesh m, Vector3 top, Vector3 hem, float tx, float tz, float bx, float bz,
+    static void ShortsMesh(Mesh m, Vector3 top, Vector3 hem, float tx, float tz, float bx, float bz,
                        int bHips, int bLegL, int bLegR, Color c)
     {
         int topStart = m.v.Count;
