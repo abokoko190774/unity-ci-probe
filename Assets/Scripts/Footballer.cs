@@ -178,8 +178,8 @@ public static class Footballer
         // inside him and the first dressed portrait was an undressed man with a kit buried
         // in his chest. Measured off that frame at 3.2 m, his shoulders are 0.46 m across
         // and his thigh 0.14 m; these are the numbers that put the kit outside him.
-        const float Girth = 1.45f;      // torso and hips
-        const float Limb = 1.15f;       // thigh, shin, arm
+        const float Girth = 1.78f;      // torso and hips
+        const float Limb = 1.50f;       // thigh, shin, arm
         float chestX = shoulderWidth * 0.50f * Girth;
         float chestZ = chestX * 0.62f;
         float waistX = chestX * 0.74f;
