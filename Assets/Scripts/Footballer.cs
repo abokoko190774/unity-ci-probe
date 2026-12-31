@@ -225,7 +225,7 @@ public static class Footballer
 
         // ---------- the number, on the back ----------
         Vector3 numCentre = Vector3.Lerp(hipsP, chestP, 0.70f) + back * (chestZ * 0.94f);
-        Number(rig, spine, numCentre, side, up, back, chestX * 0.60f, look);
+        BackNumber(rig, spine, numCentre, side, up, back, chestX * 0.60f, look);
 
         // ---------- assemble ----------
         Material[] mats = Materials(look);
@@ -457,7 +457,7 @@ public static class Footballer
     // Drawn as cells of a five by seven grid laid on the shirt's back, not as a texture:
     // a lit quad per cell, in the ink colour, on the same bone as the shirt so it never
     // floats off it.
-    static void Number(Rig rig, Transform bone, Vector3 centre, Vector3 across, Vector3 upv,
+    static void BackNumber(Rig rig, Transform bone, Vector3 centre, Vector3 across, Vector3 upv,
                        Vector3 back, float width, Look look)
     {
         string digits = Mathf.Clamp(look.numberValue, 0, 99).ToString();
