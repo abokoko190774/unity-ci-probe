@@ -184,10 +184,15 @@ public static class Footballer
         // ---------- shirt: one piece on the spine ----------
         // Four rings, hips to shoulders, so the shirt is a shirt and not a barrel: the
         // waist comes in, the chest goes out, and the top ring is the shoulder slope.
-        Vector3 shoulderP = Vector3.Lerp(chestP, neckP, 0.55f);
-        Vector3[] tAxis = { hipsP, Vector3.Lerp(hipsP, chestP, 0.55f), chestP, shoulderP };
-        float[] tX = { hipX * 1.02f, waistX, chestX, chestX * 0.56f };
-        float[] tZ = { hipZ * 1.02f, waistZ, chestZ, chestZ * 0.62f };
+        // Five rings: hips, waist, chest, shoulder line, collar. The shoulder line stays as
+        // wide as the chest, because that is where the arms leave the body - the first
+        // shirt tapered straight from the chest to the neck and left a hole at each
+        // shoulder that a red ball was doing all the work of covering.
+        Vector3 shoulderP = Vector3.Lerp(chestP, neckP, 0.34f);
+        Vector3 collarP = Vector3.Lerp(chestP, neckP, 0.92f);
+        Vector3[] tAxis = { hipsP, Vector3.Lerp(hipsP, chestP, 0.50f), chestP, shoulderP, collarP };
+        float[] tX = { hipX * 1.02f, waistX, chestX, chestX * 0.90f, chestX * 0.34f };
+        float[] tZ = { hipZ * 1.02f, waistZ, chestZ, chestZ * 0.88f, chestZ * 0.40f };
         Rings(rig, spine, tAxis, tX, tZ, side, forward, Shirt, true, true);
         totalVerts += Seg * tAxis.Length;
 
@@ -271,6 +276,8 @@ public static class Footballer
             else worldBounds.Encapsulate(mr.bounds);
             parts++;
             verts += part.v.Count;
+            Debug.Log("FOOTBALLER piece=" + part.bone.name + " c=" + mr.bounds.center +
+                      " s=" + mr.bounds.size);
         }
 
         Debug.Log("FOOTBALLER bounds centre=" + worldBounds.center + " size=" + worldBounds.size +
@@ -460,7 +467,7 @@ public static class Footballer
     {
         // The shoulder ball is the shirt's sleeve cap: it rides the upper arm, so the arm
         // can swing without opening a hole in the shirt.
-        Ball(rig, bUpper, upperArm, armR * 1.30f, Shirt, Vector3.one);
+        Ball(rig, bUpper, upperArm, armR * 1.12f, Shirt, Vector3.one);
         // Short sleeve, then bare arm to the elbow.
         Tube(rig, bUpper, upperArm, Vector3.Lerp(upperArm, lowerArm, 0.34f), armR * 1.20f, armR * 1.08f,
              side, forward, Shirt, 1f);

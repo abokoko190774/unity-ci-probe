@@ -155,9 +155,15 @@ public class RunCam : MonoBehaviour
                   " cam=" + cam.transform.position + " fov=" + cam.fieldOfView.ToString("F1"));
 
         yield return new WaitForSeconds(0.4f);
-        yield return ShootPortrait("portrait_wide", 7.0f, 1.05f, 0.10f);
-        yield return ShootPortrait("portrait_mid", 3.6f, 0.95f, 0.02f);
-        yield return ShootPortrait("portrait_close", 2.0f, 0.85f, -0.05f);
+        // Framed on the middle of the man, not on his head: a lens level with the chest
+        // puts his feet off the bottom of the frame and the kit is judged on the whole of
+        // him. 3.0 m is about the closest a whole man fits at this field of view.
+        // The man's root is the middle of his collider, so a lens lifted half a metre
+        // above it is level with his chest and looks down the middle of him: the whole of
+        // him fits at 3.2 m, and 1.9 m is the close one on his upper body and kit.
+        yield return ShootPortrait("portrait_wide", 7.0f, 0.55f, 0.05f);
+        yield return ShootPortrait("portrait_mid", 3.2f, 0.55f, 0.05f);
+        yield return ShootPortrait("portrait_close", 1.9f, 0.60f, 0.35f);
         Debug.Log("PORTRAIT_DONE dir=" + dir);
         PortraitActive = false;
         Done = true;
