@@ -1243,6 +1243,11 @@ public class GameBootstrap : MonoBehaviour
     void FollowBall(float dt)
     {
         if (cam == null) return;
+        // The CI portrait lens owns the camera while it is framing a man. Without this the
+        // follow put the lens back on the ball between the portrait's frame and its
+        // shutter, and three portrait shots came out as three pictures of the same wide
+        // view with the man twenty-three pixels tall in all of them.
+        if (RunCam.PortraitActive) return;
         if (cornerView > 0)
         {
             // The corner test finishes with two close angles on the pocket. A

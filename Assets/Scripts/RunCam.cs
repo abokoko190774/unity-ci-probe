@@ -27,6 +27,10 @@ public class RunCam : MonoBehaviour
 
     public bool Done { get; private set; }
 
+    // Set while the portrait lens is framing a man, so the match camera's follow leaves
+    // the camera alone. It is off in the shipped game because the extra is never set.
+    public static bool PortraitActive { get; private set; }
+
     public static RunCam Attach(Camera c, PlayerController[] home)
     {
         if (c == null || home == null || home.Length == 0) return null;
@@ -140,9 +144,10 @@ public class RunCam : MonoBehaviour
         // Home 0 is the man the player controls; the DIAG line has called him player=
         // since the first build, and he is the one whose kit the owner is judging.
         if (team.Length > 0) target = team[0];
-        if (target == null) { Debug.Log("PORTRAIT_NO_TARGET"); Done = true; yield break; }
+        if (target == null) { Debug.Log("PORTRAIT_NO_TARGET"); PortraitActive = false; Done = true; yield break; }
         man = target.GetComponent<MixamoPlayer>();
         portraitName = target.name;
+        PortraitActive = true;
 
         // The match lens, before this one takes the camera over: how tall the man is on
         // the screen the owner actually plays on.
@@ -154,6 +159,7 @@ public class RunCam : MonoBehaviour
         yield return ShootPortrait("portrait_mid", 3.6f, 0.95f, 0.02f);
         yield return ShootPortrait("portrait_close", 2.0f, 0.85f, -0.05f);
         Debug.Log("PORTRAIT_DONE dir=" + dir);
+        PortraitActive = false;
         Done = true;
     }
 
