@@ -73,11 +73,18 @@ public static class Footballer
         }
 
         // Authored in world space at build time - the bones are where the man is - and
-        // stored in the bone's own space, which is the space the renderer will draw it in.
+        // stored in the bone's own frame, which is the frame the renderer will draw it in.
+        //
+        // Through the rotation and the position only, never through InverseTransformPoint.
+        // That call carries the bone's scale with it, and a Mixamo rig does not have the
+        // same scale on every bone: the sixteen pieces came out at sixteen different sizes,
+        // a shirt of 0.43 m on a spine whose scale is one, a boot of 0.38 m on a foot whose
+        // scale is not. The piece cancels the bone's scale on its own transform instead, so
+        // a piece is the size it was authored at whatever the bone underneath it is doing.
         public int Vert(Transform b, Vector3 world, Vector2 uv0)
         {
             Part p = Get(b);
-            p.v.Add(b.InverseTransformPoint(world));
+            p.v.Add(Quaternion.Inverse(b.rotation) * (world - b.position));
             p.uv.Add(uv0);
             return p.v.Count - 1;
         }
@@ -264,6 +271,10 @@ public static class Footballer
 
             GameObject go = new GameObject("P_" + part.bone.name);
             go.transform.SetParent(part.bone, false);
+            Vector3 bs = part.bone.lossyScale;
+            go.transform.localScale = new Vector3(bs.x != 0f ? 1f / bs.x : 1f,
+                                                 bs.y != 0f ? 1f / bs.y : 1f,
+                                                 bs.z != 0f ? 1f / bs.z : 1f);
             MeshFilter mf = go.AddComponent<MeshFilter>();
             mf.sharedMesh = mesh;
             MeshRenderer mr = go.AddComponent<MeshRenderer>();
