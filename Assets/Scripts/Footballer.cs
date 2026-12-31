@@ -247,10 +247,18 @@ public static class Footballer
         Material[] mats = Materials(look);
         Transform root = new GameObject("Kit").transform;
         root.SetParent(modelRoot, false);
+        // One root at world scale one: the model is scaled to the man's height, and a piece
+        // that inherited that scale would be a different size on every bone.
+        Vector3 ms = modelRoot.lossyScale;
+        root.localScale = new Vector3(ms.x != 0f ? 1f / ms.x : 1f,
+                                      ms.y != 0f ? 1f / ms.y : 1f,
+                                      ms.z != 0f ? 1f / ms.z : 1f);
 
         Bounds worldBounds = new Bounds(hipsP, Vector3.zero);
         bool first = true;
         int parts = 0, verts = 0;
+        List<Transform> pieceList = new List<Transform>();
+        List<Transform> boneList = new List<Transform>();
 
         for (int pi = 0; pi < rig.order.Count; pi++)
         {
@@ -270,11 +278,12 @@ public static class Footballer
             mesh.RecalculateBounds();
 
             GameObject go = new GameObject("P_" + part.bone.name);
-            go.transform.SetParent(part.bone, false);
-            Vector3 bs = part.bone.lossyScale;
-            go.transform.localScale = new Vector3(bs.x != 0f ? 1f / bs.x : 1f,
-                                                 bs.y != 0f ? 1f / bs.y : 1f,
-                                                 bs.z != 0f ? 1f / bs.z : 1f);
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one;
+            go.transform.position = part.bone.position;
+            go.transform.rotation = part.bone.rotation;
             MeshFilter mf = go.AddComponent<MeshFilter>();
             mf.sharedMesh = mesh;
             MeshRenderer mr = go.AddComponent<MeshRenderer>();
@@ -283,6 +292,9 @@ public static class Footballer
             mr.receiveShadows = true;
             mr.enabled = true;
 
+            pieceList.Add(go.transform);
+            boneList.Add(part.bone);
+
             if (first) { worldBounds = mr.bounds; first = false; }
             else worldBounds.Encapsulate(mr.bounds);
             parts++;
@@ -290,6 +302,9 @@ public static class Footballer
             Debug.Log("FOOTBALLER piece=" + part.bone.name + " c=" + mr.bounds.center +
                       " s=" + mr.bounds.size);
         }
+
+        KitRig kit = root.gameObject.AddComponent<KitRig>();
+        kit.Bind(pieceList.ToArray(), boneList.ToArray());
 
         Debug.Log("FOOTBALLER bounds centre=" + worldBounds.center + " size=" + worldBounds.size +
                   " hips=" + hipsP + " head=" + headP + " facing=" + forward);
