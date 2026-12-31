@@ -245,14 +245,17 @@ public static class Footballer
 
         // ---------- assemble ----------
         Material[] mats = Materials(look);
+        // Under the player, not under the model. The model is scaled to the man's height -
+        // about two fifths - and everything under it inherits that: the pieces came out at
+        // two fifths of their size, which is a torso with no legs under it and a man a
+        // third as tall as the bones driving him. The player root is not scaled, so a piece
+        // under it is the size it was drawn at, and the placement comes from the bones.
+        Transform parent = modelRoot.parent != null ? modelRoot.parent : modelRoot;
         Transform root = new GameObject("Kit").transform;
-        root.SetParent(modelRoot, false);
-        // One root at world scale one: the model is scaled to the man's height, and a piece
-        // that inherited that scale would be a different size on every bone.
-        Vector3 ms = modelRoot.lossyScale;
-        root.localScale = new Vector3(ms.x != 0f ? 1f / ms.x : 1f,
-                                      ms.y != 0f ? 1f / ms.y : 1f,
-                                      ms.z != 0f ? 1f / ms.z : 1f);
+        root.SetParent(parent, false);
+        root.localPosition = Vector3.zero;
+        root.localRotation = Quaternion.identity;
+        root.localScale = Vector3.one;
 
         Bounds worldBounds = new Bounds(hipsP, Vector3.zero);
         bool first = true;
@@ -305,6 +308,9 @@ public static class Footballer
 
         KitRig kit = root.gameObject.AddComponent<KitRig>();
         kit.Bind(pieceList.ToArray(), boneList.ToArray());
+        Debug.Log("FOOTBALLER kitroot scale=" + root.lossyScale + " pieceScale=" +
+                  (pieceList.Count > 0 ? pieceList[0].lossyScale.ToString() : "none") +
+                  " under=" + parent.name + " modelScale=" + modelRoot.lossyScale.x.ToString("F3"));
 
         Debug.Log("FOOTBALLER bounds centre=" + worldBounds.center + " size=" + worldBounds.size +
                   " hips=" + hipsP + " head=" + headP + " facing=" + forward);

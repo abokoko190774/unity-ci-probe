@@ -436,12 +436,19 @@ public class MixamoPlayer : MonoBehaviour
         return t;
     }
 
-    // The body itself. The Mixamo man is a mannequin with kit colours painted on it, and
-    // the owner said so in as many words. This builds a footballer in code - a shirt with
-    // sleeves and a collar, shorts, socks with a turnover, boots, a number on the back, on
-    // a body with a footballer's proportions - and skins it to the same rig, so the run
-    // and the knee fold are untouched. The imported mesh stays in the scene as the rig
-    // that drives it, with its renderers switched off.
+    // The body is the imported man again.
+    //
+    // It was a code-built body for a day: sixteen pieces of geometry assembled in code and
+    // driven from the rig, because the owner's verdict on the mannequin was that it is not
+    // a footballer. That body rendered, and then it rendered at a third of its size with
+    // its legs missing, and a night went on trying to find out why. The mannequin renders,
+    // it has a man's proportions, and its skeleton and clips were never the complaint. So
+    // the body is imported again and the kit is what gets built: sleeves, shorts, socks,
+    // boots and a number, as pieces on this rig, with the man himself underneath them.
+    //
+    // The imported mesh keeps its renderers on. A piece that lands in the wrong place now
+    // lands in the wrong place against a body that is known good, which is the only way to
+    // see it.
     void BuildBody()
     {
         Footballer.Look look = new Footballer.Look();
@@ -460,11 +467,21 @@ public class MixamoPlayer : MonoBehaviour
         look.numberValue = keeper ? 1 : Mathf.Abs(rosterIndex) + 1;
         look.keeper = keeper;
 
+        // The bare body is the first checkpoint, so the kit can be switched off from the
+        // intent: a portrait of the man as the importer made him, and a portrait of him
+        // dressed, out of one installed build.
+        if (!GameBootstrap.IntentFlag("kit"))
+        {
+            for (int i = 0; i < renderers.Length; i++)
+                if (renderers[i] != null) renderers[i].enabled = true;
+            kitRoot = null;
+            Debug.Log("FOOTBALLER bare idx=" + rosterIndex + " renderers=" + renderers.Length +
+                      " modelScale=" + modelRoot.transform.lossyScale.x.ToString("F3"));
+            return;
+        }
+
         Transform kit = Footballer.Build(modelRoot.transform, anim, look, groundY, manHeight);
         if (kit == null) { Debug.Log("FOOTBALLER build_failed idx=" + rosterIndex); return; }
-        // The mannequin stops drawing. Its bones still drive the kit.
-        for (int i = 0; i < renderers.Length; i++)
-            if (renderers[i] != null) renderers[i].enabled = false;
         kitRoot = kit;
         Debug.Log("FOOTBALLER built idx=" + rosterIndex + " keeper=" + keeper +
                   " shirt=#" + ColorUtility.ToHtmlStringRGB(look.shirt) +

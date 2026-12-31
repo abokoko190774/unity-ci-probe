@@ -57,14 +57,14 @@ pull_frame() {
   fi
 }
 
-echo "== install"
+echo "== install (EXTRA=${EXTRA:-none})"
 adb install -r -g "$APK" || { echo "INSTALL_FAILED"; exit 1; }
 ACT=$(adb shell cmd package resolve-activity --brief "$PKG" | tail -1 | tr -d '\r')
 echo "ACT=$ACT"
 
 adb shell am force-stop "$PKG" || true
 sleep 1
-adb shell am start -n "$ACT" --ez portrait true
+adb shell am start -n "$ACT" --ez portrait true ${EXTRA:-}
 echo "== into a match"
 tap $((SW / 2)) $((SH / 2))
 i=0
