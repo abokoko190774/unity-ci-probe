@@ -470,12 +470,12 @@ public class MixamoPlayer : MonoBehaviour
         // The bare body is the first checkpoint, so the kit can be switched off from the
         // intent: a portrait of the man as the importer made him, and a portrait of him
         // dressed, out of one installed build.
-        if (!GameBootstrap.IntentFlag("kit"))
+        if (GameBootstrap.IntentFlag("bare"))
         {
             for (int i = 0; i < renderers.Length; i++)
                 if (renderers[i] != null) renderers[i].enabled = true;
             kitRoot = null;
-            Debug.Log("FOOTBALLER bare idx=" + rosterIndex + " renderers=" + renderers.Length +
+            Debug.Log("BODY bare idx=" + rosterIndex + " renderers=" + renderers.Length +
                       " modelScale=" + modelRoot.transform.lossyScale.x.ToString("F3"));
             return;
         }
