@@ -158,7 +158,7 @@ public static class Footballer
 
         // Collar: a short band round the neck in the trim colour, so the shirt reads as a
         // shirt rather than as a painted chest.
-        Band(m, chestP, neckP, chestX * 0.42f, chestZ * 0.52f, bChest, bNeck, look.trim, Trim);
+        Band(m, chestP, neckP, chestX * 0.42f, chestZ * 0.52f, bChest, bNeck, Trim);
 
         // ---------- shorts ----------
         Vector3 shortHem = Vector3.Lerp(ulLp, llLp, 0.42f);
@@ -366,16 +366,15 @@ public static class Footballer
         Ball(m, hand, wristR * 1.35f, bHand, look.skin, Skin, Vector3.one);
     }
 
-    static void Band(Mesh m, Vector3 a, Vector3 b, float rx, float rz, int boneA, int boneB, Color c, int sub)
+    static void Band(Mesh m, Vector3 a, Vector3 b, float rx, float rz, int boneA, int boneB, int sub)
     {
-        Tube(m, a, b, rx, rx, boneA, boneB, c, 0.5f, rz, sub);
+        Tube(m, a, b, rx, rx, boneA, boneB, sub, 0.5f, rz);
     }
 
     // A tube between two points, elliptical cross-section, with the weight shifting from
     // boneA to boneB over the last stretch so a knee and an elbow bend instead of snapping.
-    static void Tube(Mesh m, Vector3 a, Vector3 b, float ra, float rb, int boneA, int boneB, Color c, float blend, float zScale = 1f, int sub = -1)
+    static void Tube(Mesh m, Vector3 a, Vector3 b, float ra, float rb, int boneA, int boneB, int sub, float blend, float zScale = 1f)
     {
-        if (sub < 0) sub = Skin;
         int rings = 4;
         Vector3 dir = b - a;
         if (dir.sqrMagnitude < 1e-9f) return;

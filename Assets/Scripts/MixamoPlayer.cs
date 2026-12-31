@@ -443,7 +443,7 @@ public class MixamoPlayer : MonoBehaviour
         look.numberValue = keeper ? 1 : Mathf.Abs(rosterIndex) + 1;
         look.keeper = keeper;
 
-        SkinnedMeshRenderer kit = Footballer.Build(modelRoot, anim, look);
+        SkinnedMeshRenderer kit = Footballer.Build(modelRoot.transform, anim, look);
         if (kit == null) { Debug.Log("FOOTBALLER build_failed idx=" + rosterIndex); return; }
         // The mannequin stops drawing. Its bones still drive the kit.
         for (int i = 0; i < renderers.Length; i++)
