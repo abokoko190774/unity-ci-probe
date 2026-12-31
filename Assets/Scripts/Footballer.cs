@@ -172,18 +172,26 @@ public static class Footballer
 
         // A footballer, not a mannequin: shoulders half again the width of the waist, and
         // the head small against the shoulders.
-        float chestX = shoulderWidth * 0.50f;
+        //
+        // Sized off the bones and then widened, because the body under the kit is the
+        // imported man and he has flesh on him: pieces built to the bone distances sat
+        // inside him and the first dressed portrait was an undressed man with a kit buried
+        // in his chest. Measured off that frame at 3.2 m, his shoulders are 0.46 m across
+        // and his thigh 0.14 m; these are the numbers that put the kit outside him.
+        const float Girth = 1.45f;      // torso and hips
+        const float Limb = 1.15f;       // thigh, shin, arm
+        float chestX = shoulderWidth * 0.50f * Girth;
         float chestZ = chestX * 0.62f;
         float waistX = chestX * 0.74f;
         float waistZ = chestZ * 0.86f;
         float hipX = chestX * 0.80f;
         float hipZ = chestZ * 0.92f;
-        float thighR = legLen * 0.088f;
-        float kneeR = legLen * 0.062f;
-        float ankleR = legLen * 0.042f;
-        float armR = armLen * 0.075f;
-        float elbowR = armLen * 0.062f;
-        float wristR = armLen * 0.042f;
+        float thighR = legLen * 0.088f * Limb;
+        float kneeR = legLen * 0.062f * Limb;
+        float ankleR = legLen * 0.042f * Limb;
+        float armR = armLen * 0.075f * Limb;
+        float elbowR = armLen * 0.062f * Limb;
+        float wristR = armLen * 0.042f * Limb;
 
         Rig rig = new Rig();
         int totalVerts = 0;
@@ -240,7 +248,7 @@ public static class Footballer
         Ball(rig, neck, neckP, headR * 0.42f, Skin, Vector3.one);
 
         // ---------- the number, on the back ----------
-        Vector3 numCentre = Vector3.Lerp(hipsP, chestP, 0.70f) + back * (chestZ * 0.94f);
+        Vector3 numCentre = Vector3.Lerp(hipsP, chestP, 0.70f) + back * (chestZ * 1.04f);
         BackNumber(rig, spine, numCentre, side, up, back, chestX * 0.60f, look);
 
         // ---------- assemble ----------
@@ -524,7 +532,7 @@ public static class Footballer
         float totalH = cellH * cell;
         Vector3 right = Vector3.Cross(upv, back).normalized;   // so the quad faces back
         Vector3 top = upv.normalized;
-        float lift = 0.012f;
+        float lift = 0.006f;
 
         for (int d = 0; d < digits.Length; d++)
         {
