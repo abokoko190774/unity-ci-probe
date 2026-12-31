@@ -122,8 +122,11 @@ public static class Footballer
         Vector3 toLp = toL != null ? P(toL) : ftLp + (ftLp - llLp) * 0.6f;
         Vector3 toRp = toR != null ? P(toR) : ftRp + (ftRp - llRp) * 0.6f;
 
-        float shoulderWidth = Vector3.Distance(shLp, shRp);
-        if (shoulderWidth < 1e-5f) shoulderWidth = Vector3.Distance(uaLp, uaRp);
+        // Across the two upper-arm heads, not the two clavicles: a Mixamo shoulder bone
+        // starts near the spine, so the clavicle distance is a quarter of a metre and the
+        // first torso came out narrower than the man's head.
+        float shoulderWidth = Vector3.Distance(uaLp, uaRp);
+        if (shoulderWidth < 1e-5f) shoulderWidth = Vector3.Distance(shLp, shRp);
         float legLen = Vector3.Distance(ulLp, ftLp);
         float armLen = Vector3.Distance(uaLp, hdLp);
         float torsoLen = Vector3.Distance(hipsP, chestP);
