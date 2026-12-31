@@ -101,6 +101,11 @@ public class MixamoPlayer : MonoBehaviour
     // straight who has his head out past his hips is falling over, and at match distance
     // that is indistinguishable from a wide stride.
     Transform headBone, hipsBone;
+
+    // Read by the CI portrait lens: a man's height on the screen is measured from his head
+    // bone to his toe, not estimated from a picture.
+    public Transform HeadBone { get { return headBone; } }
+    public Transform ToeBone { get { return toeR != null ? toeR : toeL; } }
     Transform handR, lowerArmR;
     // The shoulders. Turning them against the legs is the loudest cue a run has at match
     // distance: without it the torso stays square to the camera however hard the legs work.
@@ -122,6 +127,8 @@ public class MixamoPlayer : MonoBehaviour
     Vector3 lastProbePos;
     Renderer[] renderers;
     Transform kitRoot;
+    float groundY;
+    float manHeight = 1.8f;
     // The shootout dive. The graph writes every bone before LateUpdate, so a pose set there
     // is the last word on the frame; set in Update it would be overwritten before the
     // picture is drawn. Nothing here touches the body or the collider: the save is still
@@ -167,6 +174,16 @@ public class MixamoPlayer : MonoBehaviour
         float feetWorldY = transform.position.y + (b.min.y - transform.position.y) * scale;
         model.transform.localPosition = new Vector3(0f, -feetWorldY, 0f);
         modelRestLocalPos = model.transform.localPosition;
+        // Where the imported man's own feet are, so the kit stands on the same grass he
+        // does, and how tall he is, so the kit is not a smaller man inside his collider.
+        float gmin = float.MaxValue, gmax = float.MinValue;
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            if (renderers[i] == null) continue;
+            gmin = Mathf.Min(gmin, renderers[i].bounds.min.y);
+            gmax = Mathf.Max(gmax, renderers[i].bounds.max.y);
+        }
+        if (gmin < float.MaxValue && gmax > float.MinValue) { groundY = gmin; manHeight = Mathf.Max(0.5f, gmax - gmin); }
         Debug.Log("MODEL_FIT height=" + height.ToString("F2") + " scale=" + scale.ToString("F2") +
                   " feet=" + feetWorldY.ToString("F2"));
 
@@ -443,7 +460,7 @@ public class MixamoPlayer : MonoBehaviour
         look.numberValue = keeper ? 1 : Mathf.Abs(rosterIndex) + 1;
         look.keeper = keeper;
 
-        Transform kit = Footballer.Build(modelRoot.transform, anim, look);
+        Transform kit = Footballer.Build(modelRoot.transform, anim, look, groundY, manHeight);
         if (kit == null) { Debug.Log("FOOTBALLER build_failed idx=" + rosterIndex); return; }
         // The mannequin stops drawing. Its bones still drive the kit.
         for (int i = 0; i < renderers.Length; i++)

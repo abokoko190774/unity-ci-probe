@@ -2129,6 +2129,11 @@ public class GameBootstrap : MonoBehaviour
         // the shutter; nothing else in the game changes, and the shipped game never sets
         // the extra.
         if (IntentFlag("runcam")) RunCam.Attach(cam, home);
+        // A CI lens, gated on the intent extra "portrait": the whole man, side on, from a
+        // measured distance, with his height in pixels printed beside the frame. The run
+        // lens sits 4.2 m off and catches him mid-stride; that is the stride's picture,
+        // not the kit's, and the owner judges a model at both distances.
+        if (IntentFlag("portrait")) RunCam.AttachPortrait(cam, home);
         // The floor colour is judged by a number, not by an opinion about a frame.
         StartCoroutine(PitchProbe());
     }

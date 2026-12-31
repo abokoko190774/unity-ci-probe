@@ -22,6 +22,8 @@ public class RunCam : MonoBehaviour
     string dir;
     Vector3 side = Vector3.forward;
     int shots;
+    bool portrait;
+    string portraitName = "";
 
     public bool Done { get; private set; }
 
@@ -35,13 +37,27 @@ public class RunCam : MonoBehaviour
         return r;
     }
 
+    // The kit's lens: one man, side on, the whole of him in frame, from a distance the log
+    // prints so the picture cannot be argued about. Two frames - a match-distance man for
+    // scale and a close one for the kit - and the man's height in pixels measured off the
+    // camera rather than guessed from the picture.
+    public static RunCam AttachPortrait(Camera c, PlayerController[] home)
+    {
+        RunCam r = Attach(c, home);
+        if (r == null) return null;
+        r.portrait = true;
+        return r;
+    }
+
     void Start()
     {
         dir = Path.Combine(Application.persistentDataPath, "runframes");
         try { Directory.CreateDirectory(dir); }
         catch (System.Exception e) { Debug.Log("RUNCAM_DIR_FAILED " + e.GetType().Name); }
-        Debug.Log("RUNCAM_START dir=" + dir + " men=" + (team != null ? team.Length : 0));
-        StartCoroutine(Run());
+        Debug.Log("RUNCAM_START dir=" + dir + " men=" + (team != null ? team.Length : 0) +
+                  " portrait=" + portrait);
+        if (portrait) StartCoroutine(Portrait());
+        else StartCoroutine(Run());
     }
 
     IEnumerator Run()
@@ -115,6 +131,82 @@ public class RunCam : MonoBehaviour
         Debug.Log("RUNCAM_NO_BURST dir=" + dir);
     }
 
+    // ---------- portrait ----------
+    // The controlled man, standing where the kickoff put him, photographed from two
+    // distances. Nothing is posed: the frame is whatever the game is doing.
+    IEnumerator Portrait()
+    {
+        yield return new WaitForSeconds(1.0f);
+        // Home 0 is the man the player controls; the DIAG line has called him player=
+        // since the first build, and he is the one whose kit the owner is judging.
+        if (team.Length > 0) target = team[0];
+        if (target == null) { Debug.Log("PORTRAIT_NO_TARGET"); Done = true; yield break; }
+        man = target.GetComponent<MixamoPlayer>();
+        portraitName = target.name;
+
+        // The match lens, before this one takes the camera over: how tall the man is on
+        // the screen the owner actually plays on.
+        Debug.Log("PORTRAIT_MATCHPX who=" + portraitName + " px=" + ManPx(cam) +
+                  " cam=" + cam.transform.position + " fov=" + cam.fieldOfView.ToString("F1"));
+
+        yield return new WaitForSeconds(0.4f);
+        yield return ShootPortrait("portrait_wide", 7.0f, 1.05f, 0.10f);
+        yield return ShootPortrait("portrait_mid", 3.6f, 0.95f, 0.02f);
+        yield return ShootPortrait("portrait_close", 2.0f, 0.85f, -0.05f);
+        Debug.Log("PORTRAIT_DONE dir=" + dir);
+        Done = true;
+    }
+
+    IEnumerator ShootPortrait(string name, float dist, float height, float lookLift)
+    {
+        Vector3 root = target.transform.position;
+        Vector3 fwd = target.transform.forward;
+        Vector3 perp = new Vector3(-fwd.z, 0f, fwd.x).normalized;
+        if (perp.z < 0f) perp = -perp;
+        cam.transform.position = root + perp * dist + new Vector3(0f, height, 0f);
+        cam.transform.LookAt(root + new Vector3(0f, height + lookLift, 0f));
+        cam.transform.rotation = Quaternion.LookRotation(
+            (root + new Vector3(0f, height + lookLift, 0f)) - cam.transform.position, Vector3.up);
+        yield return new WaitForEndOfFrame();
+        yield return new WaitForEndOfFrame();
+        Debug.Log("PORTRAIT_SHOT name=" + name + " who=" + portraitName +
+                  " dist=" + dist.ToString("F2") + " cam=" + cam.transform.position +
+                  " px=" + ManPx(cam));
+        Shot(name);
+    }
+
+    // The man's height on the screen in pixels, from the head bone to the lowest toe, off
+    // the camera that is drawing him. A number, not an impression of a frame.
+    int ManPx(Camera c)
+    {
+        if (c == null || man == null) return -1;
+        Transform head = man.HeadBone;
+        Transform toe = man.ToeBone;
+        if (head == null || toe == null) return -1;
+        Vector3 a = c.WorldToScreenPoint(head.position);
+        Vector3 b = c.WorldToScreenPoint(toe.position);
+        if (a.z <= 0f || b.z <= 0f) return -1;
+        return Mathf.RoundToInt(Mathf.Abs(a.y - b.y));
+    }
+
+    void Shot(string name)
+    {
+        Texture2D t = null;
+        try { t = ScreenCapture.CaptureScreenshotAsTexture(); }
+        catch (System.Exception e) { Debug.Log("PORTRAIT_SHOT failed " + e.GetType().Name); return; }
+        if (t == null) { Debug.Log("PORTRAIT_SHOT null"); return; }
+        string path = Path.Combine(dir, name + ".png");
+        try
+        {
+            byte[] png = t.EncodeToPNG();
+            File.WriteAllBytes(path, png);
+            shots++;
+            Debug.Log("PORTRAIT_FRAME name=" + name + " bytes=" + png.Length + " path=" + path);
+        }
+        catch (System.Exception e) { Debug.Log("PORTRAIT_SHOT write_failed " + e.GetType().Name); }
+        Destroy(t);
+    }
+
     void Shoot(int i)
     {
         Texture2D t = null;
@@ -142,7 +234,7 @@ public class RunCam : MonoBehaviour
 
     void LateUpdate()
     {
-        if (Done || target == null || cam == null) return;
+        if (Done || target == null || cam == null || portrait) return;
         Vector3 v = Rb.GetVelocity(target.GetComponent<Rigidbody>());
         Vector3 flat = new Vector3(v.x, 0f, v.z);
         if (flat.magnitude > 0.6f)

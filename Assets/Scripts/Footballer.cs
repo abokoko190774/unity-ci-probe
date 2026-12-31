@@ -91,7 +91,7 @@ public static class Footballer
         }
     }
 
-    public static Transform Build(Transform modelRoot, Animator anim, Look look)
+    public static Transform Build(Transform modelRoot, Animator anim, Look look, float groundY, float manHeight)
     {
         if (modelRoot == null || anim == null || !anim.isHuman) return null;
 
@@ -143,7 +143,11 @@ public static class Footballer
         if (shoulderWidth < 1e-5f) shoulderWidth = Vector3.Distance(P(shL), P(shR));
         float legLen = Vector3.Distance(ulLp, ftLp);
         float armLen = Vector3.Distance(uaLp, hdLp);
-        float headR = Mathf.Max(Vector3.Distance(headP, neckP) * 0.92f, shoulderWidth * 0.20f);
+        // The head bone sits at the top of the neck, so the skull is above it: a ball on the
+        // bone with the head's radius is a chin, and the first one came out the size of a
+        // fist. Sized from the shoulders and lifted onto the bone.
+        float headR = Mathf.Max(shoulderWidth * 0.40f, Vector3.Distance(headP, neckP) * 1.15f);
+        Vector3 headC = headP + (chestP - hipsP).normalized * (headR * 0.85f);
 
         // Which way the man faces, taken from his feet rather than assumed: the toes are
         // in front of the ankles. Every ring below is drawn in this frame, so a man facing
@@ -206,8 +210,8 @@ public static class Footballer
         Leg(rig, up, side, forward, ulRp, llRp, ftRp, thighR, kneeR, ankleR, ulR, llR, ftR, look);
 
         // ---------- boots ----------
-        Boot(rig, ftLp, toLp, ankleR, ftL, look.boots);
-        Boot(rig, ftRp, toRp, ankleR, ftR, look.boots);
+        Boot(rig, ftLp, toLp, ankleR, ftL, look.boots, groundY);
+        Boot(rig, ftRp, toRp, ankleR, ftR, look.boots, groundY);
 
         // ---------- arms ----------
         Arm(rig, side, forward, uaLp, laLp, hdLp, armR, elbowR, wristR, uaL, laL != null ? laL : uaL,
@@ -216,12 +220,12 @@ public static class Footballer
             hdR != null ? hdR : laR, look);
 
         // ---------- head ----------
-        Ball(rig, head, headP, headR, Skin, Vector3.one);
+        Ball(rig, head, headC, headR, Skin, Vector3.one);
         // A cap of hair, squashed and pushed up and back: a sphere the same size as the
         // head would be a helmet over the face.
-        Ball(rig, head, headP + up * (headR * 0.30f) - forward * (headR * 0.06f), headR * 1.04f, Hair,
-             new Vector3(1f, 0.70f, 1f));
-        Ball(rig, neck, neckP, headR * 0.46f, Skin, Vector3.one);
+        Ball(rig, head, headC + up * (headR * 0.26f) - forward * (headR * 0.06f), headR * 1.04f, Hair,
+             new Vector3(1f, 0.72f, 1f));
+        Ball(rig, neck, neckP, headR * 0.42f, Skin, Vector3.one);
 
         // ---------- the number, on the back ----------
         Vector3 numCentre = Vector3.Lerp(hipsP, chestP, 0.70f) + back * (chestZ * 0.94f);
@@ -273,7 +277,8 @@ public static class Footballer
                   " hips=" + hipsP + " head=" + headP + " facing=" + forward);
         Debug.Log("FOOTBALLER parts=" + parts + " verts=" + verts +
                   " shoulder=" + shoulderWidth.ToString("F3") + " leg=" + legLen.ToString("F3") +
-                  " head=" + headR.ToString("F3") + " number=" + look.numberValue);
+                  " head=" + headR.ToString("F3") + " number=" + look.numberValue +
+                  " ground=" + groundY.ToString("F2") + " manH=" + manHeight.ToString("F2"));
         return root;
     }
 
@@ -400,16 +405,21 @@ public static class Footballer
         Ball(rig, bFoot, ankle, ankleR * 1.10f, Socks, Vector3.one);
     }
 
-    static void Boot(Rig rig, Vector3 ankle, Vector3 toe, float ankleR, Transform bone, Color c)
+    static void Boot(Rig rig, Vector3 ankle, Vector3 toe, float ankleR, Transform bone, Color c, float groundY)
     {
+        // A boot is a shoe: it stands on the grass, whatever height the ankle bone is at.
+        // Built from the ground up rather than from the ankle down, so no man floats.
         Vector3 dir = toe - ankle;
         dir.y = 0f;
         if (dir.sqrMagnitude < 1e-8f) dir = Vector3.forward;
         dir.Normalize();
-        Vector3 mid = ankle + dir * (ankleR * 1.9f);
-        float halfLen = ankleR * 2.4f;
-        float halfW = ankleR * 1.05f;
         Vector3 sid = Vector3.Cross(Vector3.up, dir).normalized;
+        float sole = groundY + 0.004f;
+        float top = Mathf.Max(sole + ankleR * 1.2f, ankle.y + ankleR * 0.55f);
+        float heel = ankleR * 0.95f;
+        float halfLen = ankleR * 2.3f;
+        float halfW = ankleR * 1.10f;
+        Vector3 mid = ankle + dir * (ankleR * 1.75f);
         int start = rig.Get(bone).v.Count;
         Vector3[] c4 =
         {
@@ -420,8 +430,8 @@ public static class Footballer
         };
         for (int i = 0; i < 4; i++)
         {
-            rig.Vert(bone, c4[i] + Vector3.down * (ankleR * 0.95f), Vector2.zero);
-            rig.Vert(bone, c4[i] + Vector3.up * (ankleR * 0.60f), Vector2.zero);
+            rig.Vert(bone, new Vector3(c4[i].x, sole, c4[i].z), Vector2.zero);
+            rig.Vert(bone, new Vector3(c4[i].x, top, c4[i].z), Vector2.zero);
         }
         rig.Tri(bone, Boots, start + 0, start + 4, start + 2);
         rig.Tri(bone, Boots, start + 0, start + 6, start + 4);
@@ -433,6 +443,14 @@ public static class Footballer
         }
         rig.Tri(bone, Boots, start + 1, start + 3, start + 5);
         rig.Tri(bone, Boots, start + 5, start + 3, start + 7);
+        // The heel, so the shoe has a back to it rather than being a box round the ankle.
+        rig.Vert(bone, new Vector3(ankle.x, sole, ankle.z) - dir * heel, Vector2.zero);
+        rig.Vert(bone, new Vector3(ankle.x, top, ankle.z) - dir * heel, Vector2.zero);
+        int h0 = start + 8, h1 = start + 9;
+        rig.Tri(bone, Boots, h0, h1, start + 0);
+        rig.Tri(bone, Boots, h1, start + 4, start + 0);
+        rig.Tri(bone, Boots, h0, start + 2, h1);
+        rig.Tri(bone, Boots, h1, start + 2, start + 6);
     }
 
     static void Arm(Rig rig, Vector3 side, Vector3 forward,

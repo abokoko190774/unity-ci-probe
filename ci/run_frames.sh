@@ -176,4 +176,4 @@ pull_frame run_3.png
 FRAMES=$(grep -c "RUNCAM_FRAME" "$LCF" 2>/dev/null || echo 0)
 OK=$(ls frames/run_0.png frames/run_1.png frames/run_2.png frames/run_3.png 2>/dev/null | wc -l)
 echo "RUNFRAMES_LOGGED=$FRAMES RUNFRAMES_PULLED=$OK"
-if [ "$OK" -eq 3 ]; then echo "RUNFRAMES_PASSED"; else echo "RUNFRAMES_FAILED"; exit 1; fi
+if [ "$OK" -eq 4 ]; then echo "RUNFRAMES_PASSED"; else echo "RUNFRAMES_FAILED"; exit 1; fi
