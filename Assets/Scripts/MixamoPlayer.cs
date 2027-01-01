@@ -480,9 +480,13 @@ public class MixamoPlayer : MonoBehaviour
             return;
         }
 
-        Transform kit = Footballer.Build(modelRoot.transform, anim, look, groundY, manHeight);
-        if (kit == null) { Debug.Log("FOOTBALLER build_failed idx=" + rosterIndex); return; }
-        kitRoot = kit;
+        // No kit geometry. The imported man already wears a shirt and shorts and they are
+        // already the team's colours - that is what BuildMaterials did before any of this -
+        // so the only things missing from a footballer are the two the body does not have:
+        // socks, and a number on the back. Both are added here and nothing else is built.
+        Socks(look.socks);
+        NumberDecal(look.numberValue, look.number);
+        kitRoot = null;
         Debug.Log("FOOTBALLER built idx=" + rosterIndex + " keeper=" + keeper +
                   " shirt=#" + ColorUtility.ToHtmlStringRGB(look.shirt) +
                   " number=" + look.numberValue);
@@ -511,6 +515,128 @@ public class MixamoPlayer : MonoBehaviour
         if (mr == null) return;
         MeshFilter mf = mr.GetComponent<MeshFilter>();
         BuildMaterials(mf != null ? mf.sharedMesh : null, mr);
+    }
+
+    // ---------- socks ----------
+    // The one piece the imported body does not have. Sized from the man's own height, not
+    // from the knee-to-ankle distance: that distance measured 11 cm on a 1.8 m player in an
+    // earlier pass, which put a 9 cm sock at his ankle and made the whole thing invisible.
+    // A sock is a fifth of a man and a little wider than his calf.
+    void Socks(Color sockColour)
+    {
+        if (anim == null) return;
+        Transform kneeL = anim.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+        Transform kneeR = anim.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+        Transform footL = anim.GetBoneTransform(HumanBodyBones.LeftFoot);
+        Transform footR = anim.GetBoneTransform(HumanBodyBones.RightFoot);
+        float height = manHeight > 0.5f ? manHeight : 1.75f;
+        Material sock = SockMat(sockColour, 0.10f);
+        Material band = SockMat(Hex("#f2ebdd"), 0.10f);
+        int made = 0;
+        if (SockLeg(kneeL, footL, sock, band, height)) made++;
+        if (SockLeg(kneeR, footR, sock, band, height)) made++;
+        Debug.Log("SOCKS built=" + made + " h=" + height.ToString("F2") +
+                  " colour=#" + ColorUtility.ToHtmlStringRGB(sockColour));
+    }
+
+    bool SockLeg(Transform knee, Transform foot, Material sock, Material band, float height)
+    {
+        if (knee == null || foot == null) return false;
+        float sockLen = height * 0.24f;
+        float radius = height * 0.034f;
+        Vector3 up = knee.position - foot.position;
+        if (up.sqrMagnitude < 0.0001f) up = Vector3.up;
+        up.Normalize();
+        // Anchored at the ankle and rising up the leg, so it starts inside the boot and
+        // stops below the knee where the joint bends.
+        Vector3 bottom = foot.position + up * (height * 0.035f);
+        Vector3 top = bottom + up * sockLen;
+        Vector3 mid = (bottom + top) * 0.5f;
+        Quaternion rot = Quaternion.FromToRotation(Vector3.up, up);
+        Vector3 ps = knee.lossyScale;
+
+        GameObject tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        tube.name = "Sock";
+        Collider c = tube.GetComponent<Collider>();
+        if (c != null) Destroy(c);
+        tube.transform.SetParent(knee, true);
+        tube.transform.position = mid;
+        tube.transform.rotation = rot;
+        tube.transform.localScale = new Vector3(radius * 2f / Mathf.Max(0.0001f, ps.x),
+                                               sockLen * 0.5f / Mathf.Max(0.0001f, ps.y),
+                                               radius * 2f / Mathf.Max(0.0001f, ps.z));
+        Renderer tr = tube.GetComponent<Renderer>();
+        if (tr != null) { tr.sharedMaterial = sock; tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
+
+        float bandLen = sockLen * 0.20f;
+        GameObject turn = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        turn.name = "SockBand";
+        Collider bc = turn.GetComponent<Collider>();
+        if (bc != null) Destroy(bc);
+        turn.transform.SetParent(knee, true);
+        turn.transform.position = top - up * (bandLen * 0.5f);
+        turn.transform.rotation = rot;
+        turn.transform.localScale = new Vector3(radius * 2.10f / Mathf.Max(0.0001f, ps.x),
+                                                bandLen * 0.5f / Mathf.Max(0.0001f, ps.y),
+                                                radius * 2.10f / Mathf.Max(0.0001f, ps.z));
+        Renderer br = turn.GetComponent<Renderer>();
+        if (br != null) { br.sharedMaterial = band; br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
+        return true;
+    }
+
+    Material SockMat(Color c, float gloss)
+    {
+        Shader sh = Shader.Find("Standard");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        Material m = new Material(sh);
+        m.color = c;
+        if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", gloss);
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+        return m;
+    }
+
+    // ---------- the number ----------
+    // A digit drawn into a texture and laid on the back of the shirt, a centimetre off it,
+    // so it is a print on the shirt rather than a piece of geometry floating behind him.
+    void NumberDecal(int value, Color ink)
+    {
+        if (spineBone == null || modelRoot == null) { Debug.Log("NUMBER no_spine"); return; }
+        GameObject go = new GameObject("Number");
+        MeshFilter mf = go.AddComponent<MeshFilter>();
+        MeshRenderer mr = go.AddComponent<MeshRenderer>();
+        Mesh m = new Mesh();
+        m.vertices = new[]
+        {
+            new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f),
+            new Vector3(0.5f, 0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f)
+        };
+        m.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f) };
+        m.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+        m.RecalculateNormals();
+        mf.sharedMesh = m;
+
+        Shader sh = Shader.Find("Sprites/Default");
+        if (sh == null) sh = Shader.Find("Unlit/Transparent");
+        Material mat = new Material(sh);
+        mat.mainTexture = Footballer.DigitTexture(value, ink);
+        mr.sharedMaterial = mat;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        Transform spine = spineBone;
+        Vector3 back = -modelRoot.transform.forward;
+        back.y = 0f;
+        if (back.sqrMagnitude < 1e-4f) back = Vector3.back;
+        back.Normalize();
+        go.transform.SetParent(spine, true);
+        go.transform.position = spine.position + back * 0.17f + Vector3.up * 0.10f;
+        go.transform.rotation = Quaternion.LookRotation(back, Vector3.up);
+        Vector3 ps = spine.lossyScale;
+        float w = 0.20f, h = 0.24f;
+        go.transform.localScale = new Vector3(w / Mathf.Max(0.0001f, ps.x),
+                                              h / Mathf.Max(0.0001f, ps.y),
+                                              1f / Mathf.Max(0.0001f, ps.z));
+        Debug.Log("NUMBER value=" + value + " at=" + go.transform.position +
+                  " back=" + back + " scale=" + go.transform.lossyScale);
     }
 
     void BuildMaterials(Mesh mesh, Renderer renderer)
