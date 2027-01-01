@@ -190,7 +190,10 @@ public class MixamoPlayer : MonoBehaviour
         for (int i = 0; i < renderers.Length; i++)
         {
             renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-            renderers[i].receiveShadows = true;
+            // Not receive: the man is two metres from the lens at his closest and the blotchy
+            // patches on his shorts and shirt are his own shadow landing on himself, which is
+            // shadow acne, not fabric. A kit is one colour.
+            renderers[i].receiveShadows = false;
         }
 
         // Remy is seven separate parts, not one skinned mesh: colouring only the first
@@ -601,42 +604,84 @@ public class MixamoPlayer : MonoBehaviour
     void NumberDecal(int value, Color ink)
     {
         if (spineBone == null || modelRoot == null) { Debug.Log("NUMBER no_spine"); return; }
-        GameObject go = new GameObject("Number");
-        MeshFilter mf = go.AddComponent<MeshFilter>();
-        MeshRenderer mr = go.AddComponent<MeshRenderer>();
-        Mesh m = new Mesh();
-        m.vertices = new[]
-        {
-            new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f),
-            new Vector3(0.5f, 0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f)
-        };
-        m.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f) };
-        m.triangles = new[] { 0, 1, 2, 0, 2, 3 };
-        m.RecalculateNormals();
-        mf.sharedMesh = m;
-
-        Shader sh = Shader.Find("Sprites/Default");
-        if (sh == null) sh = Shader.Find("Unlit/Transparent");
-        Material mat = new Material(sh);
-        mat.mainTexture = DigitTex(value, ink);
-        mr.sharedMaterial = mat;
-        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        string digits = Mathf.Clamp(value, 0, 99).ToString();
+        int cellW = 5, cellH = 7;
+        int totalW = digits.Length * cellW + (digits.Length - 1);
+        float cell = 0.030f;
+        float totalH = cellH * cell;
 
         Transform spine = spineBone;
         Vector3 back = -modelRoot.transform.forward;
         back.y = 0f;
         if (back.sqrMagnitude < 1e-4f) back = Vector3.back;
         back.Normalize();
+        Vector3 right = Vector3.Cross(Vector3.up, back).normalized;
+        Vector3 centre = spine.position + back * 0.175f + Vector3.up * 0.10f;
+
+        List<Vector3> verts = new List<Vector3>();
+        List<int> tris = new List<int>();
+        for (int d = 0; d < digits.Length; d++)
+        {
+            int g = digits[d] - '0';
+            if (g < 0 || g > 9) continue;
+            string[] rows = Glyphs[g].Split(' ');
+            for (int y = 0; y < cellH; y++)
+            {
+                string row = rows[y];
+                for (int x = 0; x < cellW; x++)
+                {
+                    if (row[x] != '1') continue;
+                    float cx = (d * (cellW + 1) + x + 0.5f) * cell - totalW * cell * 0.5f;
+                    float cy = totalH * 0.5f - (y + 0.5f) * cell;
+                    Vector3 c = centre + right * cx + Vector3.up * cy;
+                    float h = cell * 0.46f;
+                    int b = verts.Count;
+                    verts.Add(c - right * h - Vector3.up * h);
+                    verts.Add(c + right * h - Vector3.up * h);
+                    verts.Add(c + right * h + Vector3.up * h);
+                    verts.Add(c - right * h + Vector3.up * h);
+                    tris.Add(b); tris.Add(b + 1); tris.Add(b + 2);
+                    tris.Add(b); tris.Add(b + 2); tris.Add(b + 3);
+                }
+            }
+        }
+        if (verts.Count == 0) { Debug.Log("NUMBER empty value=" + value); return; }
+
+        GameObject go = new GameObject("Number");
+        MeshFilter mf = go.AddComponent<MeshFilter>();
+        MeshRenderer mr = go.AddComponent<MeshRenderer>();
+        Mesh m = new Mesh();
+        m.SetVertices(verts);
+        m.SetTriangles(tris, 0);
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        mf.sharedMesh = m;
+        Shader sh = Shader.Find("Standard");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        Material mat = new Material(sh);
+        mat.color = ink;
+        if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", 0.05f);
+        if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0f);
+        mr.sharedMaterial = mat;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+
+        // The cells are authored in world space around the spine, so they are rotated into
+        // the bone's frame and the bone's own scale is cancelled, the same way the socks are.
         go.transform.SetParent(spine, true);
-        go.transform.position = spine.position + back * 0.17f + Vector3.up * 0.10f;
-        go.transform.rotation = Quaternion.LookRotation(back, Vector3.up);
+        go.transform.position = spine.position;
+        go.transform.rotation = spine.rotation;
         Vector3 ps = spine.lossyScale;
-        float w = 0.20f, h = 0.24f;
-        go.transform.localScale = new Vector3(w / Mathf.Max(0.0001f, ps.x),
-                                              h / Mathf.Max(0.0001f, ps.y),
+        Vector3[] shifted = new Vector3[verts.Count];
+        for (int i = 0; i < verts.Count; i++)
+            shifted[i] = Quaternion.Inverse(spine.rotation) * (verts[i] - spine.position);
+        m.SetVertices(new List<Vector3>(shifted));
+        m.RecalculateBounds();
+        go.transform.localScale = new Vector3(1f / Mathf.Max(0.0001f, ps.x),
+                                              1f / Mathf.Max(0.0001f, ps.y),
                                               1f / Mathf.Max(0.0001f, ps.z));
-        Debug.Log("NUMBER value=" + value + " at=" + go.transform.position +
-                  " back=" + back + " scale=" + go.transform.lossyScale);
+        Debug.Log("NUMBER value=" + value + " cells=" + (tris.Count / 6) + " at=" + centre +
+                  " back=" + back);
     }
 
     // A digit drawn into a texture: five by seven cells per digit, ten patterns, no font and
