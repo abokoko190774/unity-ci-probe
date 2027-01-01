@@ -618,7 +618,7 @@ public class MixamoPlayer : MonoBehaviour
         Shader sh = Shader.Find("Sprites/Default");
         if (sh == null) sh = Shader.Find("Unlit/Transparent");
         Material mat = new Material(sh);
-        mat.mainTexture = Footballer.DigitTexture(value, ink);
+        mat.mainTexture = DigitTex(value, ink);
         mr.sharedMaterial = mat;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
@@ -637,6 +637,68 @@ public class MixamoPlayer : MonoBehaviour
                                               1f / Mathf.Max(0.0001f, ps.z));
         Debug.Log("NUMBER value=" + value + " at=" + go.transform.position +
                   " back=" + back + " scale=" + go.transform.lossyScale);
+    }
+
+    // A digit drawn into a texture: five by seven cells per digit, ten patterns, no font and
+    // nothing to license. Transparent everywhere except the ink.
+    static readonly string[] Glyphs =
+    {
+        "01110 10001 10011 10101 11001 10001 01110", // 0
+        "00100 01100 00100 00100 00100 00100 01110", // 1
+        "01110 10001 00001 00110 01000 10000 11111", // 2
+        "11111 00010 00100 00110 00001 10001 01110", // 3
+        "00010 00110 01010 10010 11111 00010 00010", // 4
+        "11111 10000 11110 00001 00001 10001 01110", // 5
+        "00110 01000 10000 11110 10001 10001 01110", // 6
+        "11111 00001 00010 00100 01000 01000 01000", // 7
+        "01110 10001 10001 01110 10001 10001 01110", // 8
+        "01110 10001 10001 01111 00001 00010 01100"  // 9
+    };
+
+    static Texture2D DigitTex(int value, Color ink)
+    {
+        int size = 128;
+        Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color clear = new Color(0f, 0f, 0f, 0f);
+        Color[] px = new Color[size * size];
+        for (int i = 0; i < px.Length; i++) px[i] = clear;
+
+        string digits = Mathf.Clamp(value, 0, 99).ToString();
+        int cellW = 5, cellH = 7;
+        int totalW = digits.Length * cellW + (digits.Length - 1);
+        float scale = Mathf.Min(size * 0.68f / totalW, size * 0.68f / cellH);
+        float originX = (size - totalW * scale) * 0.5f;
+        float originY = (size - cellH * scale) * 0.5f;
+
+        for (int d = 0; d < digits.Length; d++)
+        {
+            int g = digits[d] - '0';
+            if (g < 0 || g > 9) continue;
+            string[] rows = Glyphs[g].Split(' ');
+            for (int y = 0; y < cellH; y++)
+            {
+                string row = rows[y];
+                for (int x = 0; x < cellW; x++)
+                {
+                    if (row[x] != '1') continue;
+                    int px0 = Mathf.RoundToInt(originX + (d * (cellW + 1) + x) * scale);
+                    int py0 = Mathf.RoundToInt(originY + (cellH - 1 - y) * scale);
+                    int pw = Mathf.CeilToInt(scale);
+                    for (int yy = 0; yy < pw; yy++)
+                        for (int xx = 0; xx < pw; xx++)
+                        {
+                            int fx = px0 + xx, fy = py0 + yy;
+                            if (fx < 0 || fy < 0 || fx >= size || fy >= size) continue;
+                            px[fy * size + fx] = ink;
+                        }
+                }
+            }
+        }
+        t.SetPixels(px);
+        t.filterMode = FilterMode.Bilinear;
+        t.wrapMode = TextureWrapMode.Clamp;
+        t.Apply();
+        return t;
     }
 
     void BuildMaterials(Mesh mesh, Renderer renderer)
