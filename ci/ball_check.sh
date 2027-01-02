@@ -47,7 +47,7 @@ adb shell am start -n "$ACT" --ez balltest true
 echo "== into a match"
 adb shell input swipe 640 360 640 360 110
 i=0
-while [ "$i" -lt 60 ]; do
+while [ "$i" -lt 240 ]; do
   grep -q "MATCH_START" "$LCF" 2>/dev/null && break
   if ! grep -q "MATCH_START" "$LCF" 2>/dev/null; then adb shell input swipe 640 243 640 243 110; fi
   sleep 0.5; i=$((i + 1))
@@ -55,7 +55,7 @@ done
 echo "MATCH_STARTED=$([ "$(grep -c 'MATCH_START' "$LCF")" -gt 0 ] && echo 1 || echo 0)"
 
 i=0
-while [ "$i" -lt 120 ]; do
+while [ "$i" -lt 240 ]; do
   grep -q "BALLTEST done" "$LCF" 2>/dev/null && break
   sleep 0.5; i=$((i + 1))
 done

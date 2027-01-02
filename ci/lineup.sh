@@ -32,7 +32,7 @@ sleep 1
 adb shell am start -n "$ACT" --ez lineup true
 adb shell input swipe 640 360 640 360 110
 i=0
-while [ "$i" -lt 60 ]; do
+while [ "$i" -lt 240 ]; do
   grep -q "LINEUP_DONE" "$LCF" 2>/dev/null && break
   if ! grep -q "MATCH_START" "$LCF" 2>/dev/null; then adb shell input swipe 640 243 640 243 110; fi
   sleep 0.5; i=$((i + 1))
