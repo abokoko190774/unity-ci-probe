@@ -180,10 +180,12 @@ public class RunCam : MonoBehaviour
         }
         men.Sort((a, b) => a.GetComponent<MixamoPlayer>().RosterIndex
                             .CompareTo(b.GetComponent<MixamoPlayer>().RosterIndex));
+        // Well out of shot and below the pitch: a man left standing a few metres away, or
+        // held in the air by a jump clip he cannot finish, ends up in the frame.
         for (int i = 0; i < aside.Count; i++)
         {
             aside[i].enabled = false;
-            aside[i].ResetTo(new Vector3(40f, aside[i].transform.position.y, 40f + i * 1.5f));
+            aside[i].ResetTo(new Vector3(300f, -60f, 300f + i * 2f));
         }
         // A clean plate: the HUD covers the ends of a row this wide, and a size comparison
         // with a scoreboard across it is a worse comparison. The plates come back after the
@@ -195,6 +197,10 @@ public class RunCam : MonoBehaviour
             plateWas[i] = plates[i].enabled;
             plates[i].enabled = false;
         }
+        // The HUD is drawn with OnGUI, not on a canvas, so it needs its own switch.
+        Hud plateHud = Object.FindFirstObjectByType<Hud>();
+        bool hudWas = plateHud != null && plateHud.enabled;
+        if (plateHud != null) plateHud.enabled = false;
         const float spacing = 1.10f;
         const float rowX = -12f;
         float[] markY = new float[men.Count];
@@ -236,6 +242,7 @@ public class RunCam : MonoBehaviour
         Shot("lineup");
         Debug.Log("LINEUP_DONE dir=" + dir);
         for (int i = 0; i < plates.Length; i++) plates[i].enabled = plateWas[i];
+        if (plateHud != null) plateHud.enabled = hudWas;
         for (int i = 0; i < men.Count; i++) men[i].enabled = true;
         for (int i = 0; i < aside.Count; i++) aside[i].enabled = true;
         PortraitActive = false;

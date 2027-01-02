@@ -98,29 +98,33 @@ public static class Roster
         // Your three: quick, nimble, quicker to turn.
         new Entry("صاروخ", "سريع", "الانطلاقة",
                   "بيسبق آخر مدافع، وضعيف في الالتحام", "#e8b23c",
-                  1.15f, 1.15f, 1.00f, 300f, 0.30f, 1.20f, 10.5f, 1.03f, 0.94f),
+                  1.15f, 1.15f, 1.00f, 300f, 0.30f, 1.20f, 10.5f, 1.00f, 0.92f),
         new Entry("حيطة", "سند", "التثبيت",
                   "بيحتفظ بالكورة، وبطيء في اللف", "#c9622a",
-                  0.90f, 0.88f, 1.05f, 170f, 0.28f, 1.30f, 10.0f, 1.06f, 1.12f),
+                  0.90f, 0.88f, 1.05f, 170f, 0.28f, 1.30f, 10.0f, 1.07f, 1.14f),
         new Entry("نحلة", "مراوغ", "الرقصة",
                   "تحكم قريب، وبتتزق بسهولة", "#8a8f3c",
-                  1.05f, 1.12f, 0.95f, 330f, 0.32f, 1.10f, 10.5f, 0.93f, 0.96f),
+                  1.05f, 1.12f, 0.95f, 330f, 0.32f, 1.10f, 10.5f, 0.90f, 0.94f),
         // Their three: heavier, harder shooting, slower to come round.
         new Entry("مطرقة", "مدمر", "الدفعة",
                   "بيستعيد الكورة، وبيعمل أخطاء", "#8e2f2a",
-                  1.02f, 0.98f, 1.10f, 240f, 0.28f, 1.25f, 10.0f, 1.01f, 1.06f),
+                  1.02f, 0.98f, 1.10f, 240f, 0.28f, 1.25f, 10.0f, 1.03f, 1.10f),
         new Entry("ثعلب", "مخادع", "الخدعة",
                   "المهارة ليه، وأضعف تسديدة", "#7d3560",
-                  1.08f, 1.10f, 0.85f, 330f, 0.44f, 0.80f, 11.5f, 0.97f, 0.92f),
+                  1.08f, 1.10f, 0.85f, 330f, 0.44f, 0.80f, 11.5f, 0.95f, 0.90f),
         new Entry("صخرة", "صندوق", "الصدمة",
                   "قوي وبطيء، والأفضل في الهوا", "#9a6b34",
-                  0.92f, 0.85f, 1.05f, 210f, 0.26f, 1.35f, 9.5f, 1.08f, 1.16f),
+                  0.92f, 0.85f, 1.05f, 210f, 0.26f, 1.35f, 9.5f, 1.12f, 1.20f),
     };
 
     public static int Count { get { return All.Length; } }
 
     // How tall and how broad this man is, as multipliers. A keeper is not in the roster, so
     // he gets the standard build rather than a missing value.
+    // The spread is the point: the shortest man is a fifth shorter than the tallest and the
+    // broadest is a third broader than the narrowest, which is the range a real squad has
+    // and the range that reads as six different men rather than one man six times. The
+    // first pass sat inside seven per cent, which was the same complaint in a smaller font.
     public static void Shape(int index, out float height, out float build)
     {
         if (index < 0 || index >= All.Length) { height = 1f; build = 1f; return; }
