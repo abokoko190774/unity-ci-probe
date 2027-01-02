@@ -31,6 +31,10 @@ ACT=$(adb shell cmd package resolve-activity --brief "$PKG" | tail -1 | tr -d '\
 # arrives on top of the game before its first frame leaves the player unfocused and paused:
 # the process is alive, the game never runs, and nothing is logged at all. So launch, then
 # check that the game actually started running, and launch again if it did not.
+# The first launch of an immersive app raises Android's "swipe up to exit fullscreen"
+# confirmation, and that window takes focus. Unity does not run unfocused, so the player
+# sits before its own Awake with nothing logged at all: three runs died exactly there.
+adb shell settings put secure immersive_mode_confirmations confirmed || true
 adb shell settings put global device_provisioned 1 || true
 adb shell settings put secure user_setup_complete 1 || true
 adb shell am force-stop com.android.sdksetup || true
@@ -42,14 +46,23 @@ launch() {
   sleep 8
   adb shell input swipe 640 360 640 360 110 || true
 }
+# Waits for the game's own first line without touching the screen more than once in a
+# while: a flood of input commands is its own way of starving a software-rendered emulator.
+wait_boot() {
+  local t=0
+  while [ "$t" -lt "$1" ] && ! grep -q "SHADER_WARMUP" "$LCF" 2>/dev/null; do
+    sleep 3; t=$((t + 3))
+    if [ $((t % 15)) -eq 0 ] && ! grep -q "SHADER_WARMUP" "$LCF" 2>/dev/null; then
+      adb shell input swipe 640 360 640 360 110 || true
+    fi
+  done
+}
 launch
-t=0
-while [ "$t" -lt 120 ] && ! grep -q "SHADER_WARMUP" "$LCF" 2>/dev/null; do sleep 3; t=$((t + 3)); done
+wait_boot 90
 if ! grep -q "SHADER_WARMUP" "$LCF" 2>/dev/null; then
-  echo "== no game log ${t}s after launch, relaunching once"
+  echo "== no game log after 90s, relaunching once"
   launch
-  t=0
-  while [ "$t" -lt 120 ] && ! grep -q "SHADER_WARMUP" "$LCF" 2>/dev/null; do sleep 3; t=$((t + 3)); done
+  wait_boot 90
 fi
 echo "== started: warmup=$(grep -c 'SHADER_WARMUP' "$LCF" 2>/dev/null || echo 0) resumed=$(adb shell dumpsys activity activities | grep -m1 ResumedActivity | tr -d '\r' | sed 's/.*u0 //;s/ .*//')"
 DEADLINE=$((SECONDS + 900))

@@ -183,10 +183,18 @@ public class MixamoPlayer : MonoBehaviour
         float feetWorldY = transform.position.y + (b.min.y - transform.position.y) * scale;
         model.transform.localPosition = new Vector3(0f, -feetWorldY, 0f);
         modelRestLocalPos = model.transform.localPosition;
+        // The collider on the root is what the physics sees, so the line prints that and
+        // not the base height it was derived from: a man's size has to be true to the
+        // physics as well as to the eye, and this is the number that says whether it is.
+        Collider col = GetComponent<Collider>();
+        float colH = col != null ? col.bounds.size.y : 0f;
+        float colR = 0f;
+        CapsuleCollider cap = col as CapsuleCollider;
+        if (cap != null) colR = cap.radius * Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.z));
         Debug.Log("BODY_SHAPE idx=" + rosterIndex + " h=" + shapeH.ToString("F2") +
                   " build=" + shapeB.ToString("F2") +
                   " scale=" + model.transform.lossyScale.x.ToString("F3") +
-                  " collider=" + GameBootstrap.HumanHeight.ToString("F2"));
+                  " collider=" + colH.ToString("F2") + " radius=" + colR.ToString("F3"));
         // Where the imported man's own feet are, so the kit stands on the same grass he
         // does, and how tall he is, so the kit is not a smaller man inside his collider.
         float gmin = float.MaxValue, gmax = float.MinValue;
