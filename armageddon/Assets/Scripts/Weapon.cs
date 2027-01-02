@@ -12,7 +12,7 @@ public class Weapon : MonoBehaviour
     Transform camT;
     Transform model;
     Vector3 rootBase;
-    static Material sleeveMat, gloveMat;
+
     Camera vmCam;
     float nextFrameLog;
     // Rifle length in metres, cycled once per run so one emulator pass shows
@@ -91,7 +91,15 @@ public class Weapon : MonoBehaviour
         root.transform.localRotation = Quaternion.Euler(VarRot[keep]);
         Debug.Log("VIEWMODEL_CAM fov=45 layer=" + ViewLayer);
 
-        var prefab = Resources.Load<GameObject>("models/rifle");
+        // vm_rifle is the model built for a first-person view: its own glb
+        // carries two hand meshes skinned to the gun, so the hands are real
+        // geometry in the right place instead of primitives guessed at. It also
+        // ships a "fire" animation. models/rifle is the bare weapon and is only
+        // the fallback.
+        var prefab = Resources.Load<GameObject>("models/vm_rifle");
+        bool withHands = prefab != null;
+        if (prefab == null) prefab = Resources.Load<GameObject>("models/rifle");
+        Debug.Log("WEAPON_MODEL hands=" + withHands);
         if (prefab != null)
         {
             var m = Instantiate(prefab, root.transform);
@@ -185,15 +193,10 @@ public class Weapon : MonoBehaviour
         var fillLight = fill.AddComponent<Light>();
         fillLight.type = LightType.Point;
         fillLight.range = 1.2f;
-        fillLight.intensity = 0.30f;
+        fillLight.intensity = 0.40f;
         fillLight.color = new Color(1f, 0.97f, 0.92f);
         fillLight.cullingMask = 1 << ViewLayer;
         Debug.Log("WEAPON_FILL light=True mask=" + fillLight.cullingMask);
-
-        // Hands on it. A rifle alone in the frame reads as a prop lying across
-        // the screen - the thing that says "held" is the grip and the forearm
-        // running back out of frame.
-        w.BuildArms(root.transform, ViewLayer);
 
         var fl = new GameObject("MuzzleFlash");
         fl.layer = ViewLayer;
@@ -211,81 +214,6 @@ public class Weapon : MonoBehaviour
         w.shotClip = Resources.Load<AudioClip>("audio/shot");
         w.reloadClip = Resources.Load<AudioClip>("audio/reload");
         return w;
-    }
-
-    static Material SleeveMaterial()
-    {
-        if (sleeveMat != null) return sleeveMat;
-        sleeveMat = new Material(Shader.Find("Standard"));
-        sleeveMat.color = new Color(0.085f, 0.092f, 0.078f);
-        sleeveMat.SetFloat("_Glossiness", 0.18f);
-        gloveMat = new Material(Shader.Find("Standard"));
-        gloveMat.color = new Color(0.035f, 0.035f, 0.042f);
-        gloveMat.SetFloat("_Glossiness", 0.30f);
-        return sleeveMat;
-    }
-
-    void BuildArms(Transform parent, int layer)
-    {
-        var sleeve = SleeveMaterial();
-        // Hands go where the rifle actually is, measured from its own bounds in
-        // the mount's space, not at guessed offsets: the first pass put them
-        // below a floating rifle and it read as three separate objects.
-        Bounds b = BoundsIn(model, parent);
-        // A fist wraps the rifle at its own centre line, not under it: sitting
-        // them at the model's lowest bound put them below a floating rifle and
-        // the frame read as three separate objects.
-        // Spread along the whole weapon: a grip hand near the stock and a fore
-        // hand out under the barrel. Both hands bunched at the receiver reads as
-        // carrying a log.
-        float zGrip = b.center.z - b.size.z * 0.20f;
-        float zFore = b.center.z + b.size.z * 0.30f;
-        Vector3 grip = new Vector3(b.center.x - 0.004f, b.center.y - 0.004f, zGrip);
-        Vector3 fore = new Vector3(b.center.x - 0.002f, b.center.y - 0.002f, zFore);
-        // Both elbows below and to the right, so the forearms rise into the
-        // frame from the corner the hands come from.
-        Vector3 rElbow = new Vector3(b.center.x + 0.115f, b.center.y - 0.26f, zGrip - 0.30f);
-        Vector3 lElbow = new Vector3(b.center.x + 0.045f, b.center.y - 0.30f, zFore - 0.26f);
-
-        Limb(parent, "ForearmR", rElbow, grip, 0.016f, sleeve, layer);
-        Limb(parent, "ForearmL", lElbow, fore, 0.015f, sleeve, layer);
-        Hand(parent, "HandR", grip, new Vector3(0.046f, 0.042f, 0.064f), layer);
-        Hand(parent, "HandL", fore, new Vector3(0.042f, 0.038f, 0.058f), layer);
-        Debug.Log("WEAPON_ARMS built=True rifle_y=" + b.center.y.ToString("F3") +
-                  " grip=" + grip.x.ToString("F3") + "," + grip.y.ToString("F3") + "," + grip.z.ToString("F3") +
-                  " fore=" + fore.x.ToString("F3") + "," + fore.y.ToString("F3") + "," + fore.z.ToString("F3"));
-    }
-
-    static void Limb(Transform parent, string name, Vector3 a, Vector3 b, float radius, Material mat, int layer)
-    {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        var col = go.GetComponent<Collider>();
-        if (col != null) Destroy(col);
-        go.name = name;
-        go.layer = layer;
-        go.transform.SetParent(parent, false);
-        Vector3 d = b - a;
-        float len = Mathf.Max(0.01f, d.magnitude);
-        go.transform.localPosition = a + d * 0.5f;
-        go.transform.localRotation = Quaternion.FromToRotation(Vector3.up, d.normalized);
-        go.transform.localScale = new Vector3(radius, len * 0.5f, radius);
-        var r = go.GetComponent<Renderer>();
-        if (r != null) r.sharedMaterial = mat;
-    }
-
-    static void Hand(Transform parent, string name, Vector3 at, Vector3 size, int layer)
-    {
-        // A rounded fist, not a crate: a cube at this distance reads as cargo.
-        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        var col = go.GetComponent<Collider>();
-        if (col != null) Destroy(col);
-        go.name = name;
-        go.layer = layer;
-        go.transform.SetParent(parent, false);
-        go.transform.localPosition = at;
-        go.transform.localScale = size;
-        var r = go.GetComponent<Renderer>();
-        if (r != null) r.sharedMaterial = gloveMat;
     }
 
     // One framing: length, mount offset and tilt, all at once, so the capture
