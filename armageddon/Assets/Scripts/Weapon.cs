@@ -217,30 +217,38 @@ public class Weapon : MonoBehaviour
     {
         if (sleeveMat != null) return sleeveMat;
         sleeveMat = new Material(Shader.Find("Standard"));
-        sleeveMat.color = new Color(0.21f, 0.23f, 0.19f);
-        sleeveMat.SetFloat("_Glossiness", 0.22f);
+        sleeveMat.color = new Color(0.115f, 0.125f, 0.105f);
+        sleeveMat.SetFloat("_Glossiness", 0.18f);
         gloveMat = new Material(Shader.Find("Standard"));
-        gloveMat.color = new Color(0.06f, 0.06f, 0.07f);
-        gloveMat.SetFloat("_Glossiness", 0.38f);
+        gloveMat.color = new Color(0.035f, 0.035f, 0.042f);
+        gloveMat.SetFloat("_Glossiness", 0.30f);
         return sleeveMat;
     }
 
     void BuildArms(Transform parent, int layer)
     {
         var sleeve = SleeveMaterial();
-        // The rifle's own length runs from the root out along +Z, so the grip
-        // sits a third of the way out and the fore-end two thirds, with the
-        // forearms dropping back toward the camera.
-        Vector3 grip = new Vector3(0.010f, -0.058f, 0.145f);
-        Vector3 fore = new Vector3(-0.014f, -0.034f, 0.290f);
-        Vector3 rShoulder = new Vector3(0.115f, -0.250f, -0.120f);
-        Vector3 lShoulder = new Vector3(-0.170f, -0.270f, -0.070f);
+        // Hands go where the rifle actually is, measured from its own bounds in
+        // the mount's space, not at guessed offsets: the first pass put them
+        // below a floating rifle and it read as three separate objects.
+        Bounds b = BoundsIn(model, parent);
+        float yBottom = b.min.y;
+        float zGrip = b.center.z - b.size.z * 0.12f;
+        float zFore = b.center.z + b.size.z * 0.20f;
+        Vector3 grip = new Vector3(b.center.x - 0.012f, yBottom + 0.012f, zGrip);
+        Vector3 fore = new Vector3(b.center.x - 0.004f, yBottom + 0.010f, zFore);
+        // Forearms come up from the bottom edge of the frame and stop at the
+        // hands, so the rifle is held rather than accompanied.
+        Vector3 rElbow = new Vector3(b.center.x + 0.10f, b.min.y - 0.20f, zGrip - 0.26f);
+        Vector3 lElbow = new Vector3(b.center.x - 0.19f, b.min.y - 0.17f, zFore - 0.22f);
 
-        Limb(parent, "ForearmR", rShoulder, grip, 0.030f, sleeve, layer);
-        Limb(parent, "ForearmL", lShoulder, fore, 0.028f, sleeve, layer);
-        Hand(parent, "HandR", grip, new Vector3(0.052f, 0.042f, 0.075f), layer);
-        Hand(parent, "HandL", fore, new Vector3(0.048f, 0.038f, 0.070f), layer);
-        Debug.Log("WEAPON_ARMS built=True grip=" + grip.z.ToString("F2") + " fore=" + fore.z.ToString("F2"));
+        Limb(parent, "ForearmR", rElbow, grip, 0.026f, sleeve, layer);
+        Limb(parent, "ForearmL", lElbow, fore, 0.024f, sleeve, layer);
+        Hand(parent, "HandR", grip, new Vector3(0.046f, 0.052f, 0.070f), layer);
+        Hand(parent, "HandL", fore, new Vector3(0.042f, 0.046f, 0.062f), layer);
+        Debug.Log("WEAPON_ARMS built=True rifle_y=" + yBottom.ToString("F3") +
+                  " grip=" + grip.x.ToString("F3") + "," + grip.y.ToString("F3") + "," + grip.z.ToString("F3") +
+                  " fore=" + fore.x.ToString("F3") + "," + fore.y.ToString("F3") + "," + fore.z.ToString("F3"));
     }
 
     static void Limb(Transform parent, string name, Vector3 a, Vector3 b, float radius, Material mat, int layer)

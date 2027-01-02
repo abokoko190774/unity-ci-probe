@@ -532,6 +532,13 @@ DN=$(grep -ho "DAMAGE_NUM n=[0-9]*" /tmp/all_logs.txt frames/logcat_*.txt 2>/dev
 echo "hit number: DAMAGE_NUM n=$DN"
 [ -n "$DN" ] && [ "$DN" -gt 0 ] && FF=1 || FF=0
 check "$FF" "a damage number was shown at the hit (n=$DN)"
+# The hit flash, proved from the game's own read-back of the frame at the
+# soldier's chest rather than from a screencap that lags a slow emulator.
+PRER=$(grep -ho "PIXEL_PROBE tag=pre_swap[^\"]*r=[0-9.]*" /tmp/all_logs.txt frames/logcat_*.txt 2>/dev/null | grep -o "r=[0-9.]*" | tail -1 | cut -d= -f2)
+POSTR=$(grep -ho "PIXEL_PROBE tag=post_swap[^\"]*r=[0-9.]*" /tmp/all_logs.txt frames/logcat_*.txt 2>/dev/null | grep -o "r=[0-9.]*" | tail -1 | cut -d= -f2)
+echo "hit pixels: pre_r=$PRER post_r=$POSTR"
+[ -n "$PRER" ] && [ -n "$POSTR" ] && python3 -c "import sys;sys.exit(0 if float('$POSTR')-float('$PRER')>0.2 else 1)" && HF=1 || HF=0
+check "$HF" "the soldier turned red on screen (chest red $PRER -> $POSTR)"
 WALKED=$(grep -o "PLAYER_WALKTEST walked=[0-9.]*" /tmp/all_logs.txt | tail -1 | cut -d= -f2)
 echo "walked: $WALKED"
 [ -n "$WALKED" ] && python3 -c "import sys;sys.exit(0 if float('$WALKED')>2 else 1)" && WK=1 || WK=0
