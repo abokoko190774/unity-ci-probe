@@ -374,7 +374,7 @@ adb logcat -d > frames/logcat_gltf.txt || true
 # second apart: the flash lasts half a second and the number three quarters, so
 # at one to two frames per second one of these two has to catch it.
 echo "=== a shot lands ==="
-launch_extra hit --ez spawnenemy true --ez freeze true --ez holdflash true | tee -a frames/extras.txt
+launch_extra hit --ez spawnenemy true --ez freeze true --ez holdflash true --ez hitprobe true | tee -a frames/extras.txt
 sleep 3
 adb shell input tap "$FX" "$FY"
 # Wait for the game to say the flash is on before photographing it: a fixed
@@ -387,7 +387,7 @@ sleep 1
 adb exec-out screencap -p > frames/12a_hit.png
 sleep 1
 adb exec-out screencap -p > frames/12b_hit.png
-adb logcat -d | grep -oE "ENEMY_FLASH[^\"]*" | tail -2 | tee -a frames/extras.txt
+adb logcat -d | grep -oE "ENEMY_FLASH[^\"]*|PIXEL_PROBE[^\"]*|ENEMY_RENDERER[^\"]*" | tail -20 | tee -a frames/extras.txt
 adb logcat -d | grep -oE "SHOT mag=[0-9]+|ENEMY_HURT[^\"]*|DAMAGE_NUM n=[0-9]+ kill=[A-Za-z]+" | tail -6 | tee -a frames/extras.txt
 adb logcat -d > frames/logcat_hit.txt || true
 

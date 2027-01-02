@@ -11,6 +11,8 @@ public class Weapon : MonoBehaviour
 
     Transform camT;
     Transform model;
+    Vector3 rootBase;
+    static Material sleeveMat, gloveMat;
     Camera vmCam;
     float nextFrameLog;
     // Rifle length in metres, cycled once per run so one emulator pass shows
@@ -188,6 +190,11 @@ public class Weapon : MonoBehaviour
         fillLight.cullingMask = 1 << ViewLayer;
         Debug.Log("WEAPON_FILL light=True mask=" + fillLight.cullingMask);
 
+        // Hands on it. A rifle alone in the frame reads as a prop lying across
+        // the screen - the thing that says "held" is the grip and the forearm
+        // running back out of frame.
+        w.BuildArms(root.transform, ViewLayer);
+
         var fl = new GameObject("MuzzleFlash");
         fl.layer = ViewLayer;
         fl.transform.SetParent(root.transform, false);
@@ -206,6 +213,67 @@ public class Weapon : MonoBehaviour
         return w;
     }
 
+    static Material SleeveMaterial()
+    {
+        if (sleeveMat != null) return sleeveMat;
+        sleeveMat = new Material(Shader.Find("Standard"));
+        sleeveMat.color = new Color(0.21f, 0.23f, 0.19f);
+        sleeveMat.SetFloat("_Glossiness", 0.22f);
+        gloveMat = new Material(Shader.Find("Standard"));
+        gloveMat.color = new Color(0.06f, 0.06f, 0.07f);
+        gloveMat.SetFloat("_Glossiness", 0.38f);
+        return sleeveMat;
+    }
+
+    void BuildArms(Transform parent, int layer)
+    {
+        var sleeve = SleeveMaterial();
+        // The rifle's own length runs from the root out along +Z, so the grip
+        // sits a third of the way out and the fore-end two thirds, with the
+        // forearms dropping back toward the camera.
+        Vector3 grip = new Vector3(0.010f, -0.058f, 0.145f);
+        Vector3 fore = new Vector3(-0.014f, -0.034f, 0.290f);
+        Vector3 rShoulder = new Vector3(0.115f, -0.250f, -0.120f);
+        Vector3 lShoulder = new Vector3(-0.170f, -0.270f, -0.070f);
+
+        Limb(parent, "ForearmR", rShoulder, grip, 0.030f, sleeve, layer);
+        Limb(parent, "ForearmL", lShoulder, fore, 0.028f, sleeve, layer);
+        Hand(parent, "HandR", grip, new Vector3(0.052f, 0.042f, 0.075f), layer);
+        Hand(parent, "HandL", fore, new Vector3(0.048f, 0.038f, 0.070f), layer);
+        Debug.Log("WEAPON_ARMS built=True grip=" + grip.z.ToString("F2") + " fore=" + fore.z.ToString("F2"));
+    }
+
+    static void Limb(Transform parent, string name, Vector3 a, Vector3 b, float radius, Material mat, int layer)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        var col = go.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+        go.name = name;
+        go.layer = layer;
+        go.transform.SetParent(parent, false);
+        Vector3 d = b - a;
+        float len = Mathf.Max(0.01f, d.magnitude);
+        go.transform.localPosition = a + d * 0.5f;
+        go.transform.localRotation = Quaternion.FromToRotation(Vector3.up, d.normalized);
+        go.transform.localScale = new Vector3(radius, len * 0.5f, radius);
+        var r = go.GetComponent<Renderer>();
+        if (r != null) r.sharedMaterial = mat;
+    }
+
+    static void Hand(Transform parent, string name, Vector3 at, Vector3 size, int layer)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var col = go.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+        go.name = name;
+        go.layer = layer;
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = at;
+        go.transform.localScale = size;
+        var r = go.GetComponent<Renderer>();
+        if (r != null) r.sharedMaterial = gloveMat;
+    }
+
     // One framing: length, mount offset and tilt, all at once, so the capture
     // shows three real options rather than three sizes of the same mistake.
     void ApplyVariant(int i)
@@ -216,7 +284,8 @@ public class Weapon : MonoBehaviour
         Place();
         if (model.parent != null)
         {
-            model.parent.localPosition = VarPos[i];
+            rootBase = VarPos[i];
+            model.parent.localPosition = rootBase;
             model.parent.localRotation = Quaternion.Euler(VarRot[i]);
         }
         Debug.Log("WEAPON_VARIANT i=" + i + " cm=" + (VarLen[i] * 100f).ToString("F0") +
@@ -383,6 +452,19 @@ public class Weapon : MonoBehaviour
         }
 
         LogWeaponFrame();
+
+        // A rifle welded to the camera reads as a picture of a rifle. A few
+        // millimetres of drift, and the recoil kick pushing it back, reads as
+        // carried.
+        if (model != null && model.parent != null && rootBase != Vector3.zero)
+        {
+            float t = Time.time;
+            Vector3 sway = new Vector3(Mathf.Sin(t * 1.13f) * 0.0035f,
+                                       Mathf.Sin(t * 1.71f) * 0.0042f - recoilKick * 0.012f,
+                                       0f);
+            model.parent.localPosition = Vector3.Lerp(model.parent.localPosition,
+                rootBase + sway, Time.deltaTime * 5f);
+        }
 
         recoilKick = Mathf.Lerp(recoilKick, 0f, Time.deltaTime * 9f);
         flash.intensity = Mathf.Lerp(flash.intensity, 0f, Time.deltaTime * 26f);

@@ -37,6 +37,7 @@ public class Bootstrap : MonoBehaviour
         // A one-second emulator cannot photograph a half-second flash, so the
         // hit test holds it on. In play it stays 0.5 s.
         EnemyAI.HoldFlash = IntentFlag("holdflash");
+        EnemyAI.HitProbeOn = IntentFlag("hitprobe");
         EnemyAI.SpawnWave(10, player.transform);
         // One soldier down the street he opens onto. The first frame of a game
         // should have an enemy in it, and a deterministic photo needs a soldier

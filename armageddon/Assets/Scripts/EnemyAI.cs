@@ -31,6 +31,7 @@ public class EnemyAI : MonoBehaviour
     Vector3 lastPos;
 
     public static bool BodyOff;
+    public static bool HitProbeOn;   // diagnostic: list the renderers and sample the frame at a hit
     public static bool HoldFlash;   // diagnostic: keep the hit flash on for the photograph   // diagnostic: photograph the glTF soldier alone
     public static bool Frozen;    // diagnostic: stand still so a photo is deterministic
 
@@ -895,7 +896,70 @@ public class EnemyAI : MonoBehaviour
     // renderers this class swaps. Shipping a material change I cannot see is a
     // gamble on his phone, so the hit is shown by the damage number and the hit
     // marker until a hit effect is proven the way everything else is.
-    static readonly bool FlashSwap = false;
+    static readonly bool FlashSwap = true;
+
+    // What actually draws this soldier? Three colour approaches each logged that
+    // they applied and changed no pixel, so before another one is tried the
+    // renderers are listed by name, shader and material, and the frame itself is
+    // sampled at the man's chest before and after the swap. A material change
+    // that cannot move those numbers is not a change.
+    public void InventoryRenderers(string why)
+    {
+        var all = GetComponentsInChildren<Renderer>();
+        int n = 0;
+        foreach (var r in all)
+        {
+            if (r == null) continue;
+            n++;
+            string mats = "";
+            foreach (var mm in r.sharedMaterials)
+                mats += (mm == null ? "null" : mm.name + ":" + (mm.shader == null ? "noshader" : mm.shader.name)) + "|";
+            var c = Camera.main;
+            string onScreen = "n/a";
+            if (c != null)
+            {
+                var v = c.WorldToViewportPoint(r.bounds.center);
+                onScreen = (v.z > 0f && v.x > 0f && v.x < 1f && v.y > 0f && v.y < 1f) ? "yes" : "no";
+            }
+            Debug.Log("ENEMY_RENDERER why=" + why + " name=" + r.name +
+                      " type=" + r.GetType().Name +
+                      " enabled=" + r.enabled +
+                      " block=" + r.HasPropertyBlock() +
+                      " onscreen=" + onScreen +
+                      " bounds_y=" + r.bounds.size.y.ToString("F2") +
+                      " mats=" + mats);
+        }
+        Debug.Log("ENEMY_RENDERER_COUNT why=" + why + " renderers=" + n);
+    }
+
+    public void ProbePixels(string tag)
+    {
+        StartCoroutine(ProbePixelsCo(tag));
+    }
+
+    System.Collections.IEnumerator ProbePixelsCo(string tag)
+    {
+        yield return new WaitForEndOfFrame();
+        var cam = Camera.main;
+        if (cam == null) { Debug.Log("PIXEL_PROBE tag=" + tag + " no_camera"); yield break; }
+        Vector3 sp = cam.WorldToScreenPoint(transform.position + Vector3.up * 1.25f);
+        if (sp.z <= 0f) { Debug.Log("PIXEL_PROBE tag=" + tag + " behind_camera"); yield break; }
+        var tex = ScreenCapture.CaptureScreenshotAsTexture();
+        int cx = Mathf.Clamp((int)sp.x, 0, tex.width - 1);
+        int cy = Mathf.Clamp((int)sp.y, 0, tex.height - 1);
+        int x0 = Mathf.Max(0, cx - 10), x1 = Mathf.Min(tex.width, cx + 10);
+        int y0 = Mathf.Max(0, cy - 10), y1 = Mathf.Min(tex.height, cy + 10);
+        var px = tex.GetPixels(x0, y0, x1 - x0, y1 - y0);
+        float r = 0f, g = 0f, b = 0f;
+        foreach (var c in px) { r += c.r; g += c.g; b += c.b; }
+        float inv = 1f / Mathf.Max(1, px.Length);
+        Debug.Log("PIXEL_PROBE tag=" + tag + " name=" + name +
+                  " x=" + cx + " y=" + cy + " n=" + px.Length +
+                  " r=" + (r * inv).ToString("F3") +
+                  " g=" + (g * inv).ToString("F3") +
+                  " b=" + (b * inv).ToString("F3"));
+        Destroy(tex);
+    }
 
     void Flash(float seconds)
     {
@@ -952,13 +1016,29 @@ public class EnemyAI : MonoBehaviour
         Debug.Log("ENEMY_FLASH_END name=" + name);
     }
 
+    System.Collections.IEnumerator ProbeAfterSwap()
+    {
+        // Two drawn frames so the swapped material is certainly on screen.
+        yield return null;
+        yield return null;
+        InventoryRenderers("post_swap");
+        ProbePixels("post_swap");
+    }
+
     public bool Hurt(float dmg, Vector3 point)
     {
         LoadClips();
         // The man has to show that the bullet arrived: a red flash for a fifth
         // of a second, on top of the number. Without it a soldier who takes 26
         // damage out of 100 looks exactly like a soldier who took nothing.
+        bool probe = HitProbeOn;
+        if (probe)
+        {
+            InventoryRenderers("pre_swap");
+            ProbePixels("pre_swap");
+        }
         Flash(0.50f);
+        if (probe) StartCoroutine(ProbeAfterSwap());
         if (hitClip != null) AudioSource.PlayClipAtPoint(hitClip, transform.position, 0.6f);
         health -= dmg;
         Debug.Log("ENEMY_HURT name=" + name + " dmg=" + dmg.ToString("F0") +
