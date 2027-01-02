@@ -66,7 +66,7 @@ public class GameBootstrap : MonoBehaviour
     public Material wallMat, courtMat, courtMat2, fenceMat, fenceTopMat, baseMat;
     // The centre circle's material: Env fills in its texture once the assets are in.
     public static Material RingMat;
-    PhysicsMaterial ballPhys, groundPhys, netPhys, wallPhys;
+    PhysicsMaterial ballPhys, groundPhys, netPhys, wallPhys, postPhys;
 
     float clumpTimer;
     float diagTimer;
