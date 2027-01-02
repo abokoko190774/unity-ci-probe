@@ -129,6 +129,7 @@ public class MixamoPlayer : MonoBehaviour
     Renderer[] renderers;
     Transform kitRoot;
     float groundY;
+    float buildWidth = 1f;
     float manHeight = 1.8f;
     // The shootout dive. The graph writes every bone before LateUpdate, so a pose set there
     // is the last word on the frame; set in Update it would be overwritten before the
@@ -163,7 +164,13 @@ public class MixamoPlayer : MonoBehaviour
         model.transform.localRotation = Quaternion.Euler(0f, faceRight ? 90f : -90f, 0f);
         // Scale varies a little per man so two bodies do not read as one clone army,
         // and every one of them is exactly HumanHeight tall so the collider matches.
-        float vary = 0.94f + (Mathf.Abs(rosterIndex * 37 % 11) / 10f) * 0.10f;
+        // How tall and how broad this man is comes from the roster, not from a hash of his
+        // index: the six are meant to be six different men, and a big centre half and a
+        // small winger have to read as that at ten metres.
+        float shapeH, shapeB;
+        Roster.Shape(rosterIndex, out shapeH, out shapeB);
+        float vary = shapeH;
+        buildWidth = shapeB;
         renderers = model.GetComponentsInChildren<Renderer>();
         if (renderers.Length == 0) { Debug.Log("MIXAMO_NO_RENDERER"); return; }
 
@@ -171,10 +178,15 @@ public class MixamoPlayer : MonoBehaviour
         for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
         float height = Mathf.Max(0.1f, b.size.y);
         float scale = GameBootstrap.HumanHeight / height * vary;
-        model.transform.localScale = Vector3.one * scale;
+        // Width and depth take the build multiplier, height takes the height one.
+        model.transform.localScale = new Vector3(scale * buildWidth, scale, scale * buildWidth);
         float feetWorldY = transform.position.y + (b.min.y - transform.position.y) * scale;
         model.transform.localPosition = new Vector3(0f, -feetWorldY, 0f);
         modelRestLocalPos = model.transform.localPosition;
+        Debug.Log("BODY_SHAPE idx=" + rosterIndex + " h=" + shapeH.ToString("F2") +
+                  " build=" + shapeB.ToString("F2") +
+                  " scale=" + model.transform.lossyScale.x.ToString("F3") +
+                  " collider=" + GameBootstrap.HumanHeight.ToString("F2"));
         // Where the imported man's own feet are, so the kit stands on the same grass he
         // does, and how tall he is, so the kit is not a smaller man inside his collider.
         float gmin = float.MaxValue, gmax = float.MinValue;

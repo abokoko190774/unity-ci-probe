@@ -23,6 +23,7 @@ public class RunCam : MonoBehaviour
     Vector3 side = Vector3.forward;
     int shots;
     bool portrait;
+    bool lineup;
     string portraitName = "";
 
     public bool Done { get; private set; }
@@ -45,6 +46,16 @@ public class RunCam : MonoBehaviour
     // prints so the picture cannot be argued about. Two frames - a match-distance man for
     // scale and a close one for the kit - and the man's height in pixels measured off the
     // camera rather than guessed from the picture.
+    // The six men in a row, photographed side on to the lens: the proof that they are six
+    // different men and not one man drawn six times.
+    public static RunCam AttachLineup(Camera c, PlayerController[] home)
+    {
+        RunCam r = Attach(c, home);
+        if (r == null) return null;
+        r.lineup = true;
+        return r;
+    }
+
     public static RunCam AttachPortrait(Camera c, PlayerController[] home)
     {
         RunCam r = Attach(c, home);
@@ -60,7 +71,8 @@ public class RunCam : MonoBehaviour
         catch (System.Exception e) { Debug.Log("RUNCAM_DIR_FAILED " + e.GetType().Name); }
         Debug.Log("RUNCAM_START dir=" + dir + " men=" + (team != null ? team.Length : 0) +
                   " portrait=" + portrait);
-        if (portrait) StartCoroutine(Portrait());
+        if (lineup) StartCoroutine(Lineup());
+        else if (portrait) StartCoroutine(Portrait());
         else StartCoroutine(Run());
     }
 
@@ -135,6 +147,41 @@ public class RunCam : MonoBehaviour
         Debug.Log("RUNCAM_NO_BURST dir=" + dir);
     }
 
+    // ---------- lineup ----------
+    IEnumerator Lineup()
+    {
+        yield return new WaitForSeconds(1.2f);
+        PortraitActive = true;
+        // A row across the pitch, a metre and a bit apart, all facing the same way, and the
+        // lens square in front of them. Nothing is posed about the men themselves: it is the
+        // kickoff formation replaced by a straight line so the heights can be compared.
+        float z = 0f;
+        for (int i = 0; i < team.Length; i++)
+        {
+            if (team[i] == null) continue;
+            Vector3 p = new Vector3(-12f, team[i].transform.position.y, z - (i - (team.Length - 1) * 0.5f) * 1.15f);
+            team[i].ResetTo(p);
+        }
+        yield return new WaitForSeconds(0.6f);
+        Vector3 centre = new Vector3(-12f, 0.85f, 0f);
+        cam.transform.position = centre + new Vector3(-5.2f, 0.45f, 0f);
+        cam.transform.LookAt(centre + new Vector3(0f, 0.05f, 0f));
+        yield return new WaitForEndOfFrame();
+        yield return new WaitForEndOfFrame();
+        for (int i = 0; i < team.Length; i++)
+        {
+            if (team[i] == null) continue;
+            MixamoPlayer mp = team[i].GetComponent<MixamoPlayer>();
+            Debug.Log("LINEUP idx=" + i + " who=" + team[i].name +
+                      " px=" + (mp != null ? ManPx(cam, mp).ToString() : "na") +
+                      " pos=" + team[i].transform.position);
+        }
+        Shot("lineup");
+        Debug.Log("LINEUP_DONE dir=" + dir);
+        PortraitActive = false;
+        Done = true;
+    }
+
     // ---------- portrait ----------
     // The controlled man, standing where the kickoff put him, photographed from two
     // distances. Nothing is posed: the frame is whatever the game is doing.
@@ -189,11 +236,13 @@ public class RunCam : MonoBehaviour
 
     // The man's height on the screen in pixels, from the head bone to the lowest toe, off
     // the camera that is drawing him. A number, not an impression of a frame.
-    int ManPx(Camera c)
+    int ManPx(Camera c) { return ManPx(c, man); }
+
+    int ManPx(Camera c, MixamoPlayer who)
     {
-        if (c == null || man == null) return -1;
-        Transform head = man.HeadBone;
-        Transform toe = man.ToeBone;
+        if (c == null || who == null) return -1;
+        Transform head = who.HeadBone;
+        Transform toe = who.ToeBone;
         if (head == null || toe == null) return -1;
         Vector3 a = c.WorldToScreenPoint(head.position);
         Vector3 b = c.WorldToScreenPoint(toe.position);
@@ -246,7 +295,7 @@ public class RunCam : MonoBehaviour
 
     void LateUpdate()
     {
-        if (Done || target == null || cam == null || portrait) return;
+        if (Done || target == null || cam == null || portrait || lineup) return;
         Vector3 v = Rb.GetVelocity(target.GetComponent<Rigidbody>());
         Vector3 flat = new Vector3(v.x, 0f, v.z);
         if (flat.magnitude > 0.6f)

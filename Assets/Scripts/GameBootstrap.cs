@@ -1021,8 +1021,13 @@ public class GameBootstrap : MonoBehaviour
 
     PlayerController CreatePlayer(string name, Material shirt, Vector3 pos, bool ai, int slot)
     {
-        float colliderHeight = HumanHeight * 0.94f;
-        float radius = HumanHeight * 0.16f;
+        // The collider follows the man: the roster's height and build decide both, so a
+        // tall centre half is tall to the physics too and a small winger slips through gaps
+        // a big one cannot. A keeper has no roster entry and gets the standard build.
+        float shapeH, shapeB;
+        Roster.Shape(slot, out shapeH, out shapeB);
+        float colliderHeight = HumanHeight * 0.94f * shapeH;
+        float radius = HumanHeight * 0.16f * shapeB;
         float rootY = colliderHeight * 0.5f;
 
         GameObject root = new GameObject(name);
@@ -2286,6 +2291,9 @@ public class GameBootstrap : MonoBehaviour
         // number in the log. A frame cannot show a friction coefficient or a curve in the
         // air, so these are measured rather than photographed.
         if (IntentFlag("balltest")) StartCoroutine(RunBallTest());
+        // A CI lens for the squad: the six men in a row, so their size and build can be
+        // compared in one picture instead of six.
+        if (IntentFlag("lineup")) RunCam.AttachLineup(cam, home);
         // The floor colour is judged by a number, not by an opinion about a frame.
         StartCoroutine(PitchProbe());
     }

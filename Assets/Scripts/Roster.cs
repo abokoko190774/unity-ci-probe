@@ -73,47 +73,60 @@ public static class Roster
         public readonly float DashTime;   // his skill move, seconds
         public readonly float DashCooldown;
         public readonly float DashSpeed;  // m/s while dashing
+        public readonly float Height;     // multiplier on the standard height
+        public readonly float Build;      // multiplier on his width and depth
 
         public Entry(string name, string archetype, string move, string note, string accent,
                      float speed, float accel, float shot, float turn,
-                     float dashTime, float dashCooldown, float dashSpeed)
+                     float dashTime, float dashCooldown, float dashSpeed,
+                     float height, float build)
         {
             Name = name; Archetype = archetype; Move = move; Note = note; Accent = accent;
             Speed = speed; Accel = accel; Shot = shot; Turn = turn;
             DashTime = dashTime; DashCooldown = dashCooldown; DashSpeed = dashSpeed;
+            Height = height; Build = build;
         }
     }
 
     // What a player gets when there is no roster entry: exactly the game as it
     // was before the roster, so a missing entry can never make someone broken.
     public static readonly Entry Default = new Entry("", "", "", "", "#ffffff",
-        1f, 1f, 1f, 240f, 0.32f, 1.1f, 10.5f);
+        1f, 1f, 1f, 240f, 0.32f, 1.1f, 10.5f, 1f, 1f);
 
     public static readonly Entry[] All =
     {
         // Your three: quick, nimble, quicker to turn.
         new Entry("صاروخ", "سريع", "الانطلاقة",
                   "بيسبق آخر مدافع، وضعيف في الالتحام", "#e8b23c",
-                  1.15f, 1.15f, 1.00f, 300f, 0.30f, 1.20f, 10.5f),
+                  1.15f, 1.15f, 1.00f, 300f, 0.30f, 1.20f, 10.5f, 1.03f, 0.94f),
         new Entry("حيطة", "سند", "التثبيت",
                   "بيحتفظ بالكورة، وبطيء في اللف", "#c9622a",
-                  0.90f, 0.88f, 1.05f, 170f, 0.28f, 1.30f, 10.0f),
+                  0.90f, 0.88f, 1.05f, 170f, 0.28f, 1.30f, 10.0f, 1.06f, 1.12f),
         new Entry("نحلة", "مراوغ", "الرقصة",
                   "تحكم قريب، وبتتزق بسهولة", "#8a8f3c",
-                  1.05f, 1.12f, 0.95f, 330f, 0.32f, 1.10f, 10.5f),
+                  1.05f, 1.12f, 0.95f, 330f, 0.32f, 1.10f, 10.5f, 0.93f, 0.96f),
         // Their three: heavier, harder shooting, slower to come round.
         new Entry("مطرقة", "مدمر", "الدفعة",
                   "بيستعيد الكورة، وبيعمل أخطاء", "#8e2f2a",
-                  1.02f, 0.98f, 1.10f, 240f, 0.28f, 1.25f, 10.0f),
+                  1.02f, 0.98f, 1.10f, 240f, 0.28f, 1.25f, 10.0f, 1.01f, 1.06f),
         new Entry("ثعلب", "مخادع", "الخدعة",
                   "المهارة ليه، وأضعف تسديدة", "#7d3560",
-                  1.08f, 1.10f, 0.85f, 330f, 0.44f, 0.80f, 11.5f),
+                  1.08f, 1.10f, 0.85f, 330f, 0.44f, 0.80f, 11.5f, 0.97f, 0.92f),
         new Entry("صخرة", "صندوق", "الصدمة",
                   "قوي وبطيء، والأفضل في الهوا", "#9a6b34",
-                  0.92f, 0.85f, 1.05f, 210f, 0.26f, 1.35f, 9.5f),
+                  0.92f, 0.85f, 1.05f, 210f, 0.26f, 1.35f, 9.5f, 1.08f, 1.16f),
     };
 
     public static int Count { get { return All.Length; } }
+
+    // How tall and how broad this man is, as multipliers. A keeper is not in the roster, so
+    // he gets the standard build rather than a missing value.
+    public static void Shape(int index, out float height, out float build)
+    {
+        if (index < 0 || index >= All.Length) { height = 1f; build = 1f; return; }
+        height = All[index].Height;
+        build = All[index].Build;
+    }
 
     // Both sides field the same six. 7v7 needs twelve outfielders and we have six
     // names, so mirroring is the only version where nobody is anonymous - and it
