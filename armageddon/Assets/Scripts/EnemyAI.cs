@@ -934,31 +934,48 @@ public class EnemyAI : MonoBehaviour
 
     public void ProbePixels(string tag)
     {
-        StartCoroutine(ProbePixelsCo(tag));
+        SampleChest(tag);
     }
 
-    System.Collections.IEnumerator ProbePixelsCo(string tag)
+    // Sample what the GPU actually draws at the man's chest. ScreenCapture is
+    // not available to this assembly, so the frame is rendered into a small
+    // RenderTexture and read back: same question, no dependency.
+    void SampleChest(string tag)
     {
-        yield return new WaitForEndOfFrame();
         var cam = Camera.main;
-        if (cam == null) { Debug.Log("PIXEL_PROBE tag=" + tag + " no_camera"); yield break; }
-        Vector3 sp = cam.WorldToScreenPoint(transform.position + Vector3.up * 1.25f);
-        if (sp.z <= 0f) { Debug.Log("PIXEL_PROBE tag=" + tag + " behind_camera"); yield break; }
-        var tex = ScreenCapture.CaptureScreenshotAsTexture();
-        int cx = Mathf.Clamp((int)sp.x, 0, tex.width - 1);
-        int cy = Mathf.Clamp((int)sp.y, 0, tex.height - 1);
-        int x0 = Mathf.Max(0, cx - 10), x1 = Mathf.Min(tex.width, cx + 10);
-        int y0 = Mathf.Max(0, cy - 10), y1 = Mathf.Min(tex.height, cy + 10);
+        if (cam == null) { Debug.Log("PIXEL_PROBE tag=" + tag + " no_camera"); return; }
+        Vector3 vp = cam.WorldToViewportPoint(transform.position + Vector3.up * 1.25f);
+        if (vp.z <= 0f) { Debug.Log("PIXEL_PROBE tag=" + tag + " behind_camera"); return; }
+
+        int w = 320, h = 180;
+        var rt = new RenderTexture(w, h, 24);
+        var prev = cam.targetTexture;
+        cam.targetTexture = rt;
+        cam.Render();
+        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        RenderTexture.active = rt;
+        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+        tex.Apply();
+        RenderTexture.active = null;
+        cam.targetTexture = prev;
+
+        int cx = Mathf.Clamp((int)(vp.x * w), 0, w - 1);
+        int cy = Mathf.Clamp((int)(vp.y * h), 0, h - 1);
+        int x0 = Mathf.Max(0, cx - 3), x1 = Mathf.Min(w, cx + 3);
+        int y0 = Mathf.Max(0, cy - 3), y1 = Mathf.Min(h, cy + 3);
         var px = tex.GetPixels(x0, y0, x1 - x0, y1 - y0);
         float r = 0f, g = 0f, b = 0f;
         foreach (var c in px) { r += c.r; g += c.g; b += c.b; }
         float inv = 1f / Mathf.Max(1, px.Length);
         Debug.Log("PIXEL_PROBE tag=" + tag + " name=" + name +
-                  " x=" + cx + " y=" + cy + " n=" + px.Length +
+                  " vp=" + vp.x.ToString("F2") + "," + vp.y.ToString("F2") +
+                  " n=" + px.Length +
                   " r=" + (r * inv).ToString("F3") +
                   " g=" + (g * inv).ToString("F3") +
                   " b=" + (b * inv).ToString("F3"));
         Destroy(tex);
+        rt.Release();
+        Destroy(rt);
     }
 
     void Flash(float seconds)
