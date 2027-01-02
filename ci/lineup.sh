@@ -27,10 +27,31 @@ LOGCAT_STREAM=$!
 sleep 1
 adb install -r -g "$APK" || { echo "INSTALL_FAILED"; exit 1; }
 ACT=$(adb shell cmd package resolve-activity --brief "$PKG" | tail -1 | tr -d '\r')
-adb shell am force-stop "$PKG" || true
-sleep 1
-adb shell am start -n "$ACT" --ez lineup true
-adb shell input swipe 640 360 640 360 110
+# The emulator is still finishing its own boot when the install lands, and a window that
+# arrives on top of the game before its first frame leaves the player unfocused and paused:
+# the process is alive, the game never runs, and nothing is logged at all. So launch, then
+# check that the game actually started running, and launch again if it did not.
+adb shell settings put global device_provisioned 1 || true
+adb shell settings put secure user_setup_complete 1 || true
+adb shell am force-stop com.android.sdksetup || true
+sleep 10
+launch() {
+  adb shell am force-stop "$PKG" || true
+  sleep 2
+  adb shell am start -n "$ACT" --ez lineup true || true
+  sleep 8
+  adb shell input swipe 640 360 640 360 110 || true
+}
+launch
+t=0
+while [ "$t" -lt 120 ] && ! grep -q "SHADER_WARMUP" "$LCF" 2>/dev/null; do sleep 3; t=$((t + 3)); done
+if ! grep -q "SHADER_WARMUP" "$LCF" 2>/dev/null; then
+  echo "== no game log ${t}s after launch, relaunching once"
+  launch
+  t=0
+  while [ "$t" -lt 120 ] && ! grep -q "SHADER_WARMUP" "$LCF" 2>/dev/null; do sleep 3; t=$((t + 3)); done
+fi
+echo "== started: warmup=$(grep -c 'SHADER_WARMUP' "$LCF" 2>/dev/null || echo 0) resumed=$(adb shell dumpsys activity activities | grep -m1 ResumedActivity | tr -d '\r' | sed 's/.*u0 //;s/ .*//')"
 DEADLINE=$((SECONDS + 900))
 while [ "$SECONDS" -lt "$DEADLINE" ]; do
   grep -q "LINEUP_DONE" "$LCF" 2>/dev/null && break
