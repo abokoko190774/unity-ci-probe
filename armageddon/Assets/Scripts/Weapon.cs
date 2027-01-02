@@ -12,6 +12,8 @@ public class Weapon : MonoBehaviour
     Transform camT;
     Transform model;
     Vector3 rootBase;
+    Vector3 lastCamPos;
+    float bobPhase;
 
     Camera vmCam;
     float nextFrameLog;
@@ -23,18 +25,18 @@ public class Weapon : MonoBehaviour
     // Three framings, one per capture, so a single emulator run shows three
     // ways to hold the rifle instead of three lengths of the same sliver. The
     // last one is what the player keeps.
-    static readonly float[] VarLen = { 0.44f, 0.44f, 0.42f };
+    static readonly float[] VarLen = { 0.42f, 0.46f, 0.44f };
     static readonly Vector3[] VarPos =
     {
-        new Vector3(0.10f, -0.12f, 0.42f),
-        new Vector3(0.10f, -0.12f, 0.42f),
-        new Vector3(0.085f, -0.115f, 0.38f),
+        new Vector3(0.115f, -0.135f, 0.34f),
+        new Vector3(0.135f, -0.150f, 0.30f),
+        new Vector3(0.125f, -0.140f, 0.32f),
     };
     static readonly Vector3[] VarRot =
     {
-        new Vector3(0f, 0f, 0f),
-        new Vector3(-6f, -8f, 0f),
         new Vector3(-4f, -12f, -3f),
+        new Vector3(-8f, -18f, -10f),
+        new Vector3(-6f, -16f, -7f),
     };
     Vector3 unitCentre;
     int candidate = 0;
@@ -91,15 +93,12 @@ public class Weapon : MonoBehaviour
         root.transform.localRotation = Quaternion.Euler(VarRot[keep]);
         Debug.Log("VIEWMODEL_CAM fov=45 layer=" + ViewLayer);
 
-        // vm_rifle is the model built for a first-person view: its own glb
-        // carries two hand meshes skinned to the gun, so the hands are real
-        // geometry in the right place instead of primitives guessed at. It also
-        // ships a "fire" animation. models/rifle is the bare weapon and is only
-        // the fallback.
-        var prefab = Resources.Load<GameObject>("models/vm_rifle");
-        bool withHands = prefab != null;
-        if (prefab == null) prefab = Resources.Load<GameObject>("models/rifle");
-        Debug.Log("WEAPON_MODEL hands=" + withHands);
+        // vm_rifle does carry two hand meshes, but its gun and hands are both
+        // plain cubes (the gun's own bounds are 1.1 x 4.3 x 7.7 with a block
+        // forearm 1.7 x 2.1 x 5.9), so as a first-person view it reads as
+        // boxes. The carried look comes from the pose and the movement instead.
+        var prefab = Resources.Load<GameObject>("models/rifle");
+        Debug.Log("WEAPON_MODEL hands=False model=rifle");
         if (prefab != null)
         {
             var m = Instantiate(prefab, root.transform);
@@ -401,8 +400,21 @@ public class Weapon : MonoBehaviour
         if (model != null && model.parent != null && rootBase != Vector3.zero)
         {
             float t = Time.time;
+            // Walking moves the rifle: the camera's own horizontal speed drives
+            // the bob, so a carried weapon answers the player's feet instead of
+            // hanging in the air.
+            float bob = 0f;
+            if (camT != null)
+            {
+                Vector3 a = camT.position, b2 = lastCamPos;
+                lastCamPos = a;
+                float step = Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b2.x, b2.z));
+                float sp = step / Mathf.Max(0.0001f, Time.deltaTime);
+                if (sp > 0.4f) bobPhase += Time.deltaTime * 7.5f;
+                bob = Mathf.Sin(bobPhase) * 0.0045f;
+            }
             Vector3 sway = new Vector3(Mathf.Sin(t * 1.13f) * 0.0035f,
-                                       Mathf.Sin(t * 1.71f) * 0.0042f - recoilKick * 0.012f,
+                                       Mathf.Sin(t * 1.71f) * 0.0042f + bob - recoilKick * 0.012f,
                                        0f);
             model.parent.localPosition = Vector3.Lerp(model.parent.localPosition,
                 rootBase + sway, Time.deltaTime * 5f);
