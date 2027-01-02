@@ -416,15 +416,44 @@ public class PlayerController : MonoBehaviour
             dir *= 0.8f;
         }
 
+        // Where the player is pushing decides where the shot goes, and how far off the
+        // goal's centre he is pushing decides the spin: push across the ball and it bends
+        // back towards the goal, push straight and it goes straight. The opponent has no
+        // stick, so his shot stays the corner he picked and carries a little side spin of
+        // its own, which is what makes his shots worth closing down.
+        float sideSpin = 0f;
+        if (!ai)
+        {
+            Vector2 joy = Controls.Joy;
+            if (joy.sqrMagnitude > 0.09f)
+            {
+                Vector3 want = new Vector3(joy.x, 0f, joy.y).normalized;
+                // Kept forward-facing: a shot is never played backwards off the stick.
+                if (Vector3.Dot(want, new Vector3(goalSign, 0f, 0f)) > -0.2f)
+                {
+                    float off = Vector3.SignedAngle(new Vector3(goalSign, 0f, 0f), want, Vector3.up);
+                    dir = Vector3.RotateTowards(dir, want, Mathf.Abs(off) * Mathf.Deg2Rad, 0f);
+                    if (dir.sqrMagnitude < 1e-4f) dir = want;
+                    dir.Normalize();
+                    sideSpin = Mathf.Clamp(-off * 0.22f, -9f, 9f);
+                }
+            }
+        }
+        else
+        {
+            sideSpin = Mathf.Clamp((aimZ - bp.z) * 1.6f, -7f, 7f);
+        }
+
         // A flat, hard shot: the ball stays low enough to go in under the bar.
         float power = (ai ? 4.2f : 6.2f) * Stats.Shot;
         Vector3 impulse = new Vector3(dir.x * power, 0.32f, dir.z * power);
-        game.ball.AddForce(impulse, ForceMode.Impulse);
+        BallPhysics.Strike(game.ball, impulse, sideSpin, -1.2f);
         game.lastTouchPlayer = !ai;
         JustKicked = true;
         if (Sfx.I != null) Sfx.I.Kick(power);
         kickCooldown = ai ? 2.2f : 0.5f;
         Debug.Log("SHOT by=" + (ai ? "opponent" : "player") + " impulse=" + GameBootstrap.Fmt(impulse) +
+                  " dir=" + GameBootstrap.Fmt(dir) + " side=" + sideSpin.ToString("F1") +
                   " ballPos=" + GameBootstrap.Fmt(bp) + " ballSpeedBefore=" + game.Speed().ToString("F2"));
     }
 }

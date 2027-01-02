@@ -375,6 +375,15 @@ public class GameBootstrap : MonoBehaviour
         awayMat = NewMat(Hex("#1f5a8d"), 0.15f);
         skinMat = NewMat(new Color(0.85f, 0.68f, 0.52f), 0.10f);
 
+        // The woodwork is springy: a ball that hits a post comes back off it. With the
+        // default material it hit and dropped, which is the one thing a post never does.
+        postPhys = new PhysicsMaterial("post");
+        postPhys.dynamicFriction = 0.20f;
+        postPhys.staticFriction = 0.20f;
+        postPhys.bounciness = 0.72f;
+        SetCombine(postPhys, "frictionCombine", "Minimum");
+        SetCombine(postPhys, "bounceCombine", "Maximum");
+
         ballPhys = new PhysicsMaterial("ball");
         ballPhys.dynamicFriction = 0.42f;
         ballPhys.staticFriction = 0.50f;
@@ -801,18 +810,27 @@ public class GameBootstrap : MonoBehaviour
 
     // ---------- goals ----------
 
+    // A post or the bar: collider kept, springy material on it, and the mesh parented under
+    // the goal so the frame moves as one piece.
+    void Woodwork(GameObject go, Transform parent)
+    {
+        Collider c = go.GetComponent<Collider>();
+        if (c != null) c.sharedMaterial = postPhys;
+        go.transform.SetParent(parent, true);
+    }
+
     void BuildGoal(float sign)
     {
         GameObject root = new GameObject(sign > 0f ? "GoalRight" : "GoalLeft");
         float lineX = sign * GoalLineX;
         float postRadius = 0.06f * HumanHeight;
 
-        Prim(PrimitiveType.Cylinder, "PostA", new Vector3(lineX, GoalHeight * 0.5f, GoalHalfWidth),
-            new Vector3(postRadius * 2f, GoalHeight * 0.5f, postRadius * 2f), Quaternion.identity, postMat, true).transform.SetParent(root.transform, true);
-        Prim(PrimitiveType.Cylinder, "PostB", new Vector3(lineX, GoalHeight * 0.5f, -GoalHalfWidth),
-            new Vector3(postRadius * 2f, GoalHeight * 0.5f, postRadius * 2f), Quaternion.identity, postMat, true).transform.SetParent(root.transform, true);
-        Prim(PrimitiveType.Cylinder, "Crossbar", new Vector3(lineX, GoalHeight, 0f),
-            new Vector3(postRadius * 2f, GoalHalfWidth + postRadius, postRadius * 2f), Quaternion.Euler(90f, 0f, 0f), postMat, true).transform.SetParent(root.transform, true);
+        Woodwork(Prim(PrimitiveType.Cylinder, "PostA", new Vector3(lineX, GoalHeight * 0.5f, GoalHalfWidth),
+            new Vector3(postRadius * 2f, GoalHeight * 0.5f, postRadius * 2f), Quaternion.identity, postMat, true), root.transform);
+        Woodwork(Prim(PrimitiveType.Cylinder, "PostB", new Vector3(lineX, GoalHeight * 0.5f, -GoalHalfWidth),
+            new Vector3(postRadius * 2f, GoalHeight * 0.5f, postRadius * 2f), Quaternion.identity, postMat, true), root.transform);
+        Woodwork(Prim(PrimitiveType.Cylinder, "Crossbar", new Vector3(lineX, GoalHeight, 0f),
+            new Vector3(postRadius * 2f, GoalHalfWidth + postRadius, postRadius * 2f), Quaternion.Euler(90f, 0f, 0f), postMat, true), root.transform);
 
         float backX = lineX + sign * GoalDepth;
         float midX = lineX + sign * GoalDepth * 0.5f;
@@ -962,6 +980,8 @@ public class GameBootstrap : MonoBehaviour
             new Vector3(BallRadius * 2.6f, 0.004f, BallRadius * 2.6f), Quaternion.identity, shadowMat, false);
         ballShadow = shadow.transform;
         ball = rb;
+        BallPhysics flight = go.AddComponent<BallPhysics>();
+        flight.rb = rb;
 
         // A short cyan trail: the ball is the brightest small object on the
         // screen, and a trail is what lets the eye follow it at speed.
@@ -1307,6 +1327,129 @@ public class GameBootstrap : MonoBehaviour
         cam.transform.LookAt(new Vector3(p.x, 0.7f, p.z - CameraBack));
     }
 
+
+
+    // ---------- ball physics probe ----------
+    // Four experiments on the ball itself, with the men out of the way, each one printing
+    // the number that answers it. Nothing is posed: the ball is placed and struck and the
+    // engine does the rest.
+    //
+    //   roll     how far a ball rolled at 8 m/s travels before it stops (ground friction)
+    //   bounce   the height of the first three bounces after a drop from 2 m
+    //   spin     the sideways bend between a shot with spin and the same shot without it
+    //   post     what a shot at the woodwork does: the speed in, out and the rebound angle
+    System.Collections.IEnumerator RunBallTest()
+    {
+        yield return new WaitForSeconds(1.5f);
+        if (phase == "menu") StartMatch();
+        float wait = 0f;
+        while (phase != "play" && wait < 25f) { wait += Time.deltaTime; yield return null; }
+        yield return new WaitForSeconds(0.4f);
+        for (int i = 0; i < home.Length; i++)
+        {
+            if (home[i] != null) home[i].ResetTo(new Vector3(-30f, home[i].transform.position.y, -10f + i * 1.8f));
+            if (away[i] != null) away[i].ResetTo(new Vector3(-34f, away[i].transform.position.y, -10f + i * 1.8f));
+        }
+        yield return new WaitForSeconds(0.3f);
+        Debug.Log("BALLTEST start phase=" + phase + " mass=" + ball.mass +
+                  " drag=" + ball.linearDamping + " angDrag=" + ball.angularDamping +
+                  " bounce=" + ballPhys.bounciness + " friction=" + ballPhys.dynamicFriction);
+
+        // ---- roll: ground friction ----
+        ball.position = new Vector3(0f, BallRadius + 0.01f, -FieldHalfWidth + 6f);
+        ball.angularVelocity = Vector3.zero;
+        Rb.SetVelocity(ball, new Vector3(0f, 0f, 8f));
+        Vector3 rollFrom = ball.position;
+        float rollT = 0f, topSpeed = 0f;
+        while (rollT < 8f && Speed() > 0.25f)
+        {
+            rollT += Time.deltaTime;
+            topSpeed = Mathf.Max(topSpeed, Speed());
+            yield return null;
+        }
+        float rollDist = Vector3.Distance(new Vector3(rollFrom.x, 0f, rollFrom.z),
+                                          new Vector3(ball.position.x, 0f, ball.position.z));
+        Debug.Log("BALLTEST roll from=" + Fmt(rollFrom) + " to=" + Fmt(ball.position) +
+                  " distance=" + rollDist.ToString("F2") + " t=" + rollT.ToString("F2") +
+                  " endSpeed=" + Speed().ToString("F2"));
+
+        // ---- bounce: how high it comes back ----
+        ball.position = new Vector3(0f, 2f, 0f);
+        Rb.SetVelocity(ball, Vector3.zero);
+        ball.angularVelocity = Vector3.zero;
+        yield return new WaitForSeconds(1.2f);
+        float[] apex = new float[3];
+        int bounces = 0;
+        bool rising = false;
+        float lastY = ball.position.y;
+        float bt = 0f;
+        while (bt < 6f && bounces < 3)
+        {
+            bt += Time.deltaTime;
+            float y = ball.position.y;
+            if (y > lastY) rising = true;
+            else if (rising && y < lastY)
+            {
+                // just passed an apex
+                if (bounces < 3) { apex[bounces] = lastY; bounces++; }
+                rising = false;
+            }
+            lastY = y;
+            yield return null;
+        }
+        Debug.Log("BALLTEST bounce drop=2.00 apex1=" + apex[0].ToString("F2") +
+                  " apex2=" + apex[1].ToString("F2") + " apex3=" + apex[2].ToString("F2") +
+                  " bounces=" + bounces);
+
+        // ---- spin: the same shot twice, once with side spin ----
+        Vector3 spinFrom = new Vector3(-GoalLineX + 16f, BallRadius + 0.02f, 0f);
+        float straightZ = 0f, curvedZ = 0f;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            ball.position = spinFrom;
+            ball.angularVelocity = Vector3.zero;
+            Rb.SetVelocity(ball, Vector3.zero);
+            yield return new WaitForSeconds(0.1f);
+            float side = pass == 0 ? 0f : 14f;
+            BallPhysics.Strike(ball, new Vector3(16f, 0.4f, 0f), side, 0f);
+            yield return new WaitForSeconds(0.9f);
+            if (pass == 0) straightZ = ball.position.z;
+            else curvedZ = ball.position.z;
+            Debug.Log("BALLTEST spin pass=" + pass + " side=" + side.ToString("F1") +
+                      " z=" + ball.position.z.ToString("F2") + " speed=" + Speed().ToString("F2"));
+            yield return new WaitForSeconds(0.4f);
+        }
+        Debug.Log("BALLTEST spin bend=" + (curvedZ - straightZ).ToString("F2") + " m over 0.9 s");
+
+        // ---- post: a shot at the near post ----
+        Vector3 postAt = new Vector3(GoalLineX, BallRadius + 0.02f, GoalHalfWidth);
+        ball.position = new Vector3(GoalLineX - 8f, BallRadius + 0.02f, GoalHalfWidth);
+        ball.angularVelocity = Vector3.zero;
+        Rb.SetVelocity(ball, Vector3.zero);
+        yield return new WaitForSeconds(0.1f);
+        float inSpeed = 12f;
+        Rb.SetVelocity(ball, new Vector3(inSpeed, 0f, 0f));
+        float postT = 0f;
+        Vector3 postBefore = ball.position;
+        bool hit = false;
+        float outSpeed = 0f;
+        while (postT < 2.5f)
+        {
+            postT += Time.deltaTime;
+            if (ball.position.x < GoalLineX - 0.2f && ball.linearVelocity.x < -0.5f)
+            {
+                hit = true;
+                outSpeed = ball.linearVelocity.magnitude;
+                break;
+            }
+            yield return null;
+        }
+        Debug.Log("BALLTEST post at=" + Fmt(postAt) + " in=" + inSpeed.ToString("F2") +
+                  " rebound=" + hit + " out=" + outSpeed.ToString("F2") +
+                  " ball=" + Fmt(ball.position) +
+                  " vel=" + ball.linearVelocity.ToString("F2"));
+        Debug.Log("BALLTEST done");
+    }
 
     // Rolls the ball at the middle of the right-hand goal from eight metres out, three
     // times, and says what the score did. No man is involved and nothing is posed: this
@@ -2139,6 +2282,10 @@ public class GameBootstrap : MonoBehaviour
         // lens sits 4.2 m off and catches him mid-stride; that is the stride's picture,
         // not the kit's, and the owner judges a model at both distances.
         if (IntentFlag("portrait")) RunCam.AttachPortrait(cam, home);
+        // A CI probe for the ball's own physics: roll, bounce, spin and woodwork, each one a
+        // number in the log. A frame cannot show a friction coefficient or a curve in the
+        // air, so these are measured rather than photographed.
+        if (IntentFlag("balltest")) StartCoroutine(RunBallTest());
         // The floor colour is judged by a number, not by an opinion about a frame.
         StartCoroutine(PitchProbe());
     }
