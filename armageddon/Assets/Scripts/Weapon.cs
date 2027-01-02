@@ -235,17 +235,22 @@ public class Weapon : MonoBehaviour
         // A fist wraps the rifle at its own centre line, not under it: sitting
         // them at the model's lowest bound put them below a floating rifle and
         // the frame read as three separate objects.
-        float zGrip = b.center.z - b.size.z * 0.10f;
-        float zFore = b.center.z + b.size.z * 0.22f;
-        Vector3 grip = new Vector3(b.center.x - 0.006f, b.center.y - 0.004f, zGrip);
-        Vector3 fore = new Vector3(b.center.x - 0.002f, b.center.y + 0.002f, zFore);
-        Vector3 rElbow = new Vector3(b.center.x + 0.085f, b.center.y - 0.20f, zGrip - 0.24f);
-        Vector3 lElbow = new Vector3(b.center.x - 0.155f, b.center.y - 0.18f, zFore - 0.20f);
+        // Spread along the whole weapon: a grip hand near the stock and a fore
+        // hand out under the barrel. Both hands bunched at the receiver reads as
+        // carrying a log.
+        float zGrip = b.center.z - b.size.z * 0.20f;
+        float zFore = b.center.z + b.size.z * 0.30f;
+        Vector3 grip = new Vector3(b.center.x - 0.004f, b.center.y - 0.004f, zGrip);
+        Vector3 fore = new Vector3(b.center.x - 0.002f, b.center.y - 0.002f, zFore);
+        // Both elbows below and to the right, so the forearms rise into the
+        // frame from the corner the hands come from.
+        Vector3 rElbow = new Vector3(b.center.x + 0.115f, b.center.y - 0.26f, zGrip - 0.30f);
+        Vector3 lElbow = new Vector3(b.center.x + 0.045f, b.center.y - 0.30f, zFore - 0.26f);
 
-        Limb(parent, "ForearmR", rElbow, grip, 0.021f, sleeve, layer);
-        Limb(parent, "ForearmL", lElbow, fore, 0.019f, sleeve, layer);
-        Hand(parent, "HandR", grip, new Vector3(0.055f, 0.050f, 0.078f), layer);
-        Hand(parent, "HandL", fore, new Vector3(0.050f, 0.045f, 0.070f), layer);
+        Limb(parent, "ForearmR", rElbow, grip, 0.016f, sleeve, layer);
+        Limb(parent, "ForearmL", lElbow, fore, 0.015f, sleeve, layer);
+        Hand(parent, "HandR", grip, new Vector3(0.046f, 0.042f, 0.064f), layer);
+        Hand(parent, "HandL", fore, new Vector3(0.042f, 0.038f, 0.058f), layer);
         Debug.Log("WEAPON_ARMS built=True rifle_y=" + b.center.y.ToString("F3") +
                   " grip=" + grip.x.ToString("F3") + "," + grip.y.ToString("F3") + "," + grip.z.ToString("F3") +
                   " fore=" + fore.x.ToString("F3") + "," + fore.y.ToString("F3") + "," + fore.z.ToString("F3"));
