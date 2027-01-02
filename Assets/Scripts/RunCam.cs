@@ -164,7 +164,6 @@ public class RunCam : MonoBehaviour
         // repeats round the slots - so taking every man whose entry is one of the six put
         // ten of them in the row and the same man in it twice.
         var men = new List<PlayerController>();
-        var aside = new List<PlayerController>();
         var taken = new bool[Roster.Count];
         for (int i = 0; i < team.Length; i++)
         {
@@ -176,7 +175,15 @@ public class RunCam : MonoBehaviour
                 taken[ri] = true;
                 men.Add(team[i]);
             }
-            else aside.Add(team[i]);
+        }
+        // Everything else on the pitch, both teams and both keepers: the first attempt only
+        // cleared this squad and the other side walked through the shot.
+        var aside = new List<PlayerController>();
+        PlayerController[] all = Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] == null || men.Contains(all[i])) continue;
+            aside.Add(all[i]);
         }
         men.Sort((a, b) => a.GetComponent<MixamoPlayer>().RosterIndex
                             .CompareTo(b.GetComponent<MixamoPlayer>().RosterIndex));
@@ -222,9 +229,9 @@ public class RunCam : MonoBehaviour
         // per cent of the same distance as the one in the middle, so a difference in pixels
         // is a difference in the man and not in where he stood. A narrow lens keeps the row
         // filling the frame at that distance.
-        cam.transform.position = new Vector3(rowX - 11f, 1.05f, 0f);
+        cam.transform.position = new Vector3(rowX - 10f, 1.30f, 0f);
         cam.fieldOfView = 30f;
-        cam.transform.LookAt(new Vector3(rowX, 0.95f, 0f));
+        cam.transform.LookAt(new Vector3(rowX, 1.20f, 0f));
         yield return new WaitForEndOfFrame();
         yield return new WaitForEndOfFrame();
         Debug.Log("LINEUP n=" + men.Count + " spacing=" + spacing.ToString("F2") +
