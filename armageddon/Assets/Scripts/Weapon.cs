@@ -165,6 +165,12 @@ public class Weapon : MonoBehaviour
                 // lying in front of him rather than being held. The model's
                 // barrel is on its -Z end, so it is turned round once, here.
                 m.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * m.transform.localRotation;
+                // Turning it round moves its bounds, so the mount is measured
+                // again: without this the rifle is offset toward the lens by
+                // twice the model's own centre and ends up behind the camera.
+                Bounds lb4 = BoundsIn(m.transform, root.transform);
+                w.unitCentre = lb4.center / Mathf.Max(0.0001f, m.transform.localScale.x);
+                w.Place();
                 SetLayer(m, ViewLayer);
                 Vector3 barrel = root.transform.InverseTransformDirection(m.transform.TransformDirection(axisLocal));
                 barrel = -barrel;
