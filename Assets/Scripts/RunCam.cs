@@ -160,13 +160,22 @@ public class RunCam : MonoBehaviour
     {
         yield return new WaitForSeconds(1.2f);
         PortraitActive = true;
+        // One man per roster entry. A squad is larger than the six names - the roster
+        // repeats round the slots - so taking every man whose entry is one of the six put
+        // ten of them in the row and the same man in it twice.
         var men = new List<PlayerController>();
         var aside = new List<PlayerController>();
+        var taken = new bool[Roster.Count];
         for (int i = 0; i < team.Length; i++)
         {
             if (team[i] == null) continue;
             MixamoPlayer mp = team[i].GetComponent<MixamoPlayer>();
-            if (mp != null && mp.RosterIndex >= 0 && mp.RosterIndex < Roster.Count) men.Add(team[i]);
+            int ri = mp != null ? mp.RosterIndex : -1;
+            if (ri >= 0 && ri < Roster.Count && !taken[ri])
+            {
+                taken[ri] = true;
+                men.Add(team[i]);
+            }
             else aside.Add(team[i]);
         }
         men.Sort((a, b) => a.GetComponent<MixamoPlayer>().RosterIndex
