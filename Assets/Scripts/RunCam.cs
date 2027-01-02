@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -148,36 +149,75 @@ public class RunCam : MonoBehaviour
     }
 
     // ---------- lineup ----------
+    // The six roster men in a row, photographed square on, so their size and build can be
+    // compared in one picture instead of six. The first attempt photographed them already
+    // back in the kickoff formation: the match's own steering had walked them off their
+    // marks in the half second between the row being set and the shutter. So the row is
+    // held - the six are put back on their marks every frame, and their controllers are off
+    // while it is up so nothing they do can move them - and the rest of the squad is put
+    // behind the far goal where it cannot walk through the frame.
     IEnumerator Lineup()
     {
         yield return new WaitForSeconds(1.2f);
         PortraitActive = true;
-        // A row across the pitch, a metre and a bit apart, all facing the same way, and the
-        // lens square in front of them. Nothing is posed about the men themselves: it is the
-        // kickoff formation replaced by a straight line so the heights can be compared.
-        float z = 0f;
-        for (int i = 0; i < team.Length; i++)
-        {
-            if (team[i] == null) continue;
-            Vector3 p = new Vector3(-12f, team[i].transform.position.y, z - (i - (team.Length - 1) * 0.5f) * 1.15f);
-            team[i].ResetTo(p);
-        }
-        yield return new WaitForSeconds(0.6f);
-        Vector3 centre = new Vector3(-12f, 0.85f, 0f);
-        cam.transform.position = centre + new Vector3(-5.2f, 0.45f, 0f);
-        cam.transform.LookAt(centre + new Vector3(0f, 0.05f, 0f));
-        yield return new WaitForEndOfFrame();
-        yield return new WaitForEndOfFrame();
+        var men = new List<PlayerController>();
+        var aside = new List<PlayerController>();
         for (int i = 0; i < team.Length; i++)
         {
             if (team[i] == null) continue;
             MixamoPlayer mp = team[i].GetComponent<MixamoPlayer>();
-            Debug.Log("LINEUP idx=" + i + " who=" + team[i].name +
+            if (mp != null && mp.RosterIndex >= 0 && mp.RosterIndex < Roster.Count) men.Add(team[i]);
+            else aside.Add(team[i]);
+        }
+        men.Sort((a, b) => a.GetComponent<MixamoPlayer>().RosterIndex
+                            .CompareTo(b.GetComponent<MixamoPlayer>().RosterIndex));
+        for (int i = 0; i < aside.Count; i++)
+        {
+            aside[i].enabled = false;
+            aside[i].ResetTo(new Vector3(40f, aside[i].transform.position.y, 40f + i * 1.5f));
+        }
+        const float spacing = 1.10f;
+        const float rowX = -12f;
+        float[] markY = new float[men.Count];
+        for (int i = 0; i < men.Count; i++) markY[i] = men[i].transform.position.y;
+        for (int i = 0; i < men.Count; i++)
+        {
+            men[i].enabled = false;
+            men[i].ResetTo(new Vector3(rowX, markY[i], (i - (men.Count - 1) * 0.5f) * spacing));
+        }
+        // Held for half a second so what is photographed is the man's idle, not a man who
+        // has just been teleported.
+        for (int k = 0; k < 30; k++)
+        {
+            for (int i = 0; i < men.Count; i++)
+                men[i].ResetTo(new Vector3(rowX, markY[i], (i - (men.Count - 1) * 0.5f) * spacing));
+            yield return null;
+        }
+        // Square on and far enough back that the men at the ends of the row are within three
+        // per cent of the same distance as the one in the middle, so a difference in pixels
+        // is a difference in the man and not in where he stood. A narrow lens keeps the row
+        // filling the frame at that distance.
+        cam.transform.position = new Vector3(rowX - 11f, 1.05f, 0f);
+        cam.fieldOfView = 30f;
+        cam.transform.LookAt(new Vector3(rowX, 0.95f, 0f));
+        yield return new WaitForEndOfFrame();
+        yield return new WaitForEndOfFrame();
+        Debug.Log("LINEUP n=" + men.Count + " spacing=" + spacing.ToString("F2") +
+                  " cam=" + cam.transform.position + " fov=" + cam.fieldOfView.ToString("F0"));
+        for (int i = 0; i < men.Count; i++)
+        {
+            MixamoPlayer mp = men[i].GetComponent<MixamoPlayer>();
+            int ri = mp != null ? mp.RosterIndex : -1;
+            Debug.Log("LINEUP idx=" + ri + " who=" + (ri >= 0 ? Roster.For(ri).Name : men[i].name) +
+                      " h=" + (ri >= 0 ? Roster.For(ri).Height.ToString("F2") : "na") +
+                      " build=" + (ri >= 0 ? Roster.For(ri).Build.ToString("F2") : "na") +
                       " px=" + (mp != null ? ManPx(cam, mp).ToString() : "na") +
-                      " pos=" + team[i].transform.position);
+                      " pos=" + men[i].transform.position);
         }
         Shot("lineup");
         Debug.Log("LINEUP_DONE dir=" + dir);
+        for (int i = 0; i < men.Count; i++) men[i].enabled = true;
+        for (int i = 0; i < aside.Count; i++) aside[i].enabled = true;
         PortraitActive = false;
         Done = true;
     }

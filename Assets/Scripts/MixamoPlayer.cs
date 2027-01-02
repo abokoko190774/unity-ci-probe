@@ -65,6 +65,10 @@ public class MixamoPlayer : MonoBehaviour
     bool isAway;
     bool faceRight;
     int rosterIndex;
+
+    // Which of the six he is, -1 for a keeper. The lineup lens sorts the squad by this so
+    // the row runs in roster order, and the log names him with it.
+    public int RosterIndex { get { return rosterIndex; } }
     Animator anim;
     PlayableGraph graph;
     AnimationMixerPlayable mixer;
