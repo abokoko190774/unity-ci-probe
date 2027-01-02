@@ -28,9 +28,9 @@ public class Weapon : MonoBehaviour
     static readonly float[] VarLen = { 0.42f, 0.46f, 0.44f };
     static readonly Vector3[] VarPos =
     {
-        new Vector3(0.115f, -0.135f, 0.34f),
-        new Vector3(0.135f, -0.150f, 0.30f),
-        new Vector3(0.125f, -0.140f, 0.32f),
+        new Vector3(0.115f, -0.130f, 0.40f),
+        new Vector3(0.135f, -0.145f, 0.36f),
+        new Vector3(0.125f, -0.135f, 0.38f),
     };
     static readonly Vector3[] VarRot =
     {
@@ -159,8 +159,15 @@ public class Weapon : MonoBehaviour
                     mat.SetFloat("_Glossiness", 0.62f);
                     r.sharedMaterial = mat;
                 }
+                // The rifle was mounted muzzle toward the camera: in every frame
+                // the wide stock was far away and the front sight sat in the
+                // bottom corner nearest the lens, which is exactly why it read as
+                // lying in front of him rather than being held. The model's
+                // barrel is on its -Z end, so it is turned round once, here.
+                m.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * m.transform.localRotation;
                 SetLayer(m, ViewLayer);
                 Vector3 barrel = root.transform.InverseTransformDirection(m.transform.TransformDirection(axisLocal));
+                barrel = -barrel;
                 Debug.Log("WEAPON_AXIS size=" + sz.x.ToString("F2") + "x" + sz.y.ToString("F2") + "x" + sz.z.ToString("F2") +
                           " barrel=" + barrel.x.ToString("F2") + "," + barrel.y.ToString("F2") + "," + barrel.z.ToString("F2") +
                           " (want ~0,0,1)");
