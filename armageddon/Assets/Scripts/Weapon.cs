@@ -185,7 +185,7 @@ public class Weapon : MonoBehaviour
         var fillLight = fill.AddComponent<Light>();
         fillLight.type = LightType.Point;
         fillLight.range = 1.2f;
-        fillLight.intensity = 0.45f;
+        fillLight.intensity = 0.30f;
         fillLight.color = new Color(1f, 0.97f, 0.92f);
         fillLight.cullingMask = 1 << ViewLayer;
         Debug.Log("WEAPON_FILL light=True mask=" + fillLight.cullingMask);
@@ -217,7 +217,7 @@ public class Weapon : MonoBehaviour
     {
         if (sleeveMat != null) return sleeveMat;
         sleeveMat = new Material(Shader.Find("Standard"));
-        sleeveMat.color = new Color(0.115f, 0.125f, 0.105f);
+        sleeveMat.color = new Color(0.085f, 0.092f, 0.078f);
         sleeveMat.SetFloat("_Glossiness", 0.18f);
         gloveMat = new Material(Shader.Find("Standard"));
         gloveMat.color = new Color(0.035f, 0.035f, 0.042f);
@@ -232,20 +232,20 @@ public class Weapon : MonoBehaviour
         // the mount's space, not at guessed offsets: the first pass put them
         // below a floating rifle and it read as three separate objects.
         Bounds b = BoundsIn(model, parent);
-        float yBottom = b.min.y;
-        float zGrip = b.center.z - b.size.z * 0.12f;
-        float zFore = b.center.z + b.size.z * 0.20f;
-        Vector3 grip = new Vector3(b.center.x - 0.012f, yBottom + 0.012f, zGrip);
-        Vector3 fore = new Vector3(b.center.x - 0.004f, yBottom + 0.010f, zFore);
-        // Forearms come up from the bottom edge of the frame and stop at the
-        // hands, so the rifle is held rather than accompanied.
-        Vector3 rElbow = new Vector3(b.center.x + 0.10f, b.min.y - 0.20f, zGrip - 0.26f);
-        Vector3 lElbow = new Vector3(b.center.x - 0.19f, b.min.y - 0.17f, zFore - 0.22f);
+        // A fist wraps the rifle at its own centre line, not under it: sitting
+        // them at the model's lowest bound put them below a floating rifle and
+        // the frame read as three separate objects.
+        float zGrip = b.center.z - b.size.z * 0.10f;
+        float zFore = b.center.z + b.size.z * 0.22f;
+        Vector3 grip = new Vector3(b.center.x - 0.006f, b.center.y - 0.004f, zGrip);
+        Vector3 fore = new Vector3(b.center.x - 0.002f, b.center.y + 0.002f, zFore);
+        Vector3 rElbow = new Vector3(b.center.x + 0.085f, b.center.y - 0.20f, zGrip - 0.24f);
+        Vector3 lElbow = new Vector3(b.center.x - 0.155f, b.center.y - 0.18f, zFore - 0.20f);
 
-        Limb(parent, "ForearmR", rElbow, grip, 0.026f, sleeve, layer);
-        Limb(parent, "ForearmL", lElbow, fore, 0.024f, sleeve, layer);
-        Hand(parent, "HandR", grip, new Vector3(0.046f, 0.052f, 0.070f), layer);
-        Hand(parent, "HandL", fore, new Vector3(0.042f, 0.046f, 0.062f), layer);
+        Limb(parent, "ForearmR", rElbow, grip, 0.021f, sleeve, layer);
+        Limb(parent, "ForearmL", lElbow, fore, 0.019f, sleeve, layer);
+        Hand(parent, "HandR", grip, new Vector3(0.055f, 0.050f, 0.078f), layer);
+        Hand(parent, "HandL", fore, new Vector3(0.050f, 0.045f, 0.070f), layer);
         Debug.Log("WEAPON_ARMS built=True rifle_y=" + yBottom.ToString("F3") +
                   " grip=" + grip.x.ToString("F3") + "," + grip.y.ToString("F3") + "," + grip.z.ToString("F3") +
                   " fore=" + fore.x.ToString("F3") + "," + fore.y.ToString("F3") + "," + fore.z.ToString("F3"));
@@ -270,7 +270,8 @@ public class Weapon : MonoBehaviour
 
     static void Hand(Transform parent, string name, Vector3 at, Vector3 size, int layer)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        // A rounded fist, not a crate: a cube at this distance reads as cargo.
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         var col = go.GetComponent<Collider>();
         if (col != null) Destroy(col);
         go.name = name;
