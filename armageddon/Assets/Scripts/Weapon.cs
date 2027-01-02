@@ -246,7 +246,7 @@ public class Weapon : MonoBehaviour
         Limb(parent, "ForearmL", lElbow, fore, 0.019f, sleeve, layer);
         Hand(parent, "HandR", grip, new Vector3(0.055f, 0.050f, 0.078f), layer);
         Hand(parent, "HandL", fore, new Vector3(0.050f, 0.045f, 0.070f), layer);
-        Debug.Log("WEAPON_ARMS built=True rifle_y=" + yBottom.ToString("F3") +
+        Debug.Log("WEAPON_ARMS built=True rifle_y=" + b.center.y.ToString("F3") +
                   " grip=" + grip.x.ToString("F3") + "," + grip.y.ToString("F3") + "," + grip.z.ToString("F3") +
                   " fore=" + fore.x.ToString("F3") + "," + fore.y.ToString("F3") + "," + fore.z.ToString("F3"));
     }
