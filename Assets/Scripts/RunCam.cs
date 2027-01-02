@@ -176,6 +176,16 @@ public class RunCam : MonoBehaviour
             aside[i].enabled = false;
             aside[i].ResetTo(new Vector3(40f, aside[i].transform.position.y, 40f + i * 1.5f));
         }
+        // A clean plate: the HUD covers the ends of a row this wide, and a size comparison
+        // with a scoreboard across it is a worse comparison. The plates come back after the
+        // shutter, and nothing about the men changes.
+        Canvas[] plates = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+        bool[] plateWas = new bool[plates.Length];
+        for (int i = 0; i < plates.Length; i++)
+        {
+            plateWas[i] = plates[i].enabled;
+            plates[i].enabled = false;
+        }
         const float spacing = 1.10f;
         const float rowX = -12f;
         float[] markY = new float[men.Count];
@@ -216,6 +226,7 @@ public class RunCam : MonoBehaviour
         }
         Shot("lineup");
         Debug.Log("LINEUP_DONE dir=" + dir);
+        for (int i = 0; i < plates.Length; i++) plates[i].enabled = plateWas[i];
         for (int i = 0; i < men.Count; i++) men[i].enabled = true;
         for (int i = 0; i < aside.Count; i++) aside[i].enabled = true;
         PortraitActive = false;
