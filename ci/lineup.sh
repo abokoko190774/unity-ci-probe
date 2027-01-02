@@ -31,12 +31,13 @@ adb shell am force-stop "$PKG" || true
 sleep 1
 adb shell am start -n "$ACT" --ez lineup true
 adb shell input swipe 640 360 640 360 110
-i=0
-while [ "$i" -lt 240 ]; do
+DEADLINE=$((SECONDS + 900))
+while [ "$SECONDS" -lt "$DEADLINE" ]; do
   grep -q "LINEUP_DONE" "$LCF" 2>/dev/null && break
   if ! grep -q "MATCH_START" "$LCF" 2>/dev/null; then adb shell input swipe 640 243 640 243 110; fi
-  sleep 0.5; i=$((i + 1))
+  sleep 1
 done
+echo "== waited ${SECONDS}s, unity lines: $(grep -c 'I/Unity' "$LCF" 2>/dev/null || echo 0), pid: $(adb shell pidof $PKG | tr -d '\r')"
 echo "== shapes"
 grep "BODY_SHAPE" "$LCF" | sed 's/.*I\/Unity   ( *[0-9]*): //' | head -14
 echo "== lineup"
